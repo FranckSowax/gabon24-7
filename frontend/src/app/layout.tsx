@@ -10,6 +10,7 @@ import { QueryProvider } from '@/providers/QueryProvider'
 import { ModalProvider } from '@/contexts/ModalContext'
 import Analytics from '@/components/Analytics'
 import PwaRegister from '@/components/PwaRegister'
+import PwaPrompts from '@/components/pwa/PwaPrompts'
 
 const inter = Inter({ subsets: ['latin'] })
 
@@ -49,7 +50,8 @@ export const metadata: Metadata = {
   icons: {
     icon: '/LOGO GABON INSIGHT ORANGE psd.png',
     shortcut: '/LOGO GABON INSIGHT ORANGE psd.png',
-    apple: '/LOGO GABON INSIGHT ORANGE psd.png',
+    // Icône carrée sans transparence : iOS affiche un fond noir sinon.
+    apple: [{ url: '/icons/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
   },
   formatDetection: {
     email: false,
@@ -147,6 +149,7 @@ export default function RootLayout({
       <body className={inter.className} suppressHydrationWarning>
         <Analytics />
         <PwaRegister />
+        <PwaPrompts />
         <QueryProvider>
           <ToastProvider>
             <AuthProvider>

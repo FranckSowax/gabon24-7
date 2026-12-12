@@ -4,8 +4,10 @@
  *  - API formations (cours, progression, streak)     → Network First (repli cache)
  *  - navigations (pages)                             → Network First (repli cache, puis /offline/)
  * Incrémenter VERSION pour invalider les anciens caches.
+ *
+ * Gère aussi les notifications push (nouvelles actualités) : affichage et clic.
  */
-const VERSION = 'gi-v1';
+const VERSION = 'gi-v2';
 const STATIC_CACHE = `${VERSION}-static`;
 const API_CACHE = `${VERSION}-api`;
 const PAGE_CACHE = `${VERSION}-pages`;
@@ -85,4 +87,47 @@ self.addEventListener('fetch', (event) => {
   if (request.mode === 'navigate') {
     event.respondWith(networkFirst(request, PAGE_CACHE, OFFLINE_URL));
   }
+});
+
+// ---------- Notifications push ----------
+// Le serveur envoie { title, body, url, icon, image, tag }. Tout est facultatif
+// sauf le titre : un message illisible affiche quand même une notification
+// (obligatoire sur iPhone, où une notification push muette fait perdre l'abonnement).
+self.addEventListener('push', (event) => {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch (e) { data = {}; }
+  const title = typeof data.title === 'string' && data.title ? data.title : 'Gabon Insight';
+  const options = {
+    body: typeof data.body === 'string' ? data.body : 'Nouvelle actualité',
+    icon: data.icon || '/icons/icon-192.png',
+    badge: '/icons/icon-192.png',
+    tag: data.tag || undefined,
+    data: { url: typeof data.url === 'string' ? data.url : '/' },
+  };
+  if (typeof data.image === 'string' && data.image.startsWith('https://')) options.image = data.image;
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
+// Clic : ouvre l'article dans l'application (fenêtre existante si possible).
+// Seules les adresses de notre site sont ouvertes.
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  let target;
+  try {
+    target = new URL((event.notification.data && event.notification.data.url) || '/', self.location.origin);
+    if (target.origin !== self.location.origin) target = new URL('/', self.location.origin);
+  } catch (e) {
+    target = new URL('/', self.location.origin);
+  }
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const client of windows) {
+      if ('focus' in client) {
+        await client.focus();
+        if ('navigate' in client) { try { await client.navigate(target.href); } catch (e) { /* onglet non contrôlé */ } }
+        return;
+      }
+    }
+    await self.clients.openWindow(target.href);
+  })());
 });

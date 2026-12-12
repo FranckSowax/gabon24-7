@@ -500,6 +500,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/football', cacheControl('public', 60, 300), footballRoutes);  // Scores: 1min cache
 app.use('/api/worldcup', cacheControl('public', 45, 120), worldcupRoutes);  // Coupe du Monde 2026: 45s
 app.use('/api/live-scores', cacheControl('public', 30, 60), liveScoresRoutes);  // Scores en direct : 30s
+app.use('/api/push', require('./routes/push'));  // Notifications push (application installable)
 app.use('/api/polls', cacheControl('public', 30, 120), pollsRoutes);        // Sondages: 30s
 app.use('/api/events', cacheControl('public', 300, 900), eventsRoutes);     // Événements: 5min
 app.use('/api/admin', uploadsRoutes);
@@ -4476,6 +4477,27 @@ cron.schedule('0 */6 * * *', async () => {
     console.error('❌ Cron: erreur enrichissement:', e.message);
   }
 }, { timezone: 'Africa/Libreville' });
+
+// 🔔 CRON: NOTIFICATIONS PUSH DES NOUVELLES ACTUALITÉS (toutes les 5 minutes)
+// Inactif tant que VAPID_PUBLIC_KEY et VAPID_PRIVATE_KEY ne sont pas posées.
+if (process.env.NODE_ENV !== 'test') {
+  const pushService = require('./services/push-notifications');
+  if (pushService.getPushConfig().enabled) {
+    console.log('⏰ Planification notifications push (toutes les 5 minutes)...');
+    cron.schedule('*/5 * * * *', async () => {
+      try {
+        const result = await pushService.notifyNewArticles();
+        if (result.notifications) {
+          console.log(`🔔 Push : ${result.articles} article(s), ${result.notifications} notification(s), ${result.sent} envoi(s), ${result.failed} échec(s), ${result.removed} abonnement(s) expiré(s)`);
+        }
+      } catch (error) {
+        console.error('❌ Notifications push :', error.message);
+      }
+    }, { timezone: 'Africa/Libreville' });
+  } else {
+    console.log('🔕 Notifications push désactivées (clés VAPID absentes)');
+  }
+}
 
 // 🤖 CRON: FILE D'ENRICHISSEMENT DES ARTICLES EN ATTENTE (toutes les 10 minutes)
 // Les articles importés flux par flux arrivent en `pending` sans résumé IA, ni
