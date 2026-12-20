@@ -1002,6 +1002,14 @@ export default function HomePage() {
 
   // Gestion des actions sur les articles
   const handleArticleClick = async (article: Article) => {
+    // WHY: l'article s'ouvre tout de suite, pendant le geste de l'utilisateur.
+    // Ouvert après les appels réseau ci-dessous, Safari et l'application
+    // installée bloquaient la fenêtre en silence : la vue était comptée mais
+    // rien ne s'ouvrait.
+    const target = article.url
+      || `https://www.google.com/search?q=${encodeURIComponent(`${article.title} ${article.source}`)}`
+    window.open(target, '_blank', 'noopener,noreferrer')
+
     try {
       // 1. Enregistrer dans l'historique de lecture directement via Supabase (si user connecté)
       if (user) {
@@ -1111,24 +1119,9 @@ export default function HomePage() {
           )
         )
       }
-      
-      // 3. Ouvrir l'article
-      if (article.url) {
-        window.open(article.url, '_blank')
-      } else {
-        // Fallback si pas d'URL : recherche Google de l'article
-        const searchQuery = encodeURIComponent(`${article.title} ${article.source}`)
-        window.open(`https://www.google.com/search?q=${searchQuery}`, '_blank')
-      }
     } catch (error) {
-      console.error('Erreur lors du clic sur l\'article:', error)
-      // Même en cas d'erreur de tracking, ouvrir l'article
-      if (article.url) {
-        window.open(article.url, '_blank')
-      } else {
-        const searchQuery = encodeURIComponent(`${article.title} ${article.source}`)
-        window.open(`https://www.google.com/search?q=${searchQuery}`, '_blank')
-      }
+      // Le suivi (historique, vues) ne doit jamais gêner la lecture.
+      console.error('Erreur lors du suivi du clic sur l\'article:', error)
     }
   }
 
