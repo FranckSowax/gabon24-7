@@ -85,9 +85,8 @@ export default function ConditionsDeVente() {
       </Section>
       <Section title="8. Crédits">
         <p>
-          Les crédits d&apos;un pack sont valables au moins pendant la durée indiquée sur ce pack. Ceux d&apos;un
-          abonnement sont reportés d&apos;un mois à l&apos;autre tant qu&apos;il est actif. Les crédits sont personnels, ne
-          peuvent pas être revendus ni échangés contre de l&apos;argent, et sont perdus si vous supprimez votre compte.
+          Les crédits, achetés ou reçus avec un abonnement, n&apos;expirent pas tant que votre compte existe. Ils
+          sont personnels, ne peuvent pas être revendus ni échangés contre de l&apos;argent, et sont perdus si vous supprimez votre compte.
         </p>
       </Section>
       <Section title="9. Publicité">

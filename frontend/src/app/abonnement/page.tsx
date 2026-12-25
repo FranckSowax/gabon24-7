@@ -383,7 +383,7 @@ export default function PricingPage() {
             },
             {
               q: "Que se passe-t-il si je n'utilise pas tous mes crédits ?",
-              a: "Vos crédits sont reportés au mois suivant tant que votre abonnement est actif. C'est idéal pour économiser en vue d'un gros projet."
+              a: "Vous les gardez : les crédits n'expirent pas, même si votre abonnement s'arrête. C'est idéal pour économiser en vue d'un gros projet."
             },
             {
               q: "À quoi sert le forfait Premium ?",
