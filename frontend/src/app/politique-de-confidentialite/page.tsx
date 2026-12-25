@@ -20,7 +20,7 @@ export default function PolitiqueDeConfidentialite() {
           Politique de Confidentialit&eacute;
         </h1>
         <p className="text-sm text-gray-500 mb-10">
-          Derni&egrave;re mise &agrave; jour : 24 f&eacute;vrier 2026
+          Derni&egrave;re mise &agrave; jour : 25 d&eacute;cembre 2026
         </p>
 
         <div className="prose prose-gray max-w-none space-y-8">
