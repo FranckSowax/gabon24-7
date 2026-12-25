@@ -139,29 +139,29 @@ function ProposalsContent() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 flex items-center justify-center">
+      <div className="min-h-screen bg-white flex items-center justify-center">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-yellow-400 mx-auto mb-4"></div>
-          <p className="text-white">Chargement des propositions...</p>
+          <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-orange-500 mx-auto mb-4"></div>
+          <p className="text-gray-900">Chargement des propositions...</p>
         </div>
       </div>
     )
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900">
+    <div className="min-h-screen bg-white">
       {/* Header */}
-      <div className="sticky top-0 z-10 bg-slate-900/80 backdrop-blur-lg border-b border-white/10">
+      <div className="sticky top-0 z-10 bg-white/90 backdrop-blur-lg border-b border-gray-200">
         <div className="max-w-4xl mx-auto px-4 py-4 flex items-center gap-4">
           <button
             onClick={() => router.back()}
-            className="p-2 hover:bg-white/10 rounded-lg transition-colors"
+            className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
           >
-            <ArrowLeft className="w-6 h-6 text-white" />
+            <ArrowLeft className="w-6 h-6 text-gray-900" />
           </button>
           <div>
-            <h1 className="text-xl font-bold text-white">Propositions</h1>
-            <p className="text-sm text-gray-400">{decodeURIComponent(sector || '')}</p>
+            <h1 className="text-xl font-bold text-gray-900">Propositions</h1>
+            <p className="text-sm text-gray-500">{decodeURIComponent(sector || '')}</p>
           </div>
         </div>
       </div>
@@ -172,11 +172,11 @@ function ProposalsContent() {
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            className="bg-white/5 rounded-2xl border border-white/10 p-8 text-center"
+            className="bg-white rounded-2xl border border-gray-200 p-8 text-center"
           >
-            <Sparkles className="w-16 h-16 text-yellow-400 mx-auto mb-4" />
-            <h2 className="text-white font-semibold text-xl mb-2">Aucune proposition disponible</h2>
-            <p className="text-gray-300 mb-6">
+            <Sparkles className="w-16 h-16 text-orange-700 mx-auto mb-4" />
+            <h2 className="text-gray-900 font-semibold text-xl mb-2">Aucune proposition disponible</h2>
+            <p className="text-gray-600 mb-6">
               Retournez à la personnalisation pour générer des propositions adaptées
             </p>
             <button
@@ -194,20 +194,20 @@ function ProposalsContent() {
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: index * 0.1 }}
-                className="bg-white/5 rounded-xl border border-white/10 p-4"
+                className="bg-white rounded-xl border border-gray-200 p-4"
               >
                 {/* Header */}
                 <div className="flex items-start justify-between mb-3">
-                  <h3 className="font-semibold text-white flex-1">{proposal.titre}</h3>
-                  <div className="ml-3 px-3 py-1 bg-yellow-400/20 rounded-full border border-yellow-400/30">
-                    <span className="text-yellow-400 font-bold text-sm">
+                  <h3 className="font-semibold text-gray-900 flex-1">{proposal.titre}</h3>
+                  <div className="ml-3 px-3 py-1 bg-orange-50 rounded-full border border-orange-200">
+                    <span className="text-orange-700 font-bold text-sm">
                       {proposal.score_faisabilite}%
                     </span>
                   </div>
                 </div>
                 
                 {/* Description */}
-                <p className="text-gray-300 text-sm mb-4 line-clamp-3">
+                <p className="text-gray-600 text-sm mb-4 line-clamp-3">
                   {proposal.description}
                 </p>
                 
@@ -215,7 +215,7 @@ function ProposalsContent() {
                 <div className="mb-4 space-y-3">
                   {proposal.premiers_investissements && (
                     <div>
-                      <p className="text-gray-400 text-xs mb-2">Premiers investissements :</p>
+                      <p className="text-gray-500 text-xs mb-2">Premiers investissements :</p>
                       {(() => {
                         const val: any = proposal.premiers_investissements
 
@@ -263,8 +263,8 @@ function ProposalsContent() {
                             <ul className="space-y-2 pl-2">
                               {items.slice(0, 6).map((item, i) => (
                                 <li key={i} className="flex items-start gap-2">
-                                  <span className="text-yellow-400 mt-1 flex-shrink-0">•</span>
-                                  <span className="text-white text-sm leading-relaxed">{item}</span>
+                                  <span className="text-orange-700 mt-1 flex-shrink-0">•</span>
+                                  <span className="text-gray-900 text-sm leading-relaxed">{item}</span>
                                 </li>
                               ))}
                             </ul>
@@ -276,8 +276,8 @@ function ProposalsContent() {
                   )}
                   {proposal.delai_lancement && (
                     <div>
-                      <p className="text-gray-400 text-xs mb-1">Délai de lancement</p>
-                      <p className="text-white font-medium text-sm">{proposal.delai_lancement}</p>
+                      <p className="text-gray-500 text-xs mb-1">Délai de lancement</p>
+                      <p className="text-gray-900 font-medium text-sm">{proposal.delai_lancement}</p>
                     </div>
                   )}
                 </div>
@@ -285,12 +285,12 @@ function ProposalsContent() {
                 {/* Avantages */}
                 {proposal.avantages && proposal.avantages.length > 0 && (
                   <div className="mb-4">
-                    <p className="text-gray-400 text-xs mb-2">Avantages :</p>
+                    <p className="text-gray-500 text-xs mb-2">Avantages :</p>
                     <div className="space-y-1">
                       {proposal.avantages.slice(0, 2).map((avantage: string, i: number) => (
                         <div key={i} className="flex items-center gap-2">
-                          <CheckCircle className="w-4 h-4 text-green-400 flex-shrink-0" />
-                          <p className="text-gray-300 text-sm">{avantage}</p>
+                          <CheckCircle className="w-4 h-4 text-green-600 flex-shrink-0" />
+                          <p className="text-gray-600 text-sm">{avantage}</p>
                         </div>
                       ))}
                     </div>
@@ -309,12 +309,12 @@ function ProposalsContent() {
                     className={`flex-1 py-3 sm:py-2 px-4 rounded-lg font-medium transition-all flex items-center justify-center gap-2 touch-manipulation ${
                       savedProjects.has(index)
                         ? 'bg-green-600 text-white'
-                        : 'bg-white/10 text-white hover:bg-white/20 active:bg-white/30'
+                        : 'bg-gray-100 text-gray-900 hover:bg-gray-200 active:bg-gray-300'
                     }`}
                   >
                     {savingProjects.has(index) ? (
                       <>
-                        <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+                        <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-gray-900"></div>
                         Sauvegarde...
                       </>
                     ) : savedProjects.has(index) ? (
@@ -361,10 +361,10 @@ function ProposalsContent() {
 export default function ProposalsPage() {
   return (
     <Suspense fallback={
-      <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 flex items-center justify-center">
+      <div className="min-h-screen bg-white flex items-center justify-center">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-yellow-400 mx-auto mb-4"></div>
-          <p className="text-white">Chargement...</p>
+          <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-orange-500 mx-auto mb-4"></div>
+          <p className="text-gray-900">Chargement...</p>
         </div>
       </div>
     }>

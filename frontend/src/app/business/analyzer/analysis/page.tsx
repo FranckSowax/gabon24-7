@@ -149,13 +149,13 @@ function AnalysisContent() {
     const isCreditsError = error === 'CREDITS_INSUFFISANTS'
 
     return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 flex items-center justify-center p-4">
+      <div className="min-h-screen bg-white flex items-center justify-center p-4">
         <div className="text-center max-w-md">
           {isCreditsError ? (
             <>
               <div className="text-6xl mb-4">💳</div>
-              <h2 className="text-xl font-bold text-white mb-2">Crédits insuffisants</h2>
-              <p className="text-gray-300 mb-6">
+              <h2 className="text-xl font-bold text-gray-900 mb-2">Crédits insuffisants</h2>
+              <p className="text-gray-600 mb-6">
                 Vous n&apos;avez pas assez de crédits pour analyser cet article.
                 Rechargez votre compte pour continuer.
               </p>
@@ -168,7 +168,7 @@ function AnalysisContent() {
                 </button>
                 <button
                   onClick={() => router.push('/business/analyzer')}
-                  className="px-6 py-3 bg-white/10 text-white font-medium rounded-xl hover:bg-white/20 transition-colors"
+                  className="px-6 py-3 bg-gray-100 text-gray-900 font-medium rounded-xl hover:bg-gray-200 transition-colors"
                 >
                   Retour
                 </button>
@@ -176,7 +176,7 @@ function AnalysisContent() {
             </>
           ) : (
             <>
-              <p className="text-red-400 mb-4">{error}</p>
+              <p className="text-red-600 mb-4">{error}</p>
               <button
                 onClick={() => router.push('/business/analyzer')}
                 className="px-6 py-3 bg-yellow-400 text-black font-semibold rounded-xl"
@@ -191,17 +191,17 @@ function AnalysisContent() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900">
+    <div className="min-h-screen bg-white">
       {/* Header */}
-      <div className="sticky top-0 z-10 bg-slate-900/80 backdrop-blur-lg border-b border-white/10">
+      <div className="sticky top-0 z-10 bg-white/90 backdrop-blur-lg border-b border-gray-200">
         <div className="max-w-4xl mx-auto px-4 py-4 flex items-center gap-4">
           <button
             onClick={() => router.push('/business/analyzer')}
-            className="p-2 hover:bg-white/10 rounded-lg transition-colors"
+            className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
           >
-            <ArrowLeft className="w-6 h-6 text-white" />
+            <ArrowLeft className="w-6 h-6 text-gray-900" />
           </button>
-          <h1 className="text-xl font-bold text-white">Analyse Contextuelle</h1>
+          <h1 className="text-xl font-bold text-gray-900">Analyse Contextuelle</h1>
         </div>
       </div>
 
@@ -212,10 +212,10 @@ function AnalysisContent() {
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            className="mb-6 p-4 bg-white/5 rounded-xl border border-white/10"
+            className="mb-6 p-4 bg-white rounded-xl border border-gray-200"
           >
-            <h2 className="text-white font-semibold mb-2">{article.title}</h2>
-            <p className="text-gray-300 text-sm">{article.summary}</p>
+            <h2 className="text-gray-900 font-semibold mb-2">{article.title}</h2>
+            <p className="text-gray-600 text-sm">{article.summary}</p>
           </motion.div>
         )}
 
@@ -226,9 +226,9 @@ function AnalysisContent() {
             animate={{ opacity: 1 }}
             className="text-center py-12"
           >
-            <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-yellow-400 mx-auto mb-4"></div>
-            <p className="text-white text-lg font-semibold mb-2">Analyse en cours...</p>
-            <p className="text-gray-400 text-sm">L'IA analyse les opportunités business</p>
+            <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-orange-500 mx-auto mb-4"></div>
+            <p className="text-gray-900 text-lg font-semibold mb-2">Analyse en cours...</p>
+            <p className="text-gray-500 text-sm">L'IA analyse les opportunités business</p>
           </motion.div>
         )}
 
@@ -241,20 +241,20 @@ function AnalysisContent() {
           >
             {/* Problématique */}
             {analysis.analyse_contextuelle?.problematique_centrale && (
-              <div className="p-6 bg-gradient-to-br from-purple-500/20 to-pink-500/20 rounded-2xl border border-white/10">
+              <div className="p-6 bg-orange-50 rounded-2xl border border-orange-200">
                 <div className="flex items-center gap-2 mb-3">
-                  <Sparkles className="w-5 h-5 text-yellow-400" />
-                  <h3 className="text-white font-semibold">Analyse Contextuelle</h3>
+                  <Sparkles className="w-5 h-5 text-orange-700" />
+                  <h3 className="text-gray-900 font-semibold">Analyse Contextuelle</h3>
                 </div>
-                <p className="text-gray-200">{analysis.analyse_contextuelle.problematique_centrale}</p>
+                <p className="text-gray-800">{analysis.analyse_contextuelle.problematique_centrale}</p>
               </div>
             )}
 
             {/* Secteurs */}
             {analysis.secteurs_opportunites && analysis.secteurs_opportunites.length > 0 && (
               <div>
-                <h3 className="text-white font-semibold mb-4">🎯 Secteurs d'opportunités identifiés</h3>
-                <p className="text-gray-300 text-sm mb-4">
+                <h3 className="text-gray-900 font-semibold mb-4">🎯 Secteurs d'opportunités identifiés</h3>
+                <p className="text-gray-600 text-sm mb-4">
                   Sélectionnez un secteur pour personnaliser votre contexte et générer des propositions adaptées
                 </p>
                 <div className="space-y-3">
@@ -265,21 +265,21 @@ function AnalysisContent() {
                       animate={{ opacity: 1, x: 0 }}
                       transition={{ delay: idx * 0.1 }}
                       onClick={() => router.push(`/business/analyzer/run?aid=${articleId}&sector=${encodeURIComponent(secteur.nom)}`)}
-                      className="w-full text-left p-4 rounded-xl border transition-all bg-white/5 border-white/10 hover:bg-white/10 hover:border-yellow-400"
+                      className="w-full text-left p-4 rounded-xl border transition-all bg-white border-gray-200 hover:bg-orange-50 hover:border-orange-400"
                     >
                       <div className="flex items-start justify-between mb-2">
-                        <div className="font-semibold text-white flex-1">{secteur.nom}</div>
-                        <div className="ml-3 px-3 py-1 bg-yellow-400/20 rounded-full border border-yellow-400/30">
-                          <span className="text-yellow-400 font-bold text-sm">
+                        <div className="font-semibold text-gray-900 flex-1">{secteur.nom}</div>
+                        <div className="ml-3 px-3 py-1 bg-orange-50 rounded-full border border-orange-200">
+                          <span className="text-orange-700 font-bold text-sm">
                             {secteur.score_pertinence || secteur.score || secteur.pertinence || 8}/10
                           </span>
                         </div>
                       </div>
                       {secteur.description && (
-                        <div className="text-sm text-gray-300 mb-2">{secteur.description}</div>
+                        <div className="text-sm text-gray-600 mb-2">{secteur.description}</div>
                       )}
                       {secteur.potentiel && (
-                        <div className="text-xs text-gray-400 mt-2">
+                        <div className="text-xs text-gray-500 mt-2">
                           💡 {secteur.potentiel}
                         </div>
                       )}
@@ -298,10 +298,10 @@ function AnalysisContent() {
 export default function AnalysisPage() {
   return (
     <Suspense fallback={
-      <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 flex items-center justify-center">
+      <div className="min-h-screen bg-white flex items-center justify-center">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-yellow-400 mx-auto mb-4"></div>
-          <p className="text-white">Chargement...</p>
+          <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-orange-500 mx-auto mb-4"></div>
+          <p className="text-gray-900">Chargement...</p>
         </div>
       </div>
     }>
