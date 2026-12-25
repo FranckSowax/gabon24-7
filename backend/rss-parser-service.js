@@ -29,6 +29,10 @@ class RSSParserService {
     this.articlesCache = [];
     this.feedsCache = [];
     this.lastFetchTimes = new Map();
+    // Articles refusés par la base comme doublons (même article, autre adresse) :
+    // évite de retélécharger leur page à chaque passage.
+    this.knownDuplicates = new Set();
+    this.syncInProgress = null;
     
     // Initialiser les données depuis Supabase (désactivé pour éviter le blocage)
     // this.initializeFromDatabase();
@@ -191,6 +195,39 @@ class RSSParserService {
     }
   }
 
+  // Identifiant d'un élément de flux, tel qu'enregistré dans articles.external_id
+  externalIdOf(item) {
+    return item.guid || item.link || this.generateArticleId(item.title);
+  }
+
+  /**
+   * Garde les éléments absents de la base, sans doublon à l'intérieur du flux.
+   * WHY: le tri se fait avant tout téléchargement de page ; sinon chaque passage
+   * rouvrirait la page de tous les articles déjà enregistrés.
+   */
+  async filterNewItems(feed, items) {
+    const candidates = new Map();
+    for (const item of items) {
+      const externalId = this.externalIdOf(item);
+      if (candidates.has(externalId) || this.knownDuplicates.has(`${feed.id}|${externalId}`)) continue;
+      candidates.set(externalId, item);
+    }
+
+    const knownIds = await this.supabaseService.findExistingArticleValues('external_id', [...candidates.keys()], feed.id);
+    const unknown = [...candidates.entries()].filter(([externalId]) => !knownIds.has(externalId)).map(([, item]) => item);
+
+    // Même article déjà reçu par une autre source (colonne non indexée : seulement pour les restants)
+    const knownUrls = await this.supabaseService.findExistingArticleValues('url', unknown.map((item) => item.link).filter(Boolean));
+    return unknown.filter((item) => !knownUrls.has(item.link));
+  }
+
+  // Tester puis importer un seul flux ; lève une erreur si le flux est illisible
+  async syncFeed(feed) {
+    const test = await this.testFeed(feed.url);
+    if (!test.success) throw new Error(test.error);
+    return this.parseFeed(feed);
+  }
+
   // Parser un flux RSS et extraire les articles
   async parseFeed(feed) {
     try {
@@ -204,16 +241,10 @@ class RSSParserService {
         return newArticles;
       }
 
-      for (const item of parsedFeed.items) {
-        try {
-          // Créer un ID unique pour l'article
-          const articleId = this.generateArticleId(item.link || item.guid || item.title);
-          
-          // Vérifier si l'article existe déjà
-          if (this.articles.find(a => a.id === articleId)) {
-            continue;
-          }
+      const newItems = await this.filterNewItems(feed, parsedFeed.items);
 
+      for (const item of newItems) {
+        try {
           // Extraire et nettoyer le contenu
           const cleanedContent = this.cleanContent(item.contentSnippet || item.content || item.description);
           const images = this.extractImages(item.content || item.description);
@@ -453,7 +484,7 @@ class RSSParserService {
 
           const article = {
             feed_id: feed.id,
-            external_id: item.guid || item.link || articleId,
+            external_id: this.externalIdOf(item),
             title: item.title || 'Sans titre',
             summary: cleanedContent || 'Résumé non disponible',
             summary_ai: aiSummary,
@@ -477,6 +508,12 @@ class RSSParserService {
           try {
             // Sauvegarder l'article dans Supabase
             const savedArticle = await this.supabaseService.addArticle(article);
+            // null = déjà en base. Ne jamais le mettre en cache : une entrée vide
+            // faisait échouer tous les articles suivants, toutes sources confondues.
+            if (!savedArticle) {
+              this.rememberDuplicate(feed.id, article.external_id);
+              continue;
+            }
             newArticles.push(savedArticle);
             
             // Ajouter au cache
@@ -490,7 +527,7 @@ class RSSParserService {
           } catch (dbError) {
             // Doublons (23505) silencieux — dédup RSS normale
             if (dbError?.code === '23505' || (dbError?.message && dbError.message.includes('duplicate'))) {
-              // silent
+              this.rememberDuplicate(feed.id, article.external_id);
             } else {
               console.error(`❌ Erreur sauvegarde article:`, dbError);
             }
@@ -507,7 +544,8 @@ class RSSParserService {
           status: 'active',
           last_fetch_at: new Date().toISOString(),
           last_success_at: new Date().toISOString(),
-          total_articles_count: newArticles.length
+          last_error: null
+          // total_articles_count est tenu par un déclencheur en base : ne pas l'écraser
         });
         
         // Mettre à jour le cache
@@ -529,15 +567,23 @@ class RSSParserService {
     } catch (error) {
       console.error(`❌ Erreur parsing flux ${feed.name}:`, error.message);
       
-      // Mettre à jour le statut d'erreur
-      const feedIndex = this.feeds.findIndex(f => f.id === feed.id);
-      if (feedIndex >= 0) {
-        this.feeds[feedIndex].status = 'error';
-        this.feeds[feedIndex].lastError = error.message;
+      // Garder la trace de l'erreur pour l'écran de suivi des flux
+      try {
+        await this.supabaseService.updateRSSFeed(feed.id, {
+          last_error: String(error.message).slice(0, 500),
+          last_fetch_at: new Date().toISOString()
+        });
+      } catch (updateError) {
+        console.error(`❌ Erreur mise à jour statut erreur:`, updateError.message);
       }
       
       return [];
     }
+  }
+
+  rememberDuplicate(feedId, externalId) {
+    if (this.knownDuplicates.size >= 5000) this.knownDuplicates.clear();
+    this.knownDuplicates.add(`${feedId}|${externalId}`);
   }
 
   // Générer un ID unique pour un article
@@ -599,8 +645,15 @@ class RSSParserService {
     await this.syncAllFeeds();
   }
 
-  // Synchroniser tous les flux RSS
-  async syncAllFeeds() {
+  // Synchroniser tous les flux RSS (un appel pendant un passage en cours le rejoint)
+  syncAllFeeds() {
+    if (!this.syncInProgress) {
+      this.syncInProgress = this.runSync().finally(() => { this.syncInProgress = null; });
+    }
+    return this.syncInProgress;
+  }
+
+  async runSync() {
     // Recharger les flux depuis Supabase pour avoir les dernières données
     await this.initializeFromDatabase();
     

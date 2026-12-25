@@ -240,6 +240,23 @@ class SupabaseService {
     }
   }
 
+  /**
+   * Parmi ces valeurs, lesquelles existent déjà dans articles[column] ?
+   * feedId limite la recherche à un flux. Lève une erreur si la base ne répond pas.
+   */
+  async findExistingArticleValues(column, values, feedId = null) {
+    const CHUNK = 20; // les valeurs passent dans l'adresse de la requête
+    const found = new Set();
+    for (let i = 0; i < values.length; i += CHUNK) {
+      let query = this.supabase.from('articles').select(column).in(column, values.slice(i, i + CHUNK));
+      if (feedId) query = query.eq('feed_id', feedId);
+      const { data, error } = await query;
+      if (error) throw error;
+      for (const row of data || []) found.add(row[column]);
+    }
+    return found;
+  }
+
   async addArticle(article) {
     try {
       const { data, error } = await this.supabase

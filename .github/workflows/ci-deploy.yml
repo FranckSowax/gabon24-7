@@ -46,7 +46,7 @@ jobs:
     timeout-minutes: 15
     environment:
       name: production
-      url: https://gabon24-7.netlify.app
+      url: https://gaboninsight.com
     
     steps:
       - name: 📥 Checkout code
@@ -75,14 +75,14 @@ jobs:
         run: |
           echo "🚀 Déploiement frontend vers Netlify..."
           echo "✅ Netlify déploie automatiquement depuis main"
-          echo "🔗 URL: https://gabon24-7.netlify.app"
+          echo "🔗 URL: https://gaboninsight.com"
       
       - name: ⏳ Wait for deployment
         run: sleep 30
       
       - name: 🏥 Health check
         run: |
-          response=$(curl -s -o /dev/null -w "%{http_code}" https://gabon24-7.netlify.app || echo "000")
+          response=$(curl -s -o /dev/null -w "%{http_code}" https://gaboninsight.com || echo "000")
           
           if [ "$response" -eq 200 ]; then
             echo "✅ Frontend déployé et accessible"
@@ -119,8 +119,8 @@ jobs:
           echo "═══════════════════════════════════════════════════════════"
           echo ""
           echo "✅ Backend: https://gabon24-7-production.up.railway.app"
-          echo "✅ Frontend: https://gabon24-7.netlify.app"
-          echo "✅ Monitoring: https://gabon24-7.netlify.app/admin/monitoring"
+          echo "✅ Frontend: https://gaboninsight.com"
+          echo "✅ Monitoring: https://gaboninsight.com/admin/monitoring"
           echo ""
           echo "📊 Commit: ${{ github.sha }}"
           echo "👤 Auteur: ${{ github.actor }}"

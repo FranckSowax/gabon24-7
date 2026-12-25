@@ -269,7 +269,7 @@ export default function RSSMonitoringPage() {
                         {testResult.ok ? '✅' : '❌'} {testResult.msg}
                       </div>
                     )}
-                    {f.last_error && f.status === 'error' && (
+                    {f.last_error && f.status !== 'inactive' && (
                       <div className="mt-1 text-xs text-red-600 truncate max-w-md" title={f.last_error}>
                         ⚠️ {f.last_error}
                       </div>

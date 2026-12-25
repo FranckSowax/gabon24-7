@@ -36,10 +36,12 @@ router.get('/health', (req, res) => {
   try {
     const health = monitor.getHealthStatus();
     
-    const statusCode = health.status === 'healthy' ? 200 : 503;
+    // Un simple avertissement est signalé dans la réponse ; seul un problème critique rend 503
+    const critical = health.issues.some((issue) => issue.severity === 'critical');
+    const statusCode = critical ? 503 : 200;
     
     res.status(statusCode).json({
-      success: health.status === 'healthy',
+      success: !critical,
       data: health
     });
   } catch (error) {

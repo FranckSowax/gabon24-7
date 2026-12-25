@@ -1,3 +1,4 @@
+const v8 = require('v8');
 const logger = require('./logger');
 
 /**
@@ -303,9 +304,15 @@ class PerformanceMonitor {
     const metrics = this.getMetrics();
     const issues = [];
 
-    // Vérifier le taux d'erreur
-    const errorRate = (this.metrics.requests.errors / this.metrics.requests.total) * 100;
-    if (errorRate > 5) {
+    // Taux d'erreur : pannes du serveur (5xx) seulement. Un refus d'accès ou une
+    // page introuvable (4xx) est une réponse normale. Pas de verdict sur trop peu de requêtes.
+    const total = this.metrics.requests.total;
+    let serverErrors = 0;
+    for (const [code, count] of this.metrics.requests.byStatusCode) {
+      if (code >= 500) serverErrors += count;
+    }
+    const errorRate = total > 0 ? (serverErrors / total) * 100 : 0;
+    if (total >= 20 && errorRate > 5) {
       issues.push({
         severity: 'warning',
         message: `Taux d'erreur élevé: ${errorRate.toFixed(2)}%`
@@ -322,7 +329,9 @@ class PerformanceMonitor {
 
     // Vérifier la mémoire
     const memUsage = process.memoryUsage();
-    const memPercentage = (memUsage.heapUsed / memUsage.heapTotal) * 100;
+    // Rapportée à la limite réelle de Node : heapTotal suit heapUsed de près et
+    // donnait plus de 90 % en permanence.
+    const memPercentage = (memUsage.heapUsed / v8.getHeapStatistics().heap_size_limit) * 100;
     if (memPercentage > 90) {
       issues.push({
         severity: 'critical',
