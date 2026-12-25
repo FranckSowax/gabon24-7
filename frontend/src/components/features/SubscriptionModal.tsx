@@ -34,7 +34,7 @@ export default function SubscriptionModal({ isOpen, onClose, onSubscribe }: Subs
       period: '/mois',
       features: [
         'Tout du plan Freemium',
-        '200 crédits / mois',
+        '300 crédits / mois',
         'Accès chaîne WhatsApp Gabon Insight',
         'Générateur de Business Plan IA'
       ],
@@ -50,7 +50,7 @@ export default function SubscriptionModal({ isOpen, onClose, onSubscribe }: Subs
       period: '/mois',
       features: [
         'Tout du plan Premium',
-        '600 crédits / mois',
+        '1 000 crédits / mois',
         'Déblocage complet Outils',
         'Accès Publicités & Sondages',
         'Réception WhatsApp des veilles'

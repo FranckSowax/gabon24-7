@@ -10,13 +10,14 @@ import { supabase } from '@/lib/supabase';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 
-// Configuration des forfaits basée sur les fonctionnalités réelles
+// Prix et crédits identiques à la table subscription_plans, qui fait foi pour la facturation
 const PLANS = [
   {
     id: 'free',
     slug: 'free',
     name: 'Freemium',
     price: 0,
+    priceYearly: 0,
     credits: 0,
     promo: true,
     description: 'L\'essentiel de l\'actualité pour rester informé',
@@ -42,6 +43,7 @@ const PLANS = [
     slug: 'discovery',
     name: 'Premium',
     price: 3000,
+    priceYearly: 30000,
     originalPrice: 5000,
     credits: 300,
     description: 'Accélérez votre développement avec l\'IA',
@@ -57,7 +59,7 @@ const PLANS = [
     limitations: [
       'Pas d\'accès section Outils (Veille, Actu+...)'
     ],
-    cta: 'Commencer l\'essai (3000 FCFA)',
+    cta: 'Choisir Premium',
     highlight: true,
     popular: true,
     promo: true
@@ -67,6 +69,7 @@ const PLANS = [
     slug: 'pro',
     name: 'Professionnel',
     price: 12000,
+    priceYearly: 120000,
     credits: 1000,
     promo: true,
     description: 'La suite complète pour les décideurs',
@@ -82,14 +85,25 @@ const PLANS = [
       'Support prioritaire'
     ],
     limitations: [],
-    cta: 'Devenir Pro (12 000 FCFA)',
+    cta: 'Devenir Pro',
     highlight: false
   }
 ];
 
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://gabon24-7-production.up.railway.app';
+
+interface CreditPack {
+  id: string;
+  credits: number;
+  bonus_credits: number;
+  price_xaf: number;
+  is_popular: boolean;
+}
+
 export default function PricingPage() {
   const [billingPeriod, setBillingPeriod] = useState<'monthly' | 'yearly'>('monthly');
   const [selectedPlan, setSelectedPlan] = useState<string | null>(null);
+  const [packs, setPacks] = useState<CreditPack[]>([]);
   const router = useRouter();
 
   const handleSelectPlan = async (planSlug: string) => {
@@ -118,7 +132,7 @@ export default function PricingPage() {
     } else {
       // Calculer le prix selon la période
       const price = billingPeriod === 'yearly'
-        ? Math.round(plan.price * 12 * 0.8) // -20% pour annuel
+        ? plan.priceYearly
         : plan.price;
       const duration = billingPeriod === 'yearly' ? 12 : 1;
 
@@ -135,6 +149,20 @@ export default function PricingPage() {
       router.push(`/paiement?${params.toString()}`);
     }
   };
+
+  // Les packs viennent du serveur : ce sont ceux réellement vendus
+  useEffect(() => {
+    fetch(`${API_URL}/api/credits-premium/packages`)
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.success) setPacks(data.packages);
+      })
+      .catch(() => {});
+  }, []);
+
+  const basePricePerCredit = packs.length > 0
+    ? packs[0].price_xaf / (packs[0].credits + (packs[0].bonus_credits || 0))
+    : 0;
 
   const formatPrice = (price: number) => {
     return new Intl.NumberFormat('fr-FR').format(price);
@@ -177,7 +205,7 @@ export default function PricingPage() {
                 />
               </button>
               <span className={`text-sm font-medium ${billingPeriod === 'yearly' ? 'text-gray-900' : 'text-gray-500'}`}>
-                Annuel <span className="text-green-600 font-bold text-xs ml-1">-20%</span>
+                Annuel <span className="text-green-600 font-bold text-xs ml-1">2 mois offerts</span>
               </span>
             </div>
           </motion.div>
@@ -189,7 +217,7 @@ export default function PricingPage() {
         <div className="grid md:grid-cols-3 gap-8">
           {PLANS.map((plan, index) => {
             const Icon = plan.icon;
-            const price = billingPeriod === 'monthly' ? plan.price : Math.round(plan.price * 12 * 0.8 / 12); // -20% annuel
+            const price = billingPeriod === 'monthly' ? plan.price : Math.round(plan.priceYearly / 12);
             
             return (
               <motion.div
@@ -229,6 +257,11 @@ export default function PricingPage() {
                       <span className="text-gray-500 font-medium text-lg">FCFA</span>
                       <span className="text-gray-400 text-sm">/mois</span>
                     </div>
+                    {billingPeriod === 'yearly' && plan.priceYearly > 0 && (
+                      <p className="text-sm font-medium text-gray-700 mt-1">
+                        {formatPrice(plan.priceYearly)} FCFA payés en une fois pour l'année
+                      </p>
+                    )}
                     {plan.promo && (
                       <p className="text-xs text-gray-500 mt-1">≈ {Math.round(price / 656)} €/mois</p>
                     )}
@@ -297,27 +330,31 @@ export default function PricingPage() {
               Idéal pour une première utilisation ou un besoin ponctuel.
             </p>
 
-            <div className="grid sm:grid-cols-3 gap-4 mb-8">
-              <div className="bg-white rounded-xl p-5 shadow-sm border border-orange-100">
-                <div className="text-2xl font-bold text-gray-900">50</div>
-                <div className="text-sm text-gray-500 mb-2">crédits</div>
-                <div className="text-orange-600 font-bold">1 000 FCFA</div>
-                <div className="text-xs text-gray-400">≈ 1,5 €</div>
+            {packs.length > 0 && (
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+                {packs.map((pack) => {
+                  const total = pack.credits + (pack.bonus_credits || 0);
+                  // Économie par crédit, comparée au premier pack
+                  const saving = Math.round((1 - (pack.price_xaf / total) / basePricePerCredit) * 100);
+                  return (
+                    <div
+                      key={pack.id}
+                      className={`bg-white rounded-xl p-5 shadow-sm relative ${pack.is_popular ? 'border-2 border-orange-400' : 'border border-orange-100'}`}
+                    >
+                      {pack.is_popular && (
+                        <span className="absolute -top-2 right-2 bg-orange-500 text-white text-xs px-2 py-0.5 rounded-full">Populaire</span>
+                      )}
+                      <div className="text-2xl font-bold text-gray-900">{formatPrice(total)}</div>
+                      <div className="text-sm text-gray-500 mb-2">
+                        crédits{pack.bonus_credits > 0 && ` (dont ${pack.bonus_credits} offerts)`}
+                      </div>
+                      <div className="text-orange-600 font-bold">{formatPrice(pack.price_xaf)} FCFA</div>
+                      {saving > 0 && <div className="text-xs text-green-600">−{saving}% par crédit</div>}
+                    </div>
+                  );
+                })}
               </div>
-              <div className="bg-white rounded-xl p-5 shadow-sm border-2 border-orange-400 relative">
-                <span className="absolute -top-2 right-2 bg-orange-500 text-white text-xs px-2 py-0.5 rounded-full">Populaire</span>
-                <div className="text-2xl font-bold text-gray-900">150</div>
-                <div className="text-sm text-gray-500 mb-2">crédits</div>
-                <div className="text-orange-600 font-bold">2 500 FCFA</div>
-                <div className="text-xs text-gray-400">≈ 3,8 € <span className="text-green-600">(−17%)</span></div>
-              </div>
-              <div className="bg-white rounded-xl p-5 shadow-sm border border-orange-100">
-                <div className="text-2xl font-bold text-gray-900">400</div>
-                <div className="text-sm text-gray-500 mb-2">crédits</div>
-                <div className="text-orange-600 font-bold">5 000 FCFA</div>
-                <div className="text-xs text-gray-400">≈ 7,6 € <span className="text-green-600">(−38%)</span></div>
-              </div>
-            </div>
+            )}
 
             <Link
               href="/credits"
