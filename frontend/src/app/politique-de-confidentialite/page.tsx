@@ -1,5 +1,6 @@
 'use client'
 
+import AnalyticsChoice from '@/components/AnalyticsChoice'
 import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
 
@@ -120,6 +121,12 @@ export default function PolitiqueDeConfidentialite() {
               Nous utilisons des cookies essentiels au fonctionnement du site (session, authentification).
               Aucun cookie publicitaire ou de tra&ccedil;age tiers n&apos;est utilis&eacute; sans votre consentement.
             </p>
+            <p className="text-gray-700 leading-relaxed mt-2">
+              Avec votre accord, nous utilisons Google Analytics pour compter les visites et les pages
+              consult&eacute;es. Google re&ccedil;oit alors l&apos;adresse des pages lues, le type d&apos;appareil et une
+              localisation approximative. Les pages de connexion, de paiement et de collaboration ne sont pas mesur&eacute;es.
+            </p>
+            <AnalyticsChoice />
           </section>
 
           <section>

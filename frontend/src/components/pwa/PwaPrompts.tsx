@@ -18,6 +18,7 @@ import { Bell, Download, Share, PlusSquare, X } from 'lucide-react'
 import {
   dismissFor, fetchPushPublicKey, isDismissed, isIos, isPushSupported, isStandalone, subscribeToPush,
 } from '@/lib/pwa'
+import { GA_ID, useAnalyticsConsent } from '@/lib/analytics-consent'
 
 type Mode = 'install' | 'install-ios' | 'notify' | null
 type InstallPromptEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }> }
@@ -30,6 +31,7 @@ const HIDDEN_ON = /^\/(auth|admin|paiement|checkout)/
 
 export default function PwaPrompts() {
   const pathname = usePathname() || '/'
+  const consent = useAnalyticsConsent()
   const [mode, setMode] = useState<Mode>(null)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
@@ -121,6 +123,8 @@ export default function PwaPrompts() {
   }
 
   if (HIDDEN_ON.test(pathname)) return null
+  // Même emplacement que la demande de mesure d'audience : un bandeau à la fois.
+  if (GA_ID && consent === 'unset') return null
 
   if (notice) {
     return (
