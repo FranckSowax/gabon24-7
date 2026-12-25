@@ -242,19 +242,19 @@ function PersonalizationPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900">
+    <div className="min-h-screen bg-white">
       {/* Header */}
-      <div className="sticky top-0 z-10 bg-slate-900/80 backdrop-blur-lg border-b border-white/10">
+      <div className="sticky top-0 z-10 bg-white/90 backdrop-blur-lg border-b border-gray-200">
         <div className="max-w-4xl mx-auto px-4 py-4 flex items-center gap-4">
           <button
             onClick={() => router.back()}
-            className="p-2 hover:bg-white/10 rounded-lg transition-colors"
+            className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
           >
-            <ArrowLeft className="w-6 h-6 text-white" />
+            <ArrowLeft className="w-6 h-6 text-gray-900" />
           </button>
           <div>
-            <h1 className="text-xl font-bold text-white">Personnalisation</h1>
-            <p className="text-sm text-gray-400">{decodeURIComponent(sector)}</p>
+            <h1 className="text-xl font-bold text-gray-900">Personnalisation</h1>
+            <p className="text-sm text-gray-500">{decodeURIComponent(sector)}</p>
           </div>
         </div>
       </div>
@@ -266,19 +266,19 @@ function PersonalizationPage() {
           <motion.div
             initial={{ opacity: 0, y: -20 }}
             animate={{ opacity: 1, y: 0 }}
-            className="bg-blue-500/10 border border-blue-500/30 rounded-2xl p-4 mb-6"
+            className="bg-blue-50 border border-blue-200 rounded-2xl p-4 mb-6"
           >
             <div className="flex items-start gap-3 mb-3">
               <div className="text-2xl">💾</div>
               <div className="flex-1">
-                <h3 className="text-white font-semibold mb-1">Contextes sauvegardés</h3>
-                <p className="text-gray-300 text-sm">
+                <h3 className="text-gray-900 font-semibold mb-1">Contextes sauvegardés</h3>
+                <p className="text-gray-600 text-sm">
                   Chargez un profil existant ou créez-en un nouveau
                 </p>
               </div>
               <button
                 onClick={() => setShowContextSelector(false)}
-                className="text-gray-400 hover:text-white"
+                className="text-gray-500 hover:text-gray-900"
               >
                 ✕
               </button>
@@ -293,16 +293,16 @@ function PersonalizationPage() {
                     // TODO: Implémenter le chargement du contexte
                     alert(`Chargement du contexte: ${context.context_name}`)
                   }}
-                  className="w-full text-left p-3 bg-white/5 hover:bg-white/10 rounded-lg border border-white/10 hover:border-blue-400 transition-all"
+                  className="w-full text-left p-3 bg-white hover:bg-gray-50 rounded-lg border border-gray-200 hover:border-blue-400 transition-all"
                 >
                   <div className="flex items-center justify-between">
                     <div>
-                      <div className="text-white font-medium">{context.context_name}</div>
-                      <div className="text-gray-400 text-xs mt-1">
+                      <div className="text-gray-900 font-medium">{context.context_name}</div>
+                      <div className="text-gray-500 text-xs mt-1">
                         {new Date(context.created_at).toLocaleDateString()}
                       </div>
                     </div>
-                    <div className="text-blue-400">→</div>
+                    <div className="text-blue-600">→</div>
                   </div>
                 </button>
               ))}
@@ -313,10 +313,10 @@ function PersonalizationPage() {
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          className="bg-white/5 rounded-2xl border border-white/10 p-6"
+          className="bg-white rounded-2xl border border-gray-200 p-6"
         >
-          <h2 className="text-white font-semibold mb-2">🎯 Personnalisez votre contexte</h2>
-          <p className="text-gray-300 text-sm mb-6">
+          <h2 className="text-gray-900 font-semibold mb-2">🎯 Personnalisez votre contexte</h2>
+          <p className="text-gray-600 text-sm mb-6">
             Renseignez votre profil pour adapter les propositions à votre situation.
           </p>
           
@@ -337,10 +337,10 @@ function PersonalizationPage() {
 export default function AnalyzerRunPage() {
   return (
     <Suspense fallback={
-      <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 flex items-center justify-center">
+      <div className="min-h-screen bg-white flex items-center justify-center">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-yellow-400 mx-auto mb-4"></div>
-          <p className="text-white">Chargement...</p>
+          <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-orange-500 mx-auto mb-4"></div>
+          <p className="text-gray-900">Chargement...</p>
         </div>
       </div>
     }>
