@@ -9,6 +9,7 @@ const express = require('express');
 const router = express.Router();
 const supabaseService = require('../supabase-config');
 const { requireAdmin } = require('../middleware/auth');
+const { deleteAccount } = require('../services/account-deletion.service');
 
 // GET /api/admin/stats - Statistiques completes du dashboard
 // 🔒 SÉCURISÉ: Authentification admin requise
@@ -535,6 +536,20 @@ router.delete('/routes/:id', requireAdmin, async (req, res) => {
   } catch (error) {
     console.error('❌ Erreur delete route:', error);
     res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// DELETE /api/admin/users/:id - Supprimer un compte et toutes ses données
+router.delete('/users/:id', requireAdmin, async (req, res) => {
+  if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(req.params.id)) {
+    return res.status(400).json({ success: false, error: 'Identifiant invalide' });
+  }
+  try {
+    const { status = 200, ...result } = await deleteAccount(req.params.id, 'admin');
+    res.status(status).json(result);
+  } catch (error) {
+    console.error('❌ Suppression de compte (admin):', error.message);
+    res.status(500).json({ success: false, error: 'La suppression a échoué, rien n\'a été effacé.' });
   }
 });
 

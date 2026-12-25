@@ -4,7 +4,8 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { ArrowLeft, Trash2, CheckCircle, AlertTriangle } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
-import { supabase } from '@/lib/supabase'
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001'
 
 export default function SuppressionDesDonnees() {
   const { user } = useAuth()
@@ -18,33 +19,18 @@ export default function SuppressionDesDonnees() {
     e.preventDefault()
     setError('')
 
-    const contactEmail = user?.email || email.trim()
-    if (!contactEmail) {
-      setError('Veuillez renseigner votre adresse e-mail.')
-      return
-    }
-
     setLoading(true)
     try {
-      // Enregistrer la demande dans Supabase
-      const { error: insertError } = await supabase
-        .from('deletion_requests')
-        .insert({
-          user_id: user?.id || null,
-          email: contactEmail,
-          reason: reason.trim() || null,
-          status: 'pending',
-        })
-
-      if (insertError) {
-        // Si la table n'existe pas, envoyer par email directement
-        console.warn('Table deletion_requests non disponible:', insertError.message)
-      }
-
-      setSubmitted(true)
-    } catch (err) {
-      // Meme en cas d'erreur DB, on affiche le succes car l'email de contact est disponible
-      setSubmitted(true)
+      const response = await fetch(`${API_URL}/api/account/deletion-requests`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: email.trim(), reason: reason.trim() }),
+      })
+      const result = await response.json().catch(() => null)
+      if (response.ok && result?.success) setSubmitted(true)
+      else setError(result?.error || 'Demande non envoyée. Écrivez à contact@gaboninsight.com.')
+    } catch {
+      setError('Demande non envoyée. Écrivez à contact@gaboninsight.com.')
     } finally {
       setLoading(false)
     }
@@ -59,7 +45,7 @@ export default function SuppressionDesDonnees() {
           <p className="text-gray-600">
             Votre demande de suppression a bien &eacute;t&eacute; enregistr&eacute;e. Nous traiterons
             votre demande dans un d&eacute;lai maximum de <strong>30 jours</strong> et vous
-            enverrons une confirmation par e-mail.
+            r&eacute;pondrons &agrave; cette adresse e-mail.
           </p>
           <Link
             href="/"
@@ -118,12 +104,25 @@ export default function SuppressionDesDonnees() {
         </div>
 
         {/* Formulaire */}
+        {user ? (
+          <div className="bg-white border border-gray-200 rounded-lg p-6 space-y-4">
+            <p className="text-sm text-gray-700">
+              Vous &ecirc;tes connect&eacute; en tant que <strong>{user.email}</strong>. Vous pouvez supprimer votre compte
+              imm&eacute;diatement depuis votre profil, onglet &laquo; Sécurité &raquo;.
+            </p>
+            <Link
+              href="/mon-profil"
+              className="block w-full text-center bg-red-600 text-white py-2.5 px-4 rounded-lg font-medium hover:bg-red-700 transition-colors"
+            >
+              Ouvrir mon profil
+            </Link>
+          </div>
+        ) : (
         <form onSubmit={handleSubmit} className="bg-white rounded-lg border border-gray-200 p-6 space-y-5">
           <h2 className="text-lg font-semibold text-gray-900">
             Formulaire de demande de suppression
           </h2>
 
-          {!user && (
             <div>
               <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">
                 Adresse e-mail associ&eacute;e &agrave; votre compte *
@@ -138,13 +137,6 @@ export default function SuppressionDesDonnees() {
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-orange-500 outline-none"
               />
             </div>
-          )}
-
-          {user && (
-            <div className="bg-gray-50 rounded-lg p-3 text-sm text-gray-600">
-              Connect&eacute; en tant que <strong>{user.email}</strong>
-            </div>
-          )}
 
           <div>
             <label htmlFor="reason" className="block text-sm font-medium text-gray-700 mb-1">
@@ -174,9 +166,10 @@ export default function SuppressionDesDonnees() {
 
           <p className="text-xs text-gray-500 text-center">
             Votre demande sera trait&eacute;e dans un d&eacute;lai maximum de 30 jours.
-            Une confirmation vous sera envoy&eacute;e par e-mail.
+            Nous vous r&eacute;pondrons par e-mail.
           </p>
         </form>
+        )}
 
         {/* Alternative : contact direct */}
         <div className="mt-8 text-center text-sm text-gray-500">

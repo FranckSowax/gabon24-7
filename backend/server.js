@@ -253,6 +253,7 @@ const {
   generalLimiter,
   aiLimiter,
   authLimiter,
+  accountLimiter,
   paymentLimiter,
   uploadLimiter,
   campaignCreationLimiter,
@@ -278,6 +279,7 @@ app.use('/api/training', aiLimiter);                       // IA: génération d
 app.use('/api/generate-letter', aiLimiter);               // IA: génération de courriers
 app.use('/api/tldr', aiLimiter);                           // IA: résumés TL;DR
 app.use('/api/auth', authLimiter);                         // Auth: 10/15min par IP
+app.use('/api/account', accountLimiter);                   // Compte: 5/heure par IP
 app.use('/api/payments', paymentLimiter);                  // Paiements: 20/heure par user
 app.use('/api/credits-premium', paymentLimiter);           // Paiements: 20/heure par user
 app.use('/api/upload', uploadLimiter);                     // Uploads: 30/heure par user
@@ -497,6 +499,7 @@ console.log('📦 Chargement des routes modulaires...');
 
 // Enregistrement des routes modulaires (WhatsApp déjà enregistré plus haut)
 app.use('/api/auth', authRoutes);
+app.use('/api/account', require('./routes/account'));
 app.use('/api/football', cacheControl('public', 60, 300), footballRoutes);  // Scores: 1min cache
 app.use('/api/worldcup', cacheControl('public', 45, 120), worldcupRoutes);  // Coupe du Monde 2026: 45s
 app.use('/api/live-scores', cacheControl('public', 30, 60), liveScoresRoutes);  // Scores en direct : 30s
@@ -4339,6 +4342,12 @@ async function reconcilePayments() {
 
 setInterval(reconcilePayments, 5 * 60 * 1000);
 setTimeout(reconcilePayments, 45000);
+
+// Fichiers de comptes supprimés que le stockage n'a pas pu effacer du premier coup
+setInterval(() => {
+  require('./services/account-deletion.service').retryPendingFiles()
+    .catch((error) => console.error('❌ Reprise des fichiers à effacer:', error.message));
+}, 60 * 60 * 1000);
 
 // ==================== CRON NETTOYAGE HEBDOMADAIRE ====================
 function normalizeUrlInline(url) {

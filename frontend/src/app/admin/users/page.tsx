@@ -378,19 +378,24 @@ export default function UsersAdminPage() {
   }
 
   const handleDeleteUser = async (userId: string) => {
-    if (!confirm('Êtes-vous sûr de vouloir supprimer cet utilisateur ?')) return
+    if (!confirm('Supprimer définitivement ce compte, ses projets, ses crédits et ses fichiers ?')) return
     
     try {
-      const { error } = await supabase
-        .from('users')
-        .delete()
-        .eq('id', userId)
-      
-      if (!error) {
-        fetchUsers()
+      const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001'
+      const { data: { session } } = await supabase.auth.getSession()
+      const response = await fetch(`${API_URL}/api/admin/users/${userId}`, {
+        method: 'DELETE',
+        headers: { 'Authorization': `Bearer ${session?.access_token}` },
+      })
+      const result = await response.json().catch(() => null)
+      if (!response.ok || !result?.success) {
+        alert(result?.error || 'La suppression a échoué.')
+        return
       }
+      fetchUsers()
     } catch (error) {
       console.error('Erreur:', error)
+      alert('La suppression a échoué.')
     }
   }
 

@@ -311,20 +311,20 @@ export default function MonProfilPage() {
 
     setDeleting(true)
     try {
-      // Soft delete - mark user as deleted instead of hard delete
-      const { error } = await supabase
-        .from('users')
-        .update({
-          is_deleted: true,
-          deleted_at: new Date().toISOString(),
-          email: `deleted_${user.id}@deleted.gabon247.com`
-        })
-        .eq('id', user.id)
+      const { data: { session } } = await supabase.auth.getSession()
+      const response = await fetch(`${API_URL}/api/account`, {
+        method: 'DELETE',
+        headers: { 'Authorization': `Bearer ${session?.access_token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ confirm: deleteConfirmText }),
+      })
+      const result = await response.json().catch(() => null)
+      if (!response.ok || !result?.success) {
+        alert(result?.error || 'Erreur lors de la suppression du compte. Veuillez réessayer.')
+        return
+      }
 
-      if (error) throw error
-
-      // Sign out the user
-      await supabase.auth.signOut()
+      // La session n'existe plus côté serveur : on l'efface seulement ici
+      await supabase.auth.signOut({ scope: 'local' })
       router.push('/')
     } catch (error) {
       console.error('Erreur suppression compte:', error)
@@ -1186,7 +1186,8 @@ export default function MonProfilPage() {
                               <div>
                                 <h4 className="text-sm font-bold text-red-700">Êtes-vous sûr ?</h4>
                                 <p className="text-xs text-red-600 mt-0.5">
-                                  Toutes vos données, crédits et abonnements seront perdus.
+                                  Votre compte, vos projets, vos crédits et vos abonnements seront définitivement effacés, sans
+                                  remboursement. Seules les données de facturation sont conservées, sans votre nom.
                                 </p>
                               </div>
                             </div>

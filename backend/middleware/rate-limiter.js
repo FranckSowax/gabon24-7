@@ -285,11 +285,22 @@ const veilleDemoLimiter = rateLimit({
   }
 });
 
+/** Suppression de compte et demandes de suppression : action rare */
+const accountLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: (req) => req.method === 'OPTIONS',
+  message: { success: false, error: 'Trop de demandes. Réessayez dans une heure.' }
+});
+
 module.exports = {
   veilleDemoLimiter,
   generalLimiter,
   aiLimiter,
   authLimiter,
+  accountLimiter,
   paymentLimiter,
   uploadLimiter,
   emailLimiter,
