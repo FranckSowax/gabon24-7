@@ -45,8 +45,8 @@ class PerformanceMonitor {
       metricsRetentionMinutes: 60
     };
 
-    // Nettoyer les anciennes métriques toutes les 5 minutes
-    setInterval(() => this.cleanOldMetrics(), 5 * 60 * 1000);
+    // Nettoyer les anciennes métriques toutes les 5 minutes (sans empêcher le processus de se terminer)
+    setInterval(() => this.cleanOldMetrics(), 5 * 60 * 1000).unref();
   }
 
   /**
