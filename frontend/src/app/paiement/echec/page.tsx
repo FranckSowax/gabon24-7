@@ -28,6 +28,7 @@ function EchecContent() {
           message: 'Le paiement n\'a pas pu être traité. Cela peut être dû à un solde insuffisant ou un problème technique.',
           icon: '❌'
         }
+      case 'expired':
       case 'timeout':
         return {
           title: 'Délai dépassé',

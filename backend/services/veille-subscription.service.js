@@ -201,76 +201,10 @@ async function expireTrials() {
   return { expired: expiredCount };
 }
 
-/**
- * Creer un abonnement veille apres paiement
- * @param {string} userId
- * @param {string} planSlug
- * @param {string} whatsappNumber
- * @param {number} durationMonths
- * @param {object} metadata
- */
-async function createSubscription(userId, planSlug, whatsappNumber, durationMonths = 1, metadata = {}) {
-  // Recuperer le plan
-  const { data: plan, error: planError } = await supabase
-    .from('veille_plans')
-    .select('*')
-    .eq('slug', planSlug)
-    .eq('is_active', true)
-    .single();
-
-  if (planError || !plan) {
-    throw new Error(`Plan veille non trouve: ${planSlug}`);
-  }
-
-  // Expirer les abonnements actifs precedents
-  await supabase
-    .from('veille_subscriptions')
-    .update({ status: 'expired', updated_at: new Date().toISOString() })
-    .eq('user_id', userId)
-    .in('status', ['active', 'trial']);
-
-  // Creer le nouvel abonnement
-  const now = new Date();
-  const endDate = new Date(now);
-  endDate.setMonth(endDate.getMonth() + durationMonths);
-
-  const { data: subscription, error: subError } = await supabase
-    .from('veille_subscriptions')
-    .insert({
-      user_id: userId,
-      plan_id: plan.id,
-      status: 'active',
-      whatsapp_number: whatsappNumber,
-      payment_method: 'ebilling',
-      current_period_start: now.toISOString(),
-      current_period_end: endDate.toISOString(),
-      metadata: {
-        ...metadata,
-        plan_slug: planSlug,
-        duration_months: durationMonths
-      }
-    })
-    .select('*, veille_plans(*)')
-    .single();
-
-  if (subError) {
-    throw new Error(`Erreur creation abonnement veille: ${subError.message}`);
-  }
-
-  // Marquer la demo comme convertie si existe
-  await supabase
-    .from('veille_demo_trials')
-    .update({ converted_to_subscription: true })
-    .eq('user_id', userId);
-
-  return subscription;
-}
-
 module.exports = {
   checkSubscriptionStatus,
   isUserSubscribed,
   getUserLimits,
   enforceAlertLimits,
-  expireTrials,
-  createSubscription
+  expireTrials
 };

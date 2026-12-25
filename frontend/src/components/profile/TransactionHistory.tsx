@@ -264,7 +264,9 @@ export default function TransactionHistory({ userId }: TransactionHistoryProps) 
       case 'completed': return 'text-green-600 bg-green-100'
       case 'pending': return 'text-yellow-600 bg-yellow-100'
       case 'failed': return 'text-red-600 bg-red-100'
-      case 'cancelled': return 'text-gray-600 bg-gray-100'
+      case 'cancelled':
+      case 'expired': return 'text-gray-600 bg-gray-100'
+      case 'review': return 'text-orange-600 bg-orange-100'
       default: return 'text-gray-600 bg-gray-100'
     }
   }
@@ -275,6 +277,8 @@ export default function TransactionHistory({ userId }: TransactionHistoryProps) 
       case 'pending': return 'En attente'
       case 'failed': return 'Échoué'
       case 'cancelled': return 'Annulé'
+      case 'expired': return 'Expiré'
+      case 'review': return 'À vérifier'
       default: return status
     }
   }

@@ -8,7 +8,6 @@ import { useAuth } from '@/contexts/AuthContext'
 import { supabase } from '@/lib/auth'
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://gabon24-7-production.up.railway.app'
-const EBILLING_PORTAL = process.env.NEXT_PUBLIC_EBILLING_PORTAL_URL || 'https://app.billing-easy.net'
 
 interface VeillePlan {
   id: string
@@ -133,8 +132,7 @@ function VeilleSubscribeContent() {
       setPaymentRef(data.reference)
       setPaymentStatus('pending')
 
-      const paymentUrl = data.payment_url || `${EBILLING_PORTAL}/pay/${data.bill_id}`
-      window.open(paymentUrl, '_blank', 'width=600,height=700,scrollbars=yes')
+      window.open(data.payment_url, '_blank', 'width=600,height=700,scrollbars=yes')
 
     } catch {
       setError('Erreur de connexion. Veuillez reessayer.')
@@ -156,12 +154,17 @@ function VeilleSubscribeContent() {
       })
       const data = await res.json()
 
-      if (data.status === 'completed') {
+      const { status, delivered } = data.payment || {}
+
+      if (status === 'completed' && delivered) {
         setPaymentStatus('success')
         setTimeout(() => router.push('/veille'), 2000)
-      } else if (data.status === 'failed' || data.status === 'cancelled') {
+      } else if (['failed', 'cancelled', 'expired'].includes(status)) {
         setPaymentStatus('failed')
-        setError('Le paiement a echoue ou a ete annule.')
+        setError('Le paiement a echoue, a expire ou a ete annule.')
+      } else if (status === 'review') {
+        setPaymentStatus('failed')
+        setError('Le montant recu ne correspond pas. Notre equipe va controler votre paiement.')
       }
     } catch {
       // Silently retry

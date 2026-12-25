@@ -107,22 +107,33 @@ export const getSubscriptionPlans = async (): Promise<SubscriptionPlan[]> => {
 // Récupérer l'abonnement actuel d'un utilisateur
 export const getUserSubscription = async (userId: string): Promise<UserSubscription | null> => {
   try {
-    const { data, error } = await supabase
-      .from('user_subscriptions')
-      .select(`
-        *,
-        plan:subscription_plans(*)
-      `)
-      .eq('user_id', userId)
-      .eq('status', 'active')
-      .maybeSingle()
+    // `subscriptions` reçoit les abonnements payés ; `user_subscriptions` garde les anciens
+    for (const table of ['subscriptions', 'user_subscriptions']) {
+      const { data, error } = await supabase
+        .from(table)
+        .select('*')
+        .eq('user_id', userId)
+        .eq('status', 'active')
+        .gt('current_period_end', new Date().toISOString())
+        .order('current_period_end', { ascending: false })
+        .limit(1)
+        .maybeSingle()
 
-    if (error) {
-      console.error('Erreur récupération abonnement:', error)
-      return null
+      if (error) {
+        console.error('Erreur récupération abonnement:', error)
+        continue
+      }
+      if (!data) continue
+
+      const { data: plan } = await supabase
+        .from('subscription_plans')
+        .select('*')
+        .eq('id', data.plan_id)
+        .maybeSingle()
+      return { ...data, plan: plan || undefined }
     }
 
-    return data
+    return null
   } catch (error) {
     console.error('Erreur récupération abonnement:', error)
     return null

@@ -95,9 +95,6 @@ class SubscriptionCreditsService {
         return await this.grantCreditsDirectly(userId, credits, planSlug, reason);
       }
 
-      // Enregistrer la transaction dans l'historique
-      await this.logCreditTransaction(userId, credits, planSlug, reason);
-
       console.log(`✅ ${credits} crédits attribués avec succès`);
       return { success: true, credits, balance: rpcData };
 
@@ -144,9 +141,7 @@ class SubscriptionCreditsService {
           .from('user_credits')
           .insert({
             user_id: userId,
-            balance: credits,
-            total_purchased: 0,
-            total_consumed: 0
+            balance: credits
           });
 
         if (insertError) throw new Error(insertError.message);

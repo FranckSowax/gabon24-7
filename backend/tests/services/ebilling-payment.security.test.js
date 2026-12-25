@@ -1,161 +1,254 @@
 /**
- * Tests de sécurité du service de paiement E-Billing.
- * Vérifie qu'aucun crédit / abonnement / campagne n'est attribué sur la seule
- * foi de données fournies par le client (callback forgé, montant du panier).
+ * Tests du service de paiement : rien n'est livré sans confirmation du fournisseur
+ * au bon montant, et un achat payé finit toujours par être livré.
  */
 
 jest.mock('../../config/supabase', () => ({ supabase: {} }));
 jest.mock('../../services/whapiService', () => ({ sendWhatsAppMessage: jest.fn() }));
+jest.mock('axios', () => ({ request: jest.fn(), post: jest.fn() }));
 
-const { EBillingPaymentService } = require('../../services/ebilling-payment.service');
-
-/**
- * Faux client Supabase: chaque table renvoie un résultat configurable et
- * enregistre les écritures (insert / update) pour les assertions.
- */
-function createFakeSupabase(results = {}) {
-  const writes = [];
-  const from = jest.fn((table) => {
-    const builder = {
-      select: jest.fn(() => builder),
-      eq: jest.fn(() => builder),
-      in: jest.fn(() => builder),
-      insert: jest.fn((row) => { writes.push({ table, op: 'insert', row }); return builder; }),
-      update: jest.fn((row) => { writes.push({ table, op: 'update', row }); return builder; }),
-      single: jest.fn(() => Promise.resolve(results[table] || { data: null, error: null })),
-      then: (resolve, reject) =>
-        Promise.resolve(results[table] || { data: null, error: null }).then(resolve, reject),
-    };
-    return builder;
-  });
-  return { from, writes };
-}
-
+const REF = 'GABINSIGHT_1764410000000_A1B2C3D4E5F6';
 const PENDING_PAYMENT = {
   id: 'pay-1',
   user_id: 'user-1',
-  reference: 'GI_1700000000000_1234',
-  bill_id: 'BILL-1',
-  amount: 5000,
+  reference: REF,
+  bill_id: '5550012345',
+  amount: '5000.00',
   status: 'pending',
   payment_type: 'credits',
   credits_granted: false,
+  metadata: { provider: 'ebilling' },
+  created_at: new Date().toISOString(),
 };
 
-function createService(results) {
+/** Faux client Supabase : réponses par table, écritures enregistrées pour les assertions. */
+function createFakeSupabase(results = {}) {
+  const writes = [];
+  const from = jest.fn((table) => {
+    const answer = () => Promise.resolve(results[table] || { data: null, error: null });
+    const builder = { single: jest.fn(answer), then: (resolve, reject) => answer().then(resolve, reject) };
+    for (const m of ['select', 'eq', 'in', 'gte', 'gt', 'order', 'limit']) builder[m] = jest.fn(() => builder);
+    for (const op of ['insert', 'update']) {
+      builder[op] = jest.fn((row) => { writes.push({ table, op, row }); return builder; });
+    }
+    return builder;
+  });
+  const rpc = jest.fn().mockResolvedValue({ data: { success: true, already: true }, error: null });
+  return { from, rpc, writes };
+}
+
+/** Charge le service avec les variables d'environnement voulues. */
+function createService(results, env = {}) {
+  jest.resetModules();
+  for (const key of ['PAYMENT_PROVIDER', 'EBILLING_CLIENT_ID', 'EBILLING_CLIENT_SECRET', 'EBILLING_USERNAME',
+    'EBILLING_API_KEY', 'EBILLING_API_URL', 'EBILLING_PORTAL_URL', 'EBILLING_TOKEN_URL']) delete process.env[key];
+  Object.assign(process.env, { EBILLING_CLIENT_ID: 'id', EBILLING_CLIENT_SECRET: 'secret' }, env);
+  const axios = require('axios');
+  axios.request.mockReset();
+  axios.post.mockReset().mockResolvedValue({ data: { access_token: 'jeton', expires_in: 3600 } });
+  const { EBillingPaymentService } = require('../../services/ebilling-payment.service');
   const service = new EBillingPaymentService();
   const fake = createFakeSupabase(results);
   service.supabase = fake;
-  service.checkInvoiceStatus = jest.fn();
-  service.checkPhpPaymentStatus = jest.fn().mockResolvedValue({ success: false, status: 'pending' });
-  service.processCompletedPayment = jest.fn().mockResolvedValue();
-  return { service, fake };
+  return { service, fake, axios };
 }
 
-function paymentUpdates(fake) {
-  return fake.writes.filter((w) => w.table === 'ebilling_payments' && w.op === 'update');
-}
+const withPayment = (override = {}, env) =>
+  createService({ ebilling_payments: { data: { ...PENDING_PAYMENT, ...override }, error: null } }, env);
+const bill = (fields) => ({ status: 200, data: { e_bill: { external_reference: REF, amount: 5000, ...fields } } });
+const paymentUpdates = (fake) => fake.writes.filter((w) => w.table === 'ebilling_payments' && w.op === 'update');
 
-describe('E-Billing — callback', () => {
-  it('ignore un callback forgé "paid" tant que E-Billing ne confirme pas', async () => {
-    const { service, fake } = createService({ ebilling_payments: { data: PENDING_PAYMENT, error: null } });
-    service.checkInvoiceStatus.mockResolvedValue({ success: true, status: 'pending', data: {} });
+beforeEach(() => {
+  jest.spyOn(console, 'error').mockImplementation(() => {});
+  jest.spyOn(console, 'log').mockImplementation(() => {});
+});
+afterEach(() => jest.restoreAllMocks());
 
-    const result = await service.processCallback({ reference: PENDING_PAYMENT.reference, status: 'paid' });
+describe('Paiement — vérification auprès d\'E-Billing', () => {
+  const settle = async (response, override) => {
+    const ctx = withPayment(override);
+    if (response instanceof Error) ctx.axios.request.mockRejectedValue(response);
+    else ctx.axios.request.mockResolvedValue(response);
+    const outcome = await ctx.service.settlePayment({ ...PENDING_PAYMENT, ...override });
+    return { ...ctx, outcome };
+  };
 
-    expect(result.success).toBe(true);
-    expect(service.checkInvoiceStatus).toHaveBeenCalledWith('BILL-1');
-    expect(service.processCompletedPayment).not.toHaveBeenCalled();
-    expect(paymentUpdates(fake)).toHaveLength(0);
-  });
-
-  it('n\'attribue rien si la vérification E-Billing est indisponible', async () => {
-    const { service, fake } = createService({ ebilling_payments: { data: PENDING_PAYMENT, error: null } });
-    service.checkInvoiceStatus.mockResolvedValue({ success: false, error: 'timeout' });
-
-    await service.processCallback({ reference: PENDING_PAYMENT.reference, status: 'paid' });
-
-    expect(service.processCompletedPayment).not.toHaveBeenCalled();
-    expect(paymentUpdates(fake)).toHaveLength(0);
-  });
-
-  it('valide le paiement quand E-Billing confirme, même si le callback annonce autre chose', async () => {
-    const { service, fake } = createService({ ebilling_payments: { data: PENDING_PAYMENT, error: null } });
-    service.checkInvoiceStatus.mockResolvedValue({
-      success: true,
-      status: 'completed',
-      data: { amount: 5000, external_reference: PENDING_PAYMENT.reference },
-    });
-
-    await service.processCallback({ reference: PENDING_PAYMENT.reference, status: 'whatever' });
-
-    expect(service.processCompletedPayment).toHaveBeenCalledTimes(1);
+  it.each(['paid', 'processed'])('livre une facture « %s » au bon montant', async (state) => {
+    const { outcome, fake } = await settle(bill({ state }));
+    expect(outcome).toEqual({ status: 'completed', delivered: true });
+    expect(fake.rpc).toHaveBeenCalledWith('deliver_ebilling_payment', { p_payment_id: 'pay-1' });
     expect(paymentUpdates(fake)[0].row.status).toBe('completed');
   });
 
-  it('refuse une facture payée pour un montant inférieur au montant attendu', async () => {
-    const { service, fake } = createService({ ebilling_payments: { data: PENDING_PAYMENT, error: null } });
-    service.checkInvoiceStatus.mockResolvedValue({
-      success: true,
-      status: 'completed',
-      data: { amount: 100, external_reference: PENDING_PAYMENT.reference },
-    });
-
-    await service.processCallback({ reference: PENDING_PAYMENT.reference, status: 'paid' });
-
-    expect(service.processCompletedPayment).not.toHaveBeenCalled();
+  it.each(['created', 'ready', 'unpaid', 'partially_paid', 'etat_inconnu'])('« %s » reste en attente', async (state) => {
+    const { outcome, fake } = await settle(bill({ state }));
+    expect(outcome).toEqual({ status: 'pending', delivered: false });
     expect(paymentUpdates(fake)).toHaveLength(0);
+    expect(fake.rpc).not.toHaveBeenCalled();
   });
 
-  it('refuse une facture dont la référence ne correspond pas au paiement', async () => {
-    const { service } = createService({ ebilling_payments: { data: PENDING_PAYMENT, error: null } });
-    service.checkInvoiceStatus.mockResolvedValue({
-      success: true,
-      status: 'completed',
-      data: { amount: 5000, external_reference: 'GI_AUTRE_PAIEMENT' },
+  it.each(['failed', 'cancelled', 'expired'])('« %s » clôt sans livrer', async (state) => {
+    const { outcome, fake } = await settle(bill({ state }));
+    expect(outcome).toEqual({ status: state, delivered: false });
+    expect(fake.rpc).not.toHaveBeenCalled();
+  });
+
+  it.each([100, undefined, 'abc'])('montant payé insuffisant ou illisible (%s) : à vérifier, rien de livré', async (amount) => {
+    const { outcome, fake } = await settle(bill({ state: 'paid', amount }));
+    expect(outcome).toEqual({ status: 'review', delivered: false });
+    expect(fake.rpc).not.toHaveBeenCalled();
+  });
+
+  it('prévient les admins quand le montant est insuffisant', async () => {
+    const { service, fake, axios } = createService({
+      ebilling_payments: { data: [{ id: 'pay-1' }], error: null },
+      users: { data: [{ id: 'admin-1' }], error: null },
     });
-
-    await service.processCallback({ reference: PENDING_PAYMENT.reference, status: 'paid' });
-
-    expect(service.processCompletedPayment).not.toHaveBeenCalled();
+    axios.request.mockResolvedValue(bill({ state: 'paid', amount: 100 }));
+    await service.settlePayment(PENDING_PAYMENT);
+    const alert = fake.writes.find((w) => w.table === 'notifications');
+    expect(alert.row).toEqual([expect.objectContaining({ user_id: 'admin-1', type: 'payment' })]);
   });
 
-  it('ne révèle pas si la référence existe', async () => {
-    const known = createService({ ebilling_payments: { data: PENDING_PAYMENT, error: null } });
-    known.service.checkInvoiceStatus.mockResolvedValue({ success: true, status: 'pending', data: {} });
-    const unknown = createService({ ebilling_payments: { data: null, error: null } });
-
-    const a = await known.service.processCallback({ reference: PENDING_PAYMENT.reference, status: 'paid' });
-    const b = await unknown.service.processCallback({ reference: 'GI_INCONNU', status: 'paid' });
-
-    expect(a).toEqual(b);
+  it('refuse la facture d\'un autre paiement', async () => {
+    const { outcome, fake } = await settle(bill({ state: 'paid', external_reference: 'AUTRE' }));
+    expect(outcome.status).toBe('pending');
+    expect(fake.rpc).not.toHaveBeenCalled();
   });
 
-  it('supporte un corps de callback vide ou invalide', async () => {
-    const { service } = createService({});
-    await expect(service.processCallback(undefined)).resolves.toEqual(expect.objectContaining({ success: true }));
-    expect(service.processCompletedPayment).not.toHaveBeenCalled();
+  it('ne conclut jamais à un échec quand E-Billing ne répond pas, même après 90 minutes', async () => {
+    const { outcome } = await settle(new Error('timeout'), { created_at: new Date(Date.now() - 5 * 3600e3).toISOString() });
+    expect(outcome).toEqual({ status: 'pending', delivered: false });
+  });
+
+  it('expire après 90 minutes, puis livre quand même si la confirmation arrive en retard', async () => {
+    const old = { created_at: new Date(Date.now() - 91 * 60e3).toISOString() };
+    expect((await settle(bill({ state: 'ready' }), old)).outcome.status).toBe('expired');
+    expect((await settle(bill({ state: 'paid' }), { ...old, status: 'expired' })).outcome)
+      .toEqual({ status: 'completed', delivered: true });
+  });
+
+  it('un échec de livraison n\'est pas annoncé comme livré, et est retenté sans rappeler E-Billing', async () => {
+    const { service, fake, axios } = withPayment();
+    fake.rpc.mockResolvedValue({ data: { success: false, error: 'panne' }, error: null });
+    const paid = { ...PENDING_PAYMENT, status: 'completed' };
+    expect(await service.settlePayment(paid)).toEqual({ status: 'completed', delivered: false });
+    fake.rpc.mockResolvedValue({ data: { success: true, already: true }, error: null });
+    expect(await service.settlePayment(paid)).toEqual({ status: 'completed', delivered: true });
+    expect(axios.request).not.toHaveBeenCalled();
   });
 });
 
-describe('E-Billing — statut d\'un paiement', () => {
-  it('refuse la consultation du paiement d\'un autre utilisateur', async () => {
-    const { service } = createService({ ebilling_payments: { data: PENDING_PAYMENT, error: null } });
-
-    const result = await service.checkPaymentStatus(PENDING_PAYMENT.reference, 'autre-user');
-
-    expect(result).toEqual({ success: false, error: 'Paiement non trouvé' });
-    expect(service.checkInvoiceStatus).not.toHaveBeenCalled();
+describe('Paiement — identifiants E-Billing', () => {
+  it('réutilise le même jeton OAuth2 d\'un appel à l\'autre', async () => {
+    const { service, axios } = withPayment();
+    axios.request.mockResolvedValue(bill({ state: 'ready' }));
+    await Promise.all([service.checkRemoteStatus(PENDING_PAYMENT), service.checkRemoteStatus(PENDING_PAYMENT)]);
+    await service.checkRemoteStatus(PENDING_PAYMENT);
+    expect(axios.post).toHaveBeenCalledTimes(1);
+    expect(axios.request.mock.calls[0][0].headers.Authorization).toBe('Bearer jeton');
   });
 
-  it('autorise le propriétaire et relit le statut auprès d\'E-Billing', async () => {
-    const { service } = createService({ ebilling_payments: { data: PENDING_PAYMENT, error: null } });
-    service.checkInvoiceStatus.mockResolvedValue({ success: true, status: 'pending', data: {} });
+  it('renouvelle une fois un jeton refusé', async () => {
+    const { service, axios } = withPayment();
+    axios.request
+      .mockRejectedValueOnce(Object.assign(new Error('401'), { response: { status: 401 } }))
+      .mockResolvedValue(bill({ state: 'paid' }));
+    expect((await service.checkRemoteStatus(PENDING_PAYMENT)).status).toBe('completed');
+    expect(axios.post).toHaveBeenCalledTimes(2);
+  });
 
-    const result = await service.checkPaymentStatus(PENDING_PAYMENT.reference, 'user-1');
+  it('utilise les anciens identifiants à défaut, sans boucler s\'ils sont refusés', async () => {
+    const { service, axios } = withPayment({}, {
+      EBILLING_CLIENT_ID: '', EBILLING_CLIENT_SECRET: '', EBILLING_USERNAME: 'u', EBILLING_API_KEY: 'k',
+    });
+    axios.request.mockRejectedValue(Object.assign(new Error('401'), { response: { status: 401 } }));
+    expect(await service.checkRemoteStatus(PENDING_PAYMENT)).toEqual({ success: false });
+    expect(axios.request).toHaveBeenCalledTimes(1);
+    expect(axios.request.mock.calls[0][0].headers.Authorization).toMatch(/^Basic /);
+  });
+});
 
-    expect(result.success).toBe(true);
-    expect(result.payment.status).toBe('pending');
+describe('Paiement — repli futursowax', () => {
+  const FUTURSOWAX = { ...PENDING_PAYMENT, metadata: { provider: 'futursowax' } };
+  const portal = (data) => ({ status: 200, data: { success: true, data: { external_reference: REF, amount: 5000, ...data } } });
+
+  it.each([
+    ['payé', portal({ is_completed: true, status: 'completed' }), 'completed'],
+    ['payé trop peu', portal({ is_completed: true, status: 'completed', amount: 100 }), 'review'],
+    ['échoué', portal({ is_failed: true, status: 'failed' }), 'failed'],
+    ['inconnu du portail', portal({ status: 'not_found' }), 'pending'],
+    ['page anti-robot', { status: 200, data: '<html>captcha</html>' }, 'pending'],
+  ])('%s', async (label, response, expected) => {
+    const { service, axios } = withPayment();
+    axios.request.mockResolvedValue(response);
+    expect((await service.settlePayment(FUTURSOWAX)).status).toBe(expected);
+    expect(axios.request.mock.calls[0][0].url).toContain('/check_status.php?external_reference=');
+    expect(axios.post).not.toHaveBeenCalled();
+  });
+});
+
+describe('Paiement — création de facture', () => {
+  const ORDER = { userId: 'user-1', amount: 5000, reference: REF, type: 'credits', packageId: 'pkg', credits: 300 };
+
+  it.each([
+    ['ebilling', [{ status: 201, data: { e_bill: { bill_id: 42 } } }]],
+    ['futursowax', [
+      { status: 200, data: { success: true } },
+      { status: 200, data: { success: true, data: { bill_id: 42, post_url: 'https://staging.billing-easy.net' } } },
+    ]],
+  ])('%s : enregistre avant de facturer et note le fournisseur', async (provider, responses) => {
+    const { service, fake, axios } = createService({}, { PAYMENT_PROVIDER: provider });
+    service.findRecentPending = jest.fn().mockResolvedValue(null);
+    fake.from.mockImplementationOnce(() => {
+      const b = { select: () => b, single: () => Promise.resolve({ data: { id: 'pay-1', reference: REF, amount: 5000 } }) };
+      return { insert: (row) => { expect(axios.request).not.toHaveBeenCalled(); fake.writes.push({ op: 'insert', row }); return b; } };
+    });
+    responses.forEach((r) => axios.request.mockResolvedValueOnce(r));
+
+    const result = await service.initiatePayment(ORDER);
+
+    expect(result).toEqual(expect.objectContaining({ success: true, reference: REF, bill_id: '42' }));
+    expect(result.payment_url).toMatch(new RegExp(`/api/payments/portail/${REF}$`));
+    expect(fake.writes[0].row.metadata.provider).toBe(provider);
+    expect(axios.request).toHaveBeenCalledTimes(responses.length);
+  });
+
+  it('refuse une adresse de paiement hors E-Billing', async () => {
+    const { service, axios } = createService({}, { PAYMENT_PROVIDER: 'futursowax' });
+    axios.request.mockResolvedValue({ status: 200, data: { success: true, data: { bill_id: 1, post_url: 'https://billing-easy.net.pirate.com' } } });
+    expect((await service.createInvoice({ amount: 5000, reference: REF })).success).toBe(false);
+  });
+
+  it.each([50, 500001, 100.5])('refuse le montant %s', async (amount) => {
+    const { service, fake } = createService({});
+    expect((await service.initiatePayment({ ...ORDER, amount })).success).toBe(false);
+    expect(fake.writes).toHaveLength(0);
+  });
+
+  it('double clic : rouvre la même facture, mais pas celle d\'un autre achat', async () => {
+    const purchase = { package_id: 'pkg', plan_slug: null };
+    const open = { ...PENDING_PAYMENT, package_id: 'pkg', ebilling_response: { post_url: 'https://staging.billing-easy.net' } };
+    const { service } = createService({ ebilling_payments: { data: [open], error: null } });
+    const query = { userId: 'user-1', type: 'credits', amount: 5000 };
+    expect((await service.findRecentPending({ ...query, purchase })).reference).toBe(REF);
+    expect(await service.findRecentPending({ ...query, purchase: { ...purchase, package_id: 'autre' } })).toBeNull();
+  });
+});
+
+describe('Paiement — accès au statut', () => {
+  it('refuse la consultation du paiement d\'un autre utilisateur', async () => {
+    const { service, axios } = withPayment();
+    expect(await service.checkPaymentStatus(REF, 'autre-user')).toEqual({ success: false, error: 'Paiement non trouvé' });
+    expect(axios.request).not.toHaveBeenCalled();
+  });
+
+  it('n\'interroge pas E-Billing deux fois en moins de 3 secondes', async () => {
+    const { service, axios } = withPayment();
+    axios.request.mockResolvedValue(bill({ state: 'ready' }));
+    await service.checkPaymentStatus(REF, 'user-1');
+    expect((await service.checkPaymentStatus(REF, 'user-1')).payment.status).toBe('pending');
+    expect(axios.request).toHaveBeenCalledTimes(1);
   });
 });
 

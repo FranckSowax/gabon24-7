@@ -4325,6 +4325,21 @@ async function expireVeilleTrials() {
 setInterval(expireVeilleTrials, 60 * 60 * 1000); // Toutes les heures
 setTimeout(expireVeilleTrials, 60000); // 1 minute après démarrage
 
+// ==================== CRON RÉCONCILIATION DES PAIEMENTS ====================
+// Toutes les 5 min : paiements récents ; une fois par heure : expirés et à vérifier de 3 jours.
+let paymentRuns = 0;
+async function reconcilePayments() {
+  try {
+    const ebillingService = require('./services/ebilling-payment.service');
+    await ebillingService.reconcileRecentPayments({ full: paymentRuns++ % 12 === 0 });
+  } catch (error) {
+    console.error('❌ Erreur réconciliation paiements:', error.message);
+  }
+}
+
+setInterval(reconcilePayments, 5 * 60 * 1000);
+setTimeout(reconcilePayments, 45000);
+
 // ==================== CRON NETTOYAGE HEBDOMADAIRE ====================
 function normalizeUrlInline(url) {
   try {

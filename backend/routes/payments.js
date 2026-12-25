@@ -8,10 +8,11 @@
  * - POST /api/payments/campaign      - Campagnes publicitaires
  * - GET  /api/payments/status/:ref   - Statut d'un paiement (polling)
  * - GET  /api/payments/history       - Historique des paiements
- * - POST /api/payments/ebilling/callback - Webhook E-Billing
+ * - GET  /api/payments/portail/:ref  - Redirection vers la page de paiement E-Billing
  * - GET  /api/payments/health        - Santé du service
  */
 
+const crypto = require('crypto');
 const express = require('express');
 const router = express.Router();
 const { z } = require('zod');
@@ -67,7 +68,7 @@ router.post('/credits', requireAuth, async (req, res) => {
       userId,
       packageId,
       userEmail: req.user.email,
-      userName: req.user.user_metadata?.full_name || req.user.email,
+      userName: req.user.metadata?.full_name || 'Client Gabon Insight',
     });
 
     if (!result.success) {
@@ -111,11 +112,11 @@ router.post('/subscription', requireAuth, async (req, res) => {
       planSlug,
       duration,
       userEmail: req.user.email,
-      userName: req.user.user_metadata?.full_name || req.user.email,
+      userName: req.user.metadata?.full_name || 'Client Gabon Insight',
     });
 
     if (!result.success) {
-      return res.status(400).json(result);
+      return res.status(result.http_code || 400).json(result);
     }
 
     res.json({
@@ -151,11 +152,11 @@ router.post('/quiz', requireAuth, async (req, res) => {
       userId,
       quizId,
       userEmail: req.user.email,
-      userName: req.user.user_metadata?.full_name || req.user.email,
+      userName: req.user.metadata?.full_name || 'Client Gabon Insight',
     });
 
     if (!result.success) {
-      return res.status(400).json(result);
+      return res.status(result.http_code || 400).json(result);
     }
 
     res.json({
@@ -192,11 +193,11 @@ router.post('/campaign', requireAuth, async (req, res) => {
       campaignIds,
       expectedAmount: amount,
       userEmail: req.user.email,
-      userName: req.user.user_metadata?.full_name || req.user.email,
+      userName: req.user.metadata?.full_name || 'Client Gabon Insight',
     });
 
     if (!result.success) {
-      return res.status(400).json(result);
+      return res.status(result.http_code || 400).json(result);
     }
 
     res.json({
@@ -304,14 +305,15 @@ router.post('/retry-credits/:reference', requireAuth, async (req, res) => {
       return res.json({ success: false, error: `Paiement non complété (status: ${payment.status})` });
     }
 
-    if (payment.credits_granted === true) {
-      return res.json({ success: true, message: 'Crédits déjà accordés', already_granted: true });
+    const { delivered } = await ebillingService.settlePayment(payment);
+    if (!delivered) {
+      return res.status(503).json({
+        success: false,
+        error: 'Paiement reçu, activation en cours. Un nouvel essai aura lieu automatiquement.',
+      });
     }
 
-    console.log(`🔄 Retry crédits manuel pour ${reference} par user ${userId}`);
-    await ebillingService.processCompletedPayment(payment);
-
-    res.json({ success: true, message: 'Crédits traités avec succès' });
+    res.json({ success: true, message: 'Achat livré', already_granted: payment.credits_granted === true });
 
   } catch (error) {
     console.error('❌ Erreur retry crédits:', error);
@@ -320,29 +322,43 @@ router.post('/retry-credits/:reference', requireAuth, async (req, res) => {
 });
 
 // ============================================
-// WEBHOOKS E-BILLING
+// REDIRECTION VERS E-BILLING
 // ============================================
 
+const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
 /**
- * POST /api/payments/ebilling/callback
- * Callback E-Billing - Appelé par E-Billing après paiement
+ * GET /api/payments/portail/:reference
+ * Page qui poste la facture vers E-Billing. Ouverte par le navigateur, donc sans jeton :
+ * la référence est imprévisible et la page n'affiche aucune donnée personnelle.
+ * Peut être rouverte sans créer de seconde facture.
  */
-router.post('/ebilling/callback', async (req, res) => {
+router.get('/portail/:reference', async (req, res) => {
   try {
-    // Endpoint public non signé: le corps reçu ne prouve rien. Le service relit
-    // le statut réel auprès d'E-Billing avant d'attribuer quoi que ce soit, et la
-    // réponse ne révèle ni l'existence ni l'état d'un paiement.
-    const result = await ebillingService.processCallback(req.body);
+    const { reference } = req.params;
+    const invoice = await ebillingService.getPayableInvoice(reference);
+    // Déjà payé, expiré ou inconnu : la page d'attente affichera l'état réel
+    if (!invoice) return res.redirect(302, ebillingService.returnUrl(reference));
 
-    if (!result.success) {
-      return res.status(500).json({ status: 'ERROR', message: 'Erreur de traitement' });
-    }
-
-    res.json({ status: 'OK', message: 'Callback reçu' });
-
+    const nonce = crypto.randomBytes(16).toString('base64');
+    res.set({
+      'Cache-Control': 'no-store',
+      'Content-Security-Policy': `default-src 'none'; script-src 'nonce-${nonce}'; form-action https:; base-uri 'none'; frame-ancestors 'none'`,
+    });
+    res.type('html').send(`<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Redirection vers le paiement</title></head>
+<body>
+<form id="f" method="post" action="${escapeHtml(invoice.postUrl)}">
+<input type="hidden" name="invoice_number" value="${escapeHtml(invoice.billId)}">
+<input type="hidden" name="eb_callbackurl" value="${escapeHtml(invoice.returnUrl)}">
+<p>Redirection vers le paiement Mobile Money…</p>
+<noscript><button type="submit">Continuer</button></noscript>
+</form>
+<script nonce="${nonce}">document.getElementById('f').submit()</script>
+</body></html>`);
   } catch (error) {
-    console.error('❌ Erreur callback E-Billing:', error.message);
-    res.status(500).json({ status: 'ERROR', message: 'Erreur de traitement' });
+    console.error('❌ Erreur redirection paiement:', error.message);
+    res.status(503).type('text').send('Paiement Mobile Money momentanément indisponible. Réessayez dans un instant.');
   }
 });
 

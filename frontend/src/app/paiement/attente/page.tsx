@@ -10,22 +10,25 @@ import { Loader2, CheckCircle, XCircle, Clock, RefreshCw, ExternalLink } from 'l
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://gabon24-7-production.up.railway.app'
 
-type PaymentStatus = 'pending' | 'completed' | 'failed' | 'cancelled'
+// confirming : payé, livraison en cours ; late : toujours pas confirmé après 5 minutes
+type PaymentStatus = 'pending' | 'confirming' | 'late' | 'review' | 'completed' | 'failed' | 'cancelled' | 'expired'
 
 function AttenteContent() {
   useAuth()
   const router = useRouter()
   const searchParams = useSearchParams()
-  const reference = searchParams?.get('reference') || null
+  // `ref` : retour depuis E-Billing ; `reference` : navigation dans le site
+  const reference = searchParams?.get('ref') || searchParams?.get('reference') || null
 
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
   const [status, setStatus] = useState<PaymentStatus>('pending')
   const [checkCount, setCheckCount] = useState(0)
   const [isChecking, setIsChecking] = useState(false)
+  const [attempt, setAttempt] = useState(0)
 
-  const maxChecks = 90 // 3 minutes max (2s interval)
+  const maxChecks = 100 // 5 minutes à raison d'une vérification toutes les 3 s
 
-  // Polling toutes les 2s via BACKEND_URL (qui appelle check_status.php)
+  // Le retour du client ne prouve rien : seul le serveur dit si le paiement est confirmé
   useEffect(() => {
     if (!reference) {
       router.push('/mon-profil')
@@ -37,7 +40,11 @@ function AttenteContent() {
     let timeoutId: NodeJS.Timeout
 
     const checkStatus = async () => {
-      if (cancelled || pollCount >= maxChecks) return
+      if (cancelled) return
+      if (pollCount >= maxChecks) {
+        setStatus('late')
+        return
+      }
       pollCount++
       setCheckCount(pollCount)
       setIsChecking(true)
@@ -56,23 +63,10 @@ function AttenteContent() {
         const data = await response.json()
 
         if (data.success && data.payment) {
-          setStatus(data.payment.status)
+          const { status: remoteStatus, delivered } = data.payment
 
-          if (data.payment.status === 'completed') {
-            // Sécurité: déclencher retry-credits au cas où les crédits n'ont pas été ajoutés
-            try {
-              const { data: sessionRetry } = await supabase.auth.getSession()
-              const retryToken = sessionRetry?.session?.access_token
-              if (retryToken) {
-                await fetch(`${API_URL}/api/payments/retry-credits/${reference}`, {
-                  method: 'POST',
-                  headers: { 'Authorization': `Bearer ${retryToken}` },
-                })
-              }
-            } catch (retryErr) {
-              console.warn('Retry crédits secondaire:', retryErr)
-            }
-
+          if (remoteStatus === 'completed' && delivered) {
+            setStatus('completed')
             // Notifier tous les composants que les crédits ont changé
             window.dispatchEvent(new Event('credits-updated'))
 
@@ -81,13 +75,19 @@ function AttenteContent() {
               router.push(`/paiement/succes?reference=${reference}`)
             }, 1500)
             return // Arrêter le polling
-          } else if (data.payment.status === 'failed' || data.payment.status === 'cancelled') {
+          } else if (['failed', 'cancelled', 'expired'].includes(remoteStatus)) {
+            setStatus(remoteStatus)
             setIsChecking(false)
             setTimeout(() => {
-              router.push(`/paiement/echec?reference=${reference}&reason=${data.payment.status}`)
+              router.push(`/paiement/echec?reference=${reference}&reason=${remoteStatus}`)
             }, 1500)
             return // Arrêter le polling
+          } else if (remoteStatus === 'review') {
+            setStatus('review')
+            return
           }
+          // Payé mais pas encore livré : chaque vérification relance la livraison
+          setStatus(remoteStatus === 'completed' ? 'confirming' : 'pending')
         }
       } catch (error) {
         console.warn('Erreur vérification statut:', error)
@@ -97,21 +97,23 @@ function AttenteContent() {
 
       // Continuer le polling si pas de statut final
       if (!cancelled) {
-        timeoutId = setTimeout(checkStatus, 2000)
+        timeoutId = setTimeout(checkStatus, 3000)
       }
     }
 
-    // Premier check après 1s, puis toutes les 2s
+    // Premier check après 1s, puis toutes les 3s
     timeoutId = setTimeout(checkStatus, 1000)
 
     return () => {
       cancelled = true
       clearTimeout(timeoutId)
     }
-  }, [reference, router])
+  }, [reference, router, attempt])
 
   const handleManualCheck = () => {
     setCheckCount(0)
+    setStatus('pending')
+    setAttempt((n) => n + 1)
   }
 
   return (
@@ -129,7 +131,7 @@ function AttenteContent() {
             <div className="bg-gray-800/50 backdrop-blur-xl rounded-3xl border border-gray-700/50 shadow-2xl p-8 text-center">
               {/* Icône animée */}
               <div className="mb-8">
-                {status === 'pending' && (
+                {(status === 'pending' || status === 'confirming') && (
                   <div className="relative inline-block">
                     <div className="w-24 h-24 mx-auto bg-orange-500/20 rounded-full flex items-center justify-center">
                       <Clock className="w-12 h-12 text-orange-400" />
@@ -140,13 +142,19 @@ function AttenteContent() {
                   </div>
                 )}
 
+                {(status === 'late' || status === 'review') && (
+                  <div className="w-24 h-24 mx-auto bg-orange-500/20 rounded-full flex items-center justify-center">
+                    <Clock className="w-12 h-12 text-orange-400" />
+                  </div>
+                )}
+
                 {status === 'completed' && (
                   <div className="w-24 h-24 mx-auto bg-green-500/20 rounded-full flex items-center justify-center">
                     <CheckCircle className="w-12 h-12 text-green-400" />
                   </div>
                 )}
 
-                {(status === 'failed' || status === 'cancelled') && (
+                {(status === 'failed' || status === 'cancelled' || status === 'expired') && (
                   <div className="w-24 h-24 mx-auto bg-red-500/20 rounded-full flex items-center justify-center">
                     <XCircle className="w-12 h-12 text-red-400" />
                   </div>
@@ -154,6 +162,44 @@ function AttenteContent() {
               </div>
 
               {/* Titre et message */}
+              {status === 'confirming' && (
+                <>
+                  <h1 className="text-2xl font-bold text-white mb-4">Paiement reçu</h1>
+                  <p className="text-gray-400">Activation de votre achat en cours...</p>
+                </>
+              )}
+
+              {(status === 'late' || status === 'review') && (
+                <>
+                  <h1 className="text-2xl font-bold text-white mb-4">
+                    {status === 'late' ? 'Paiement en cours de confirmation' : 'Paiement à vérifier'}
+                  </h1>
+                  <p className="text-gray-400 mb-6">
+                    {status === 'late'
+                      ? 'Si vous avez payé, votre achat sera activé automatiquement dès la confirmation. Vous pouvez quitter cette page.'
+                      : 'Le montant reçu ne correspond pas au montant attendu. Notre équipe va contrôler votre paiement.'}
+                  </p>
+                  <p className="text-sm text-gray-400 mb-6">
+                    <strong className="text-gray-300">Référence:</strong> {reference}
+                  </p>
+                  <div className="flex flex-col sm:flex-row gap-3">
+                    <button
+                      onClick={handleManualCheck}
+                      className="flex-1 py-3 bg-orange-500 text-white rounded-xl font-medium hover:bg-orange-600 flex items-center justify-center gap-2 transition-colors"
+                    >
+                      <RefreshCw className="w-4 h-4" />
+                      Vérifier à nouveau
+                    </button>
+                    <button
+                      onClick={() => router.push('/mon-profil')}
+                      className="flex-1 py-3 bg-gray-700 text-gray-300 rounded-xl font-medium hover:bg-gray-600 transition-colors"
+                    >
+                      Mon profil
+                    </button>
+                  </div>
+                </>
+              )}
+
               {status === 'pending' && (
                 <>
                   <h1 className="text-2xl font-bold text-white mb-4">
@@ -170,10 +216,7 @@ function AttenteContent() {
                     <p className="text-sm text-gray-500 mb-2">Le portail de paiement ne s&apos;est pas ouvert ?</p>
                     <button
                       onClick={() => {
-                        const paymentUrl = localStorage.getItem('ebilling_payment_url')
-                        if (paymentUrl) {
-                          window.open(paymentUrl, '_blank')
-                        }
+                        window.open(`${API_URL}/api/payments/portail/${encodeURIComponent(reference || '')}`, '_blank')
                       }}
                       className="inline-flex items-center gap-2 px-4 py-2 bg-orange-500/20 text-orange-400 rounded-lg hover:bg-orange-500/30 transition-colors text-sm"
                     >
@@ -243,7 +286,7 @@ function AttenteContent() {
                 </>
               )}
 
-              {(status === 'failed' || status === 'cancelled') && (
+              {(status === 'failed' || status === 'cancelled' || status === 'expired') && (
                 <>
                   <h1 className="text-2xl font-bold text-red-400 mb-4">
                     {status === 'cancelled' ? 'Paiement annulé' : 'Paiement échoué'}

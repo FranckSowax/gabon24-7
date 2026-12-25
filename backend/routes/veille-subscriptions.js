@@ -161,7 +161,7 @@ router.post('/subscribe', requireAuth, validateBody(subscribeSchema), async (req
       .eq('id', userId)
       .single();
 
-    const reference = ebillingService.generateReference('VEI');
+    const reference = ebillingService.generateReference();
 
     // Initier le paiement E-Billing
     const result = await ebillingService.initiatePayment({
@@ -173,29 +173,16 @@ router.post('/subscribe', requireAuth, validateBody(subscribeSchema), async (req
       planName: plan.name,
       planDuration: duration,
       description: `Gabon Insight - Veille ${plan.name} (${duration} mois)`,
+      veillePlanSlug: planSlug,
+      veilleWhatsappNumber: cleanNumber,
+      veilleKeywords: cleanKeywords,
       userEmail: userData?.email,
       userName: userData?.full_name || 'Client',
     });
 
     if (!result.success) {
-      return res.status(400).json(result);
+      return res.status(result.http_code || 400).json(result);
     }
-
-    // Mettre a jour le paiement avec les infos veille + keywords
-    const { data: paymentRow } = await supabase
-      .from('ebilling_payments')
-      .select('metadata')
-      .eq('reference', reference)
-      .single();
-
-    await supabase
-      .from('ebilling_payments')
-      .update({
-        veille_plan_slug: planSlug,
-        veille_whatsapp_number: cleanNumber,
-        metadata: { ...(paymentRow?.metadata || {}), veille_keywords: cleanKeywords }
-      })
-      .eq('reference', reference);
 
     res.json({
       success: true,

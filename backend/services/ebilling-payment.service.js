@@ -1,263 +1,287 @@
 /**
- * SERVICE DE PAIEMENT E-BILLING (Gabon Insight)
+ * SERVICE DE PAIEMENT MOBILE MONEY
  *
- * Gère tous les paiements via E-Billing (billing-easy.com):
- * - Achats de crédits
- * - Abonnements (Premium, Pro)
- * - Inscriptions Quiz
- * - Campagnes publicitaires
+ * Crédits, abonnements, quiz, campagnes, veille. Airtel Money et Moov Money, en XAF.
  *
- * Méthodes supportées: Airtel Money, Moov Money, Visa, Mastercard
- * Devise: XAF
+ * Deux chemins, même processus (PAYMENT_PROVIDER) :
+ * - « ebilling » (défaut) : API E-Billing directe, avec les identifiants du marchand
+ * - « futursowax » (repli) : portail futursowax.com/paiement, sans identifiants
  *
- * Flow:
- * 1. Backend enregistre la transaction dans le PHP multi-app (init.php)
- * 2. Backend crée une facture via E-Billing API
- * 3. Frontend redirige l'utilisateur vers le portail E-Billing
- * 4. L'utilisateur paie sur le portail (choix opérateur/carte)
- * 5. Frontend poll le statut via backend
- * 6. Backend vérifie le statut via E-Billing + PHP multi-app (check_status.php)
- * 7. Quand complété, backend exécute l'action (crédits, abo, quiz)
+ * 1. Le paiement est enregistré « pending » en base, montant calculé par le serveur
+ * 2. La facture est créée (sur futursowax : init.php puis portal.php)
+ * 3. Le client passe par GET /api/payments/portail/:reference, qui l'envoie sur E-Billing
+ * 4. Le serveur relit le statut auprès du fournisseur qui a créé la facture
+ * 5. On ne livre que si le montant payé suffit
+ * 6. La fonction SQL deliver_ebilling_payment livre et marque « servi » dans la même
+ *    transaction (migration 20261226)
+ * 7. Une tâche planifiée reprend les paiements en attente ou non livrés : rien
+ *    ne doit dépendre du retour du client sur le site
  */
 
 const { supabase } = require('../config/supabase');
 const axios = require('axios');
+const crypto = require('crypto');
 const whapiService = require('./whapiService');
 const { computeCampaignPrice } = require('./campaign-pricing');
 
-// Configuration E-Billing
-if (process.env.NODE_ENV === 'production') {
-  if (!process.env.EBILLING_API_URL || !(process.env.EBILLING_USERNAME || process.env.EBILLING_USER) || !process.env.EBILLING_API_KEY) {
-    console.error('⚠️ Missing required E-Billing env vars: EBILLING_API_URL, EBILLING_USERNAME/EBILLING_USER, EBILLING_API_KEY — payment routes will fail');
-  }
-}
+const PROVIDER = process.env.PAYMENT_PROVIDER === 'futursowax' ? 'futursowax' : 'ebilling';
 
-const EBILLING_CONFIG = {
-  apiUrl: process.env.EBILLING_API_URL || 'https://stg.billing-easy.com/api/v1/merchant/e_bills',
-  portalUrl: process.env.EBILLING_PORTAL_URL || 'https://staging.billing-easy.net',
-  username: process.env.EBILLING_USERNAME || process.env.EBILLING_USER,
-  apiKey: process.env.EBILLING_API_KEY,
+// Hôtes de production d'après la documentation E-Billing, malgré leur nom.
+const EBILLING_API_URL = process.env.EBILLING_API_URL || 'https://stg.billing-easy.com/api/v1/merchant/e_bills';
+const EBILLING_PORTAL_URL = process.env.EBILLING_PORTAL_URL || 'https://staging.billing-easy.net';
+const EBILLING_SCOPE = 'ebilling-api/invoice:create ebilling-api/invoice:read';
+
+// États documentés d'une facture E-Billing (champ `state`). Les autres
+// (created, ready, unpaid, partially_paid…) sont encore en attente.
+const EBILLING_STATES = {
+  paid: 'completed', processed: 'completed', failed: 'failed', expired: 'expired', cancelled: 'cancelled',
 };
 
-// Configuration Backend PHP Multi-App (suivi centralisé des transactions)
-const PHP_BACKEND_URL = process.env.PHP_PAYMENT_BACKEND_URL || 'https://emoneygabon.alwaysdata.net/la-map-gabon/api/payment';
+const PORTAL_URL = (process.env.PAYMENT_PORTAL_URL || 'https://futursowax.com/paiement').replace(/\/+$/, '');
+const SITE_URL = (process.env.PAYMENT_SITE_URL || 'https://gaboninsight.com').replace(/\/+$/, '');
+const API_URL = (process.env.RAILWAY_PUBLIC_URL || process.env.API_URL || 'https://gabon24-7-production.up.railway.app').replace(/\/+$/, '');
 
-// Générer le header Basic Auth
-function getBasicAuth() {
-  const credentials = `${EBILLING_CONFIG.username}:${EBILLING_CONFIG.apiKey}`;
-  return 'Basic ' + Buffer.from(credentials).toString('base64');
+// Le portail range les ventes par boutique d'après le texte avant le premier « _ ».
+const REFERENCE_PREFIX = process.env.PAYMENT_REFERENCE_PREFIX || 'GABINSIGHT';
+
+// Numéro fixe : le client saisit le sien sur la page E-Billing.
+const PAYER_PHONE = '074000000';
+const PAYER_MSISDN = '24174000000';
+
+// En-têtes demandés par le portail sur chaque appel.
+const PORTAL_HEADERS = {
+  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/125.0 Safari/537.36',
+  Origin: SITE_URL,
+  Referer: `${SITE_URL}/`,
+  Accept: 'application/json',
+};
+
+const MIN_AMOUNT = 100;
+const MAX_AMOUNT = 500000;
+const MINUTE = 60 * 1000;
+const HOUR = 60 * MINUTE;
+const INVOICE_VALIDITY_MIN = 60;
+const EXPIRE_AFTER = (INVOICE_VALIDITY_MIN + 30) * MINUTE;
+const REUSE_WINDOW = 5 * MINUTE;
+
+const FINAL_STATUSES = ['completed', 'failed', 'cancelled'];
+// « expired » et « review » (montant insuffisant) restent revérifiables :
+// le fournisseur peut confirmer, ou corriger le montant, avec retard.
+const OPEN_STATUSES = ['pending', 'expired', 'review'];
+const PAYMENT_UNAVAILABLE = 'Paiement Mobile Money momentanément indisponible. Réessayez dans un instant.';
+
+/** La page de paiement doit être chez E-Billing, quoi que réponde le portail. */
+function isEBillingUrl(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && /(^|\.)billing-easy\.(net|com)$/.test(url.hostname);
+  } catch {
+    return false;
+  }
 }
 
 class EBillingPaymentService {
   constructor() {
     this.supabase = supabase;
+    this.token = null; // { value, expiresAt }
+    this.tokenRequest = null;
+    this.reconciling = false;
+    this.lastChecks = new Map(); // référence → dernière interrogation par la page d'attente
   }
 
-  /**
-   * Génère une référence unique pour le paiement
-   * Format: GI_{timestamp}_{random4digits} (compatible PHP multi-app)
-   */
-  generateReference(type = 'PAY') {
-    const timestamp = Date.now();
-    const random = Math.floor(Math.random() * 10000).toString().padStart(4, '0');
-    return `GI_${timestamp}_${random}`;
+  /** Référence unique et imprévisible : GABINSIGHT_{horodatage}_{12 caractères} */
+  generateReference() {
+    return `${REFERENCE_PREFIX}_${Date.now()}_${crypto.randomBytes(6).toString('hex').toUpperCase()}`;
   }
 
-  /**
-   * Formate un numéro de téléphone au format Gabon (241XXXXXXXX sans +)
-   */
-  formatPhoneNumber(phone) {
-    if (!phone) return '24174000000';
-    let cleaned = phone.replace(/\D/g, '');
-    if (cleaned.startsWith('00')) cleaned = cleaned.substring(2);
-    if (cleaned.startsWith('241')) return cleaned;
-    if (cleaned.startsWith('0')) return '241' + cleaned.substring(1);
-    return '241' + cleaned;
+  returnUrl(reference) {
+    return `${SITE_URL}/paiement/attente?ref=${encodeURIComponent(reference)}`;
   }
 
   // =====================================================
-  // BACKEND PHP MULTI-APP (enregistrement centralisé)
+  // REPLI : PORTAIL FUTURSOWAX
+  // =====================================================
+
+  /** Appel au portail. Lève une erreur si la réponse n'est pas du JSON (page anti-robot). */
+  async callPortal(path, form) {
+    const response = await axios.request({
+      url: `${PORTAL_URL}/${path}`,
+      method: form ? 'post' : 'get',
+      data: form ? new URLSearchParams(form).toString() : undefined,
+      headers: { ...PORTAL_HEADERS, ...(form ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}) },
+      timeout: 20000,
+      validateStatus: () => true,
+    });
+    const body = response.data;
+    if (!body || typeof body !== 'object') {
+      throw new Error(`Réponse du portail illisible (HTTP ${response.status}) — serveur peut-être bloqué par l'anti-robot`);
+    }
+    return { ok: response.status >= 200 && response.status < 300, body };
+  }
+
+  /** Inscrit la référence sur le portail puis crée la facture. */
+  async createFutursowaxInvoice({ amount, label, reference, payerName, payerEmail }) {
+    const init = await this.callPortal('init.php', {
+      external_reference: reference, amount, phone_number: PAYER_PHONE, description: label,
+    });
+    if (!init.ok || !init.body.success) {
+      throw new Error(`Inscription refusée: ${init.body.details || init.body.error || 'sans motif'}`);
+    }
+
+    const { ok, body } = await this.callPortal('portal.php?format=json', {
+      amount,
+      short_description: label,
+      reference,
+      email: payerEmail,
+      msisdn: PAYER_MSISDN,
+      name: payerName,
+      callback_url: this.returnUrl(reference),
+      expiry_period: INVOICE_VALIDITY_MIN,
+      format: 'json',
+    });
+    if (!ok || body.success === false) throw new Error(`Facture non créée: ${body.error || 'sans motif'}`);
+    return { billId: body.data?.bill_id, postUrl: body.data?.post_url, data: body.data };
+  }
+
+  /** Statut d'une référence d'après check_status.php. */
+  async readFutursowaxStatus({ reference }) {
+    const { body } = await this.callPortal(`check_status.php?external_reference=${encodeURIComponent(reference)}`);
+    const data = body.data || {};
+    const raw = String(data.status || body.status || '').toLowerCase();
+
+    if (data.is_completed === true) {
+      return { status: 'completed', reference: data.external_reference, amount: Number(data.amount), data };
+    }
+    if (data.is_failed === true) {
+      return { status: ['cancelled', 'expired'].includes(raw) ? raw : 'failed', reference: data.external_reference, data };
+    }
+    // Une réponse inattendue ne doit pas passer pour « toujours en attente » et faire expirer
+    if (!['pending', 'not_found'].includes(raw)) throw new Error(`Statut inconnu « ${raw.slice(0, 40)} »`);
+    return { status: 'pending', data };
+  }
+
+  // =====================================================
+  // E-BILLING DIRECT
   // =====================================================
 
   /**
-   * Enregistre la transaction dans le backend PHP multi-app
-   * DOIT être appelé AVANT la création de facture E-Billing
+   * En-tête d'authentification E-Billing. Avec EBILLING_CLIENT_ID / EBILLING_CLIENT_SECRET :
+   * jeton OAuth2 (1 h, partagé entre appels). Sinon, anciens identifiants EBILLING_USERNAME /
+   * EBILLING_API_KEY, que la documentation E-Billing annonce refusés depuis le 31/08/2026.
    */
-  async initPhpTransaction({ userId, amount, phone, description, reference }) {
+  async getEBillingAuth() {
+    const { EBILLING_CLIENT_ID: id, EBILLING_CLIENT_SECRET: secret, EBILLING_USERNAME: user, EBILLING_API_KEY: key } = process.env;
+    if (!id || !secret) {
+      if (!user || !key) throw new Error('Identifiants E-Billing non configurés');
+      return `Basic ${Buffer.from(`${user}:${key}`).toString('base64')}`;
+    }
+    if (this.token?.expiresAt > Date.now()) return `Bearer ${this.token.value}`;
+
+    this.tokenRequest ||= axios.post(
+      process.env.EBILLING_TOKEN_URL || `${new URL(EBILLING_API_URL).origin}/oauth/token`,
+      new URLSearchParams({ grant_type: 'client_credentials', scope: EBILLING_SCOPE }).toString(),
+      {
+        auth: { username: id, password: secret },
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+        timeout: 15000,
+      },
+    ).then(({ data }) => {
+      if (!data?.access_token) throw new Error('Jeton E-Billing absent de la réponse');
+      this.token = { value: data.access_token, expiresAt: Date.now() + ((Number(data.expires_in) || 3600) - 60) * 1000 };
+    }).finally(() => { this.tokenRequest = null; });
+    await this.tokenRequest;
+    return `Bearer ${this.token.value}`;
+  }
+
+  /** Appel à l'API E-Billing. Un jeton refusé (401) est renouvelé une fois. */
+  async callEBilling(config, retried = false) {
+    const Authorization = await this.getEBillingAuth();
     try {
-      const formattedPhone = this.formatPhoneNumber(phone);
+      const { data } = await axios.request({ timeout: 20000, ...config, headers: { Accept: 'application/json', Authorization } });
+      const bill = data?.e_bill || data;
+      if (!bill || typeof bill !== 'object') throw new Error('Réponse E-Billing illisible');
+      return bill;
+    } catch (err) {
+      if (err.response?.status !== 401) throw err;
+      if (this.token && !retried) {
+        this.token = null;
+        return this.callEBilling(config, true);
+      }
+      throw new Error('Identifiants E-Billing refusés (401) — voir portail marchand : Profile → API credentials');
+    }
+  }
 
-      const payload = {
-        user_id: userId,
-        amount: Math.round(amount),
-        phone_number: formattedPhone,
-        payment_system: 'ebilling',
-        transaction_type: 'deposit',
-        currency: 'XAF',
-        description: (description || 'Paiement Gabon Insight').substring(0, 100),
+  async createEBillingInvoice({ amount, label, reference, payerName, payerEmail }) {
+    const bill = await this.callEBilling({
+      method: 'post',
+      url: EBILLING_API_URL,
+      data: {
+        amount,
+        payer_msisdn: PAYER_MSISDN,
+        payer_email: payerEmail,
+        payer_name: payerName,
+        short_description: label,
         external_reference: reference,
+        expiry_period: INVOICE_VALIDITY_MIN,
+      },
+    });
+    return { billId: bill.bill_id, postUrl: EBILLING_PORTAL_URL, data: bill };
+  }
+
+  async readEBillingStatus({ bill_id: billId }) {
+    if (!billId) return { status: 'pending' }; // aucune facture : rien n'a pu être payé
+    const bill = await this.callEBilling({ method: 'get', url: `${EBILLING_API_URL}/${encodeURIComponent(billId)}` });
+    if (!bill.state) throw new Error('État de facture absent');
+    return {
+      status: EBILLING_STATES[String(bill.state).toLowerCase()] || 'pending',
+      reference: bill.external_reference,
+      amount: Number(bill.amount),
+      data: bill,
+    };
+  }
+
+  // =====================================================
+  // FOURNISSEUR DE PAIEMENT (direct ou repli)
+  // =====================================================
+
+  async createInvoice({ amount, description, reference, payerName, payerEmail }) {
+    try {
+      const request = {
+        amount,
+        reference,
+        label: (description || 'Paiement Gabon Insight').slice(0, 100),
+        payerEmail: payerEmail || 'client@gaboninsight.com',
+        payerName: (payerName || 'Client Gabon Insight').slice(0, 60),
       };
-
-      console.log('📤 Init PHP multi-app:', { reference, amount, url: `${PHP_BACKEND_URL}/init.php` });
-
-      const response = await axios.post(
-        `${PHP_BACKEND_URL}/init.php`,
-        payload,
-        { headers: { 'Content-Type': 'application/json' }, timeout: 15000 }
-      );
-
-      const data = response.data;
-
-      if (!data.success) {
-        console.error('❌ PHP init échoué:', data);
-        return { success: false, error: data.message || 'Erreur initialisation PHP backend' };
-      }
-
-      console.log(`✅ PHP multi-app: transaction enregistrée (mysql_id=${data.data?.mysql_id})`);
-      return { success: true, mysql_id: data.data?.mysql_id };
-
+      const { billId, postUrl, data } = PROVIDER === 'futursowax'
+        ? await this.createFutursowaxInvoice(request)
+        : await this.createEBillingInvoice(request);
+      if (!billId) throw new Error('Numéro de facture absent');
+      if (!isEBillingUrl(postUrl)) throw new Error('Adresse de paiement inattendue');
+      return { success: true, bill_id: String(billId), post_url: postUrl, data };
     } catch (err) {
-      console.error('❌ Erreur PHP multi-app init:', {
-        status: err.response?.status,
-        data: err.response?.data,
-        message: err.message,
-      });
-      return { success: false, error: err.response?.data?.message || err.message };
+      console.error(`❌ Facture ${reference} (${PROVIDER}):`, err.message);
+      return { success: false, error: PAYMENT_UNAVAILABLE, http_code: 503 };
     }
   }
 
   /**
-   * Vérifie le statut d'un paiement via le backend PHP multi-app
+   * Statut réel d'un paiement, lu chez le fournisseur qui a créé sa facture.
+   * @returns {Promise<{success: boolean, status?: string, amount?: number, data?: object}>}
+   *   success=false si le fournisseur ne répond pas : ne jamais en conclure un échec.
    */
-  async checkPhpPaymentStatus(reference) {
+  async checkRemoteStatus(payment) {
     try {
-      const url = `${PHP_BACKEND_URL}/check_status.php?external_reference=${reference}`;
-      const response = await axios.get(url, { timeout: 10000 });
-      const data = response.data;
-
-      console.log(`📡 PHP check_status (${reference}):`, JSON.stringify(data?.data || data));
-
-      if (!data.success) {
-        return { success: false, status: 'pending' };
+      const remote = payment.metadata?.provider === 'futursowax'
+        ? await this.readFutursowaxStatus(payment)
+        : await this.readEBillingStatus(payment);
+      if (remote.status !== 'pending' && String(remote.reference || '') !== payment.reference) {
+        throw new Error('Référence différente dans la réponse');
       }
-
-      // Le PHP peut retourner le statut dans data.status ou via is_completed/is_paid
-      let status = data.data?.status || 'pending';
-
-      // Normaliser: le PHP peut retourner 'complete' au lieu de 'completed'
-      if (status === 'complete') status = 'completed';
-      if (status === 'success' || status === 'paid') status = 'completed';
-
-      // Fallback: vérifier les flags booléens is_completed / is_paid
-      if (status === 'pending' || status === 'not_found') {
-        if (data.data?.is_completed === true || data.data?.is_paid === true) {
-          status = 'completed';
-        }
-      }
-
-      return {
-        success: true,
-        status,
-        walletCredited: data.data?.wallet_credited,
-        amount: data.data?.amount,
-      };
-
+      return { success: true, ...remote };
     } catch (err) {
-      console.warn('⚠️ PHP check_status error:', err.message);
-      return { success: false, status: 'pending' };
-    }
-  }
-
-  // =====================================================
-  // CRÉATION DE FACTURES E-BILLING
-  // =====================================================
-
-  async createInvoice({ amount, description, reference, payerName, payerEmail, payerPhone }) {
-    try {
-      const callbackUrl = `${process.env.RAILWAY_PUBLIC_URL || process.env.API_URL || 'https://gabon24-7-production.up.railway.app'}/api/payments/ebilling/callback`;
-
-      const payload = {
-        amount: parseInt(amount),
-        payer_msisdn: payerPhone || '24100000000',
-        payer_email: payerEmail || 'client@gaboninsight.com',
-        payer_name: payerName || 'Client Gabon Insight',
-        short_description: (description || 'Paiement Gabon Insight').substring(0, 100),
-        external_reference: reference,
-        callback_url: callbackUrl,
-        expiry_period: 60,
-        currency: 'XAF',
-      };
-
-      console.log('📤 Création facture E-Billing:', { reference, amount, description, apiUrl: EBILLING_CONFIG.apiUrl, username: EBILLING_CONFIG.username, payload });
-
-      const response = await axios.post(
-        EBILLING_CONFIG.apiUrl,
-        payload,
-        {
-          headers: {
-            'Content-Type': 'application/json',
-            'Accept': 'application/json',
-            'Authorization': getBasicAuth(),
-          },
-          timeout: 30000,
-        }
-      );
-
-      const data = response.data;
-      const billId = data.e_bill?.bill_id || data.bill_id || data.id;
-
-      if (!billId) {
-        console.error('❌ E-Billing: bill_id manquant dans la réponse:', data);
-        return { success: false, error: 'Réponse E-Billing invalide (bill_id manquant)' };
-      }
-
-      const paymentUrl = `${EBILLING_CONFIG.portalUrl}/?invoice=${billId}`;
-      console.log(`✅ Facture E-Billing créée: bill_id=${billId}`);
-
-      return { success: true, bill_id: billId, payment_url: paymentUrl, data };
-
-    } catch (err) {
-      console.error('❌ Erreur création facture E-Billing:', {
-        status: err.response?.status,
-        data: err.response?.data,
-        message: err.message,
-      });
-
-      let errorMessage = 'Erreur lors de la création de la facture';
-      if (err.response?.status === 401) {
-        errorMessage = 'Authentification E-Billing échouée. Vérifiez les credentials.';
-      } else if (err.response?.status === 422) {
-        errorMessage = 'Données de facture invalides.';
-      } else if (err.response?.data?.message) {
-        errorMessage = err.response.data.message;
-      }
-
-      return { success: false, error: errorMessage, http_code: err.response?.status };
-    }
-  }
-
-  async checkInvoiceStatus(billId) {
-    try {
-      const response = await axios.get(
-        `${EBILLING_CONFIG.apiUrl}/${billId}`,
-        { headers: { 'Accept': 'application/json', 'Authorization': getBasicAuth() }, timeout: 15000 }
-      );
-
-      const data = response.data;
-      const eBill = data.e_bill || data;
-      const status = (eBill.status || eBill.e_bill_status || '').toLowerCase();
-      const statusMap = {
-        'paid': 'completed', 'completed': 'completed', 'success': 'completed',
-        'pending': 'pending', 'waiting': 'pending', 'created': 'pending',
-        'failed': 'failed', 'expired': 'failed',
-        'cancelled': 'cancelled', 'canceled': 'cancelled',
-      };
-
-      return { success: true, bill_id: billId, status: statusMap[status] || 'pending', raw_status: status, data: eBill };
-
-    } catch (err) {
-      console.error('❌ Erreur vérification statut E-Billing:', err.message);
-      return { success: false, error: err.message };
+      console.error(`❌ Vérification ${payment.reference}:`, err.message);
+      return { success: false };
     }
   }
 
@@ -278,7 +302,7 @@ class EBillingPaymentService {
         return { success: false, error: 'Package de crédits non trouvé' };
       }
 
-      const reference = this.generateReference('CRD');
+      const reference = this.generateReference();
 
       return await this.initiatePayment({
         userId,
@@ -330,31 +354,11 @@ class EBillingPaymentService {
         };
       }
 
-      // Vérifier aussi les paiements pending récents pour éviter double-clic
-      const recentCutoff = new Date(Date.now() - 10 * 60 * 1000).toISOString(); // 10 min
-      const { data: pendingPayment } = await this.supabase
-        .from('ebilling_payments')
-        .select('id, reference, created_at')
-        .eq('user_id', userId)
-        .eq('payment_type', 'subscription')
-        .eq('status', 'pending')
-        .gte('created_at', recentCutoff)
-        .limit(1)
-        .single();
-
-      if (pendingPayment) {
-        return {
-          success: false,
-          error: 'Un paiement d\'abonnement est déjà en cours. Veuillez patienter ou vérifier votre paiement précédent.',
-          pending_reference: pendingPayment.reference,
-        };
-      }
-
       const amount = duration === 12 && plan.price_yearly
         ? plan.price_yearly
         : plan.price_monthly * duration;
 
-      const reference = this.generateReference('SUB');
+      const reference = this.generateReference();
 
       return await this.initiatePayment({
         userId,
@@ -405,7 +409,7 @@ class EBillingPaymentService {
       if (!gameSession) return { success: false, error: 'Session de jeu non trouvée' };
       if (!gameSession.entry_fee || gameSession.entry_fee <= 0) return { success: false, error: 'Cette session est gratuite' };
 
-      const reference = this.generateReference('QUZ');
+      const reference = this.generateReference();
 
       return await this.initiatePayment({
         userId,
@@ -491,7 +495,7 @@ class EBillingPaymentService {
         };
       }
 
-      const reference = this.generateReference('CMP');
+      const reference = this.generateReference();
 
       return await this.initiatePayment({
         userId,
@@ -516,6 +520,7 @@ class EBillingPaymentService {
       packageId, credits, bonusCredits,
       planSlug, planName, planDuration,
       quizId, quizName, campaignIds,
+      veillePlanSlug, veilleWhatsappNumber, veilleKeywords,
       userEmail, userName,
     } = params;
 
@@ -523,133 +528,235 @@ class EBillingPaymentService {
       if (!userId || !amount || !reference || !type) {
         return { success: false, error: 'Paramètres manquants' };
       }
-      if (amount < 100) {
-        return { success: false, error: 'Montant minimum: 100 XAF' };
+      if (!Number.isInteger(Number(amount)) || amount < MIN_AMOUNT) {
+        return { success: false, error: `Montant invalide (minimum ${MIN_AMOUNT} FCFA)` };
+      }
+      if (amount > MAX_AMOUNT) {
+        return {
+          success: false,
+          error: `Le paiement en ligne est limité à ${MAX_AMOUNT.toLocaleString('fr-FR')} FCFA. Contactez-nous pour régler ce montant.`,
+        };
       }
 
-      // 1. Enregistrer la transaction dans le backend PHP multi-app
-      const phpResult = await this.initPhpTransaction({
-        userId,
-        amount,
-        phone: userEmail, // Le phone sera formaté dans la méthode
-        description,
-        reference,
-      });
+      const purchase = {
+        package_id: packageId || null,
+        plan_slug: planSlug || null,
+        plan_duration: planDuration || null,
+        quiz_id: quizId || null,
+        campaign_ids: campaignIds || null,
+        veille_plan_slug: veillePlanSlug || null,
+        veille_whatsapp_number: veilleWhatsappNumber || null,
+      };
 
-      if (!phpResult.success) {
-        console.error('❌ PHP multi-app init échoué, on continue avec E-Billing:', phpResult.error);
-        // On log l'erreur mais on continue — le paiement ne doit pas être bloqué
-        // si le backend PHP est temporairement indisponible
-      }
+      // Double clic : on rouvre la facture du même achat au lieu d'en créer une seconde
+      const recent = await this.findRecentPending({ userId, type, amount, purchase });
+      if (recent) return this.describeInvoice(recent, recent.bill_id);
 
-      // 2. Créer la facture E-Billing
-      const invoiceResult = await this.createInvoice({
-        amount, description, reference, payerName: userName, payerEmail: userEmail,
-      });
-
-      if (!invoiceResult.success) return invoiceResult;
-
-      // 3. Enregistrer le paiement en base Supabase
+      // 1. Enregistrer le paiement AVANT de créer la facture : une facture payable
+      //    sans paiement enregistré serait encaissée sans pouvoir être livrée.
       const { data: payment, error: insertError } = await this.supabase
         .from('ebilling_payments')
         .insert({
+          ...purchase,
           user_id: userId,
           reference,
-          bill_id: invoiceResult.bill_id,
           amount,
           description,
           status: 'pending',
           payment_type: type,
-          package_id: packageId || null,
           credits_to_add: credits || 0,
           bonus_credits: bonusCredits || 0,
-          plan_slug: planSlug || null,
-          plan_duration: planDuration || null,
-          quiz_id: quizId || null,
-          campaign_ids: campaignIds || null,
-          ebilling_response: invoiceResult.data,
           metadata: {
-            type, plan_name: planName, quiz_name: quizName,
+            provider: PROVIDER, type, plan_name: planName, quiz_name: quizName,
             user_email: userEmail, user_name: userName,
-            php_mysql_id: phpResult.success ? phpResult.mysql_id : null,
+            ...(veilleKeywords ? { veille_keywords: veilleKeywords } : {}),
           },
         })
-        .select()
+        .select('id, reference, amount')
         .single();
 
-      if (insertError) {
+      if (insertError || !payment) {
         console.error('❌ Erreur enregistrement paiement:', insertError);
         return { success: false, error: 'Erreur lors de l\'enregistrement du paiement' };
       }
 
-      console.log(`✅ Paiement initié: ${reference} (${type}) - bill_id=${invoiceResult.bill_id} - php_init=${phpResult.success}`);
+      // 2. Créer la facture
+      const invoice = await this.createInvoice({
+        amount: Number(amount), description, reference, payerName: userName, payerEmail: userEmail,
+      });
+      if (!invoice.success) {
+        // Le client n'a reçu aucun lien : rien n'a pu être payé
+        await this.supabase.from('ebilling_payments').update({ status: 'failed' }).eq('id', payment.id);
+        return invoice;
+      }
 
-      return {
-        success: true,
-        reference,
-        bill_id: invoiceResult.bill_id,
-        payment_url: invoiceResult.payment_url,
-        amount, type,
-        status: 'pending',
-        message: 'Facture créée. Vous allez être redirigé vers le portail de paiement.',
-      };
+      // 3. Rattacher la facture : la page de redirection la relit en base
+      const { error: linkError } = await this.supabase
+        .from('ebilling_payments')
+        .update({ bill_id: invoice.bill_id, ebilling_response: { ...invoice.data, post_url: invoice.post_url } })
+        .eq('id', payment.id);
+      if (linkError) {
+        console.error(`❌ Facture non rattachée au paiement ${reference}:`, linkError);
+        return { success: false, error: 'Erreur lors de l\'enregistrement du paiement' };
+      }
+
+      console.log(`✅ Paiement initié: ${reference} (${type})`);
+      return this.describeInvoice(payment, invoice.bill_id);
 
     } catch (err) {
-      console.error('❌ Erreur initiatePayment:', err);
-      return { success: false, error: err.message };
+      console.error('❌ Erreur initiation paiement:', err);
+      return { success: false, error: PAYMENT_UNAVAILABLE, http_code: 503 };
     }
   }
 
+  describeInvoice(payment, billId) {
+    return {
+      success: true,
+      reference: payment.reference,
+      bill_id: billId,
+      payment_url: `${API_URL}/api/payments/portail/${encodeURIComponent(payment.reference)}`,
+      amount: Number(payment.amount),
+    };
+  }
+
+  /** Paiement identique (même achat, même montant) lancé il y a moins de 5 minutes. */
+  async findRecentPending({ userId, type, amount, purchase }) {
+    const { data } = await this.supabase
+      .from('ebilling_payments').select('*')
+      .eq('user_id', userId).eq('payment_type', type).eq('status', 'pending').eq('amount', amount)
+      .gte('created_at', new Date(Date.now() - REUSE_WINDOW).toISOString())
+      .order('created_at', { ascending: false })
+      .limit(10);
+    const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+    return (data || []).find((p) => p.bill_id && isEBillingUrl(p.ebilling_response?.post_url)
+      && Object.entries(purchase).every(([key, value]) => same(p[key], value))) || null;
+  }
+
+  /** Facture à présenter au client, ou null s'il n'y a plus rien à payer. */
+  async getPayableInvoice(reference) {
+    const { data: payment } = await this.supabase
+      .from('ebilling_payments').select('reference, bill_id, status, ebilling_response')
+      .eq('reference', reference).single();
+    const postUrl = payment?.ebilling_response?.post_url;
+    if (payment?.status !== 'pending' || !payment.bill_id || !isEBillingUrl(postUrl)) return null;
+    return { billId: payment.bill_id, postUrl, returnUrl: this.returnUrl(payment.reference) };
+  }
+
   // =====================================================
-  // VÉRIFICATION DE STATUT & CALLBACKS
+  // VÉRIFICATION DE STATUT & LIVRAISON
   // =====================================================
+
+  /** Nouveau statut d'un paiement d'après la réponse du fournisseur. */
+  nextStatus(payment, remote) {
+    if (!remote.success) return payment.status; // fournisseur muet : on ne conclut rien
+    if (remote.status === 'completed') {
+      // Seule protection contre une facture moins chère créée avec la même référence
+      return remote.amount >= Number(payment.amount) ? 'completed' : 'review';
+    }
+    if (remote.status !== 'pending') return remote.status;
+    const age = Date.now() - new Date(payment.created_at).getTime();
+    return payment.status === 'pending' && age > EXPIRE_AFTER ? 'expired' : payment.status;
+  }
 
   /**
-   * Interroge les sources de vérité (API E-Billing, puis backend PHP) pour
-   * connaître le statut réel d'un paiement. Ne se fie à aucune donnée client.
-   * @returns {Promise<{status: string|null, data: object|null, reason?: string}>}
-   *   status = 'completed' | 'failed' | 'cancelled', ou null si toujours en attente
+   * Fait avancer un paiement jusqu'au bout : relit son statut, l'enregistre, puis livre.
+   * Appelée par la page d'attente, le profil et la tâche planifiée, même en même temps.
+   * @returns {Promise<{status: string, delivered: boolean}>}
    */
-  async resolveRemoteStatus(payment) {
-    let resolvedStatus = null;
-    let resolvedData = null;
+  async settlePayment(payment) {
+    let { status } = payment;
 
-    if (payment.bill_id) {
-      const statusResult = await this.checkInvoiceStatus(payment.bill_id);
-      if (statusResult.success && statusResult.status !== 'pending') {
-        resolvedStatus = statusResult.status;
-        resolvedData = statusResult.data;
+    if (!FINAL_STATUSES.includes(status)) {
+      const remote = await this.checkRemoteStatus(payment);
+      status = this.nextStatus(payment, remote);
 
-        // La facture confirmée doit être celle de ce paiement, au bon montant
-        if (resolvedStatus === 'completed') {
-          const remoteRef = resolvedData?.external_reference;
-          if (remoteRef && String(remoteRef) !== String(payment.reference)) {
-            console.error(`🚨 Facture ${payment.bill_id}: référence ${remoteRef} ≠ ${payment.reference}, paiement non validé`);
-            return { status: null, data: resolvedData, reason: 'reference_mismatch' };
-          }
-          const remoteAmount = Number(resolvedData?.amount);
-          if (Number.isFinite(remoteAmount) && remoteAmount > 0 && remoteAmount < Number(payment.amount)) {
-            console.error(`🚨 Facture ${payment.bill_id}: montant payé ${remoteAmount} < attendu ${payment.amount}, paiement non validé`);
-            return { status: null, data: resolvedData, reason: 'amount_mismatch' };
-          }
-        }
+      if (status !== payment.status) {
+        const now = new Date().toISOString();
+        const { data: changed, error } = await this.supabase
+          .from('ebilling_payments')
+          .update({
+            status,
+            ebilling_status_data: remote.data,
+            updated_at: now,
+            ...(status === 'completed' ? { completed_at: now } : {}),
+          })
+          .eq('id', payment.id)
+          .eq('status', payment.status) // ne jamais écraser le résultat d'une autre vérification
+          .select('id');
+        if (error) throw new Error(`Statut non enregistré: ${error.message}`);
+        if (status === 'review' && changed?.length) await this.alertAdmins(payment, remote.amount);
       }
     }
 
-    // Vérifier aussi via le backend PHP multi-app (double vérification)
-    if (!resolvedStatus) {
-      const phpStatus = await this.checkPhpPaymentStatus(payment.reference);
-      if (phpStatus.success && ['completed', 'failed', 'cancelled'].includes(phpStatus.status)) {
-        resolvedStatus = phpStatus.status;
-        const phpAmount = Number(phpStatus.amount);
-        if (resolvedStatus === 'completed' && Number.isFinite(phpAmount) && phpAmount > 0 && phpAmount < Number(payment.amount)) {
-          console.error(`🚨 PHP ${payment.reference}: montant ${phpAmount} < attendu ${payment.amount}, paiement non validé`);
-          return { status: null, data: null, reason: 'amount_mismatch' };
-        }
-      }
-    }
+    if (status !== 'completed') return { status, delivered: false };
+    if (payment.credits_granted === true) return { status, delivered: true };
+    return { status, delivered: await this.deliverPayment(payment) };
+  }
 
-    return { status: resolvedStatus, data: resolvedData };
+  /** Montant payé insuffisant : rien n'est livré, un admin doit contrôler. */
+  async alertAdmins(payment, paidAmount) {
+    console.error(`🚨 Paiement ${payment.reference} à vérifier: ${paidAmount} FCFA payés pour ${payment.amount} attendus`);
+    try {
+      const { data: admins } = await this.supabase.from('users').select('id').eq('is_admin', true);
+      if (!admins?.length) return;
+      const { error } = await this.supabase.from('notifications').insert(admins.map(({ id }) => ({
+        user_id: id,
+        type: 'payment',
+        category: 'admin',
+        priority: 'high',
+        title: 'Paiement à vérifier',
+        message: `${payment.reference} : ${paidAmount} FCFA payés pour ${Number(payment.amount)} attendus. Rien n'a été livré. Contrôlez chez le fournisseur de paiement.`,
+      })));
+      if (error) throw new Error(error.message);
+    } catch (err) {
+      console.error('❌ Alerte admin non envoyée:', err.message);
+    }
+  }
+
+  /**
+   * Livre un paiement confirmé. L'atomicité et l'absence de doublon sont garanties
+   * par la fonction SQL ; un échec laisse le paiement « à livrer » pour un nouvel essai.
+   * @returns {Promise<boolean>} true si l'achat est livré (maintenant ou auparavant)
+   */
+  async deliverPayment(payment) {
+    const { data, error } = await this.supabase.rpc('deliver_ebilling_payment', { p_payment_id: payment.id });
+    if (error || !data?.success) {
+      console.error(`🚨 Paiement ${payment.reference} encaissé mais NON livré, nouvel essai prévu:`, error?.message || data?.error);
+      return false;
+    }
+    if (!data.already) {
+      console.log(`✅ Paiement ${payment.reference} (${payment.payment_type}) livré`);
+      // Sans attendre : la confirmation ne doit ni bloquer ni faire échouer la livraison
+      this.notifyDelivery(payment, data).catch((err) => console.warn('⚠️ Confirmation WhatsApp échouée:', err.message));
+    }
+    return true;
+  }
+
+  async notifyDelivery(payment, details) {
+    const until = details.ends_at ? new Date(details.ends_at).toLocaleDateString('fr-FR') : null;
+
+    if (payment.payment_type === 'veille_subscription') {
+      const keywords = payment.metadata?.veille_keywords || [];
+      const next = keywords.length > 0
+        ? `Vos mots-cles de veille :\n${keywords.map((k) => `  • ${k}`).join('\n')}\n\nVous recevrez des alertes WhatsApp des qu'un article correspondant sera detecte.`
+        : 'Configurez vos alertes sur :\nhttps://gaboninsight.com/veille';
+      await whapiService.sendWhatsAppMessage(payment.veille_whatsapp_number,
+        `*Gabon Insight - Veille & Alertes*\n\nVotre abonnement "${details.plan}" est actif !\nValable jusqu'au ${until}.\n\n${next}\n\nTableau de bord : https://gaboninsight.com/veille\n\nMerci pour votre confiance !`);
+      return;
+    }
+    if (!['credits', 'subscription'].includes(payment.payment_type)) return;
+
+    const { data: user } = await this.supabase
+      .from('users').select('phone_number').eq('id', payment.user_id).single();
+    if (!user?.phone_number) return;
+
+    const message = payment.payment_type === 'credits'
+      ? `✅ *Crédits ajoutés avec succès !*\n\n${details.credits} crédits ont été ajoutés à votre compte Gabon 24/7.\n\n`
+        + `💰 Montant payé : ${parseInt(payment.amount).toLocaleString('fr-FR')} FCFA\n📱 Réf : ${payment.reference}\n\nMerci pour votre achat !`
+      : `🎉 *Abonnement ${details.plan} activé !*\n\nVotre abonnement est actif jusqu'au *${until}*.\n\n`
+        + (details.credits > 0 ? `💰 ${details.credits} crédits ajoutés à votre compte.\n` : '')
+        + `📱 Réf : ${payment.reference}\n\nProfitez de tous vos avantages sur Gabon 24/7 !`;
+    await whapiService.sendWhatsAppMessage(user.phone_number, message);
   }
 
   /**
@@ -659,472 +766,34 @@ class EBillingPaymentService {
   async checkPaymentStatus(reference, userId) {
     try {
       const { data: payment, error } = await this.supabase
-        .from('ebilling_payments')
-        .select('*')
-        .eq('reference', reference)
-        .single();
+        .from('ebilling_payments').select('*').eq('reference', reference).single();
 
-      if (error || !payment) return { success: false, error: 'Paiement non trouvé' };
-      // Même réponse que "non trouvé" pour ne pas révéler l'existence d'une référence
-      if (userId && payment.user_id !== userId) return { success: false, error: 'Paiement non trouvé' };
-
-      if (['completed', 'failed', 'cancelled'].includes(payment.status)) {
-        // Si completed mais crédits pas encore accordés, relancer le traitement
-        if (payment.status === 'completed' && payment.credits_granted !== true) {
-          console.log(`🔄 Paiement ${reference} complété mais credits_granted=false, relance traitement...`);
-          await this.processCompletedPayment(payment);
-        }
-        return {
-          success: true,
-          payment: {
-            reference: payment.reference, status: payment.status,
-            amount: payment.amount, type: payment.payment_type,
-            completed_at: payment.completed_at,
-          },
-        };
+      // Même réponse dans les deux cas pour ne pas révéler l'existence d'une référence
+      if (error || !payment || (userId && payment.user_id !== userId)) {
+        return { success: false, error: 'Paiement non trouvé' };
       }
 
-      const { status: resolvedStatus, data: resolvedData } = await this.resolveRemoteStatus(payment);
-
-      if (resolvedStatus && resolvedStatus !== 'pending') {
-        const updateData = {
-          status: resolvedStatus,
-          ebilling_status_data: resolvedData,
-          updated_at: new Date().toISOString(),
-        };
-        if (resolvedStatus === 'completed') {
-          updateData.completed_at = new Date().toISOString();
-        }
-
-        await this.supabase
-          .from('ebilling_payments')
-          .update(updateData)
-          .eq('reference', reference);
-
-        if (resolvedStatus === 'completed') {
-          await this.processCompletedPayment(payment);
-        }
-
-        return {
-          success: true,
-          payment: {
-            reference: payment.reference, status: resolvedStatus,
-            amount: payment.amount, type: payment.payment_type,
-            completed_at: resolvedStatus === 'completed' ? new Date().toISOString() : null,
-          },
-        };
+      // La page d'attente interroge souvent : au plus un appel au fournisseur toutes les 3 s
+      const recentlyChecked = Date.now() - (this.lastChecks.get(reference) || 0) < 3000;
+      let outcome = { status: payment.status, delivered: payment.credits_granted === true };
+      if (!recentlyChecked) {
+        if (this.lastChecks.size > 1000) this.lastChecks.clear();
+        this.lastChecks.set(reference, Date.now());
+        outcome = await this.settlePayment(payment);
       }
-
+      const { status, delivered } = outcome;
       return {
         success: true,
-        payment: { reference: payment.reference, status: 'pending', amount: payment.amount, type: payment.payment_type },
+        payment: {
+          reference: payment.reference, status, delivered,
+          amount: payment.amount, type: payment.payment_type,
+          completed_at: status === 'completed' ? payment.completed_at || new Date().toISOString() : null,
+        },
       };
 
     } catch (err) {
       console.error('❌ Erreur vérification statut:', err);
-      return { success: false, error: err.message };
-    }
-  }
-
-  /**
-   * Traite une notification E-Billing.
-   * SECURITE: l'endpoint est public et E-Billing ne signe pas ses callbacks.
-   * Le contenu reçu n'est donc JAMAIS une preuve de paiement: il sert uniquement
-   * à retrouver le paiement concerné, dont le statut réel est ensuite relu
-   * auprès d'E-Billing (resolveRemoteStatus) avant toute attribution.
-   */
-  async processCallback(callbackData) {
-    try {
-      const data = callbackData && typeof callbackData === 'object' ? callbackData : {};
-      const billId = data.bill_id || data.e_bill_id || data.id;
-      const externalRef = data.external_reference || data.reference;
-      const claimedStatus = String(data.status || data.e_bill_status || '').toLowerCase();
-
-      console.log('📥 Callback E-Billing reçu:', { billId, externalRef, claimedStatus });
-
-      await this.supabase.from('ebilling_callback_logs').insert({
-        bill_id: billId, reference: externalRef, status: claimedStatus, raw_data: data, processed: false,
-      });
-
-      let payment = null;
-      if (externalRef) {
-        const { data: found } = await this.supabase.from('ebilling_payments').select('*').eq('reference', externalRef).single();
-        payment = found;
-      }
-      if (!payment && billId) {
-        const { data: found } = await this.supabase.from('ebilling_payments').select('*').eq('bill_id', billId).single();
-        payment = found;
-      }
-
-      if (!payment) {
-        console.warn('⚠️ Paiement non trouvé pour callback:', { billId, externalRef });
-        return { success: true, message: 'Callback enregistré' };
-      }
-      if (payment.status === 'completed') {
-        // Même si déjà completed, relancer si crédits pas accordés
-        if (payment.credits_granted !== true) {
-          console.log(`🔄 Callback: paiement ${payment.reference} déjà completed mais credits_granted=false, relance...`);
-          await this.processCompletedPayment(payment);
-        }
-        return { success: true, message: 'Callback enregistré' };
-      }
-      if (['failed', 'cancelled'].includes(payment.status)) {
-        return { success: true, message: 'Callback enregistré' };
-      }
-
-      // Statut réel relu à la source: le statut annoncé dans le callback est ignoré
-      const { status: verifiedStatus, data: verifiedData, reason } = await this.resolveRemoteStatus(payment);
-
-      if (!verifiedStatus) {
-        if (['paid', 'completed', 'success'].includes(claimedStatus)) {
-          console.warn(`⚠️ Callback ${payment.reference}: statut "${claimedStatus}" annoncé mais non confirmé par E-Billing (${reason || 'toujours en attente'})`);
-        }
-        return { success: true, message: 'Callback enregistré' };
-      }
-
-      const updateData = {
-        status: verifiedStatus,
-        callback_data: data,
-        ebilling_status_data: verifiedData,
-        updated_at: new Date().toISOString(),
-      };
-      if (verifiedStatus === 'completed') updateData.completed_at = new Date().toISOString();
-
-      await this.supabase.from('ebilling_payments').update(updateData).eq('id', payment.id);
-
-      if (verifiedStatus === 'completed') await this.processCompletedPayment(payment);
-
-      await this.supabase.from('ebilling_callback_logs')
-        .update({ processed: true }).eq('reference', payment.reference);
-
-      return { success: true, message: 'Callback enregistré' };
-
-    } catch (err) {
-      console.error('❌ Erreur traitement callback E-Billing:', err);
-      return { success: false, error: 'Erreur de traitement' };
-    }
-  }
-
-  // =====================================================
-  // TRAITEMENT POST-PAIEMENT
-  // =====================================================
-
-  async processCompletedPayment(payment) {
-    const { payment_type, user_id } = payment;
-
-    // Idempotence: check credits_granted flag to prevent double processing
-    if (payment.credits_granted === true) {
-      console.log(`⏭️ Paiement ${payment.reference} déjà traité (credits_granted=true), skip`);
-      return;
-    }
-
-    // Atomic flag: set credits_granted=true BEFORE processing (prevents race condition)
-    // Wrapped in try/catch in case credits_granted column doesn't exist yet
-    try {
-      const { data: flagged, error: flagErr } = await this.supabase
-        .from('ebilling_payments')
-        .update({ credits_granted: true })
-        .eq('id', payment.id)
-        .eq('credits_granted', false)
-        .select('id')
-        .single();
-
-      if (flagErr || !flagged) {
-        // Check if column doesn't exist (error code 42703) — proceed anyway
-        if (flagErr?.code === '42703' || flagErr?.message?.includes('credits_granted')) {
-          console.warn('⚠️ Colonne credits_granted inexistante, traitement sans idempotence atomique');
-        } else {
-          console.log(`⏭️ Paiement ${payment.reference} déjà en cours de traitement par un autre processus`);
-          return;
-        }
-      }
-    } catch (flagException) {
-      console.warn('⚠️ Erreur vérification credits_granted, traitement quand même:', flagException.message);
-    }
-
-    console.log(`✅ Traitement paiement complété: ${payment_type} pour ${user_id}`);
-
-    switch (payment_type) {
-      case 'credits': await this.processCreditsPayment(payment); break;
-      case 'subscription': await this.processSubscriptionPayment(payment); break;
-      case 'quiz': await this.processQuizPayment(payment); break;
-      case 'campaign': await this.processCampaignPayment(payment); break;
-      case 'veille_subscription': await this.processVeilleSubscriptionPayment(payment); break;
-      default: console.warn(`⚠️ Type de paiement inconnu: ${payment_type}`);
-    }
-  }
-
-  async processCreditsPayment(payment) {
-    const creditsToAdd = payment.credits_to_add || 0;
-    const bonusCredits = payment.bonus_credits || 0;
-    const totalCredits = creditsToAdd + bonusCredits;
-
-    if (creditsToAdd <= 0) return;
-
-    let creditsAdded = false;
-
-    // Attempt 1: Try RPC add_credits
-    try {
-      const { data, error } = await this.supabase.rpc('add_credits', {
-        p_user_id: payment.user_id,
-        p_credits: creditsToAdd,
-        p_bonus_credits: bonusCredits,
-        p_package_id: payment.package_id,
-        p_price_paid_xaf: parseInt(payment.amount),
-        p_payment_method: 'ebilling',
-        p_payment_reference: payment.bill_id || payment.reference,
-        p_description: `Achat E-Billing - ${payment.reference}`,
-      });
-
-      if (error) {
-        console.error('❌ RPC add_credits erreur Supabase:', error);
-      } else if (data && data.success === false) {
-        console.error('❌ RPC add_credits erreur interne:', data.error);
-      } else {
-        creditsAdded = true;
-        console.log(`✅ RPC: ${totalCredits} crédits ajoutés à ${payment.user_id}`);
-      }
-    } catch (rpcErr) {
-      console.error('❌ RPC add_credits exception:', rpcErr.message);
-    }
-
-    // Attempt 2: Direct SQL fallback if RPC failed
-    if (!creditsAdded) {
-      console.log('🔄 Fallback: ajout crédits direct SQL...');
-      try {
-        // Upsert user_credits
-        const { data: existing } = await this.supabase
-          .from('user_credits')
-          .select('balance')
-          .eq('user_id', payment.user_id)
-          .single();
-
-        const currentBalance = existing?.balance || 0;
-        const newBalance = currentBalance + totalCredits;
-
-        if (existing) {
-          await this.supabase
-            .from('user_credits')
-            .update({ balance: newBalance, updated_at: new Date().toISOString() })
-            .eq('user_id', payment.user_id);
-        } else {
-          await this.supabase
-            .from('user_credits')
-            .insert({ user_id: payment.user_id, balance: newBalance });
-        }
-
-        // Log transaction
-        await this.supabase
-          .from('credit_transactions')
-          .insert({
-            user_id: payment.user_id,
-            type: 'purchase',
-            amount: totalCredits,
-            description: `Achat E-Billing - ${payment.reference}`,
-            metadata: {
-              package_id: payment.package_id,
-              price_paid_xaf: parseInt(payment.amount),
-              payment_method: 'ebilling',
-              payment_reference: payment.bill_id || payment.reference,
-              fallback: true,
-            },
-          });
-
-        creditsAdded = true;
-        console.log(`✅ Fallback SQL: ${totalCredits} crédits ajoutés à ${payment.user_id}`);
-      } catch (fallbackErr) {
-        console.error('❌ Fallback SQL crédits échoué:', fallbackErr.message);
-      }
-    }
-
-    // WhatsApp confirmation (only if credits were added)
-    if (creditsAdded) {
-      try {
-        const { data: user } = await this.supabase
-          .from('users')
-          .select('phone_number, full_name')
-          .eq('id', payment.user_id)
-          .single();
-
-        if (user?.phone_number) {
-          const msg = `✅ *Crédits ajoutés avec succès !*\n\n`
-            + `${totalCredits} crédit${totalCredits > 1 ? 's' : ''} ont été ajoutés à votre compte Gabon 24/7.\n\n`
-            + `💰 Montant payé : ${parseInt(payment.amount).toLocaleString('fr-FR')} FCFA\n`
-            + (bonusCredits > 0 ? `🎁 Dont ${bonusCredits} crédits bonus\n` : '')
-            + `📱 Réf : ${payment.reference}\n\n`
-            + `Merci pour votre achat !`;
-          await whapiService.sendWhatsAppMessage(user.phone_number, msg);
-        }
-      } catch (whatsappErr) {
-        console.warn('⚠️ WhatsApp confirmation crédits échoué:', whatsappErr.message);
-      }
-    }
-  }
-
-  async processSubscriptionPayment(payment) {
-    const planSlug = payment.plan_slug;
-    const planDuration = payment.plan_duration || 1;
-
-    const { data: plan, error: planError } = await this.supabase
-      .from('subscription_plans').select('*').eq('slug', planSlug).single();
-
-    if (planError || !plan) { console.error('❌ Plan non trouvé:', planSlug); return; }
-
-    await this.supabase.from('subscriptions')
-      .update({ status: 'expired', updated_at: new Date().toISOString() })
-      .eq('user_id', payment.user_id).eq('status', 'active');
-
-    const now = new Date();
-    const endDate = new Date(now);
-    endDate.setMonth(endDate.getMonth() + planDuration);
-
-    const { error: subError } = await this.supabase.from('subscriptions').insert({
-      user_id: payment.user_id,
-      plan_id: plan.id,
-      status: 'active',
-      payment_method: 'ebilling',
-      current_period_start: now.toISOString(),
-      current_period_end: endDate.toISOString(),
-      metadata: { ebilling_reference: payment.bill_id, payment_amount: payment.amount, duration_months: planDuration },
-    });
-
-    if (subError) { console.error('❌ Erreur création abonnement:', subError); return; }
-
-    const monthlyCredits = plan.monthly_credits || 0;
-    if (monthlyCredits > 0) {
-      await this.supabase.rpc('add_user_credits', {
-        p_user_id: payment.user_id,
-        p_amount: monthlyCredits,
-        p_reason: 'subscription_activation',
-        p_description: `Crédits mensuels - Abonnement ${plan.name}`,
-      });
-      console.log(`✅ ${monthlyCredits} crédits mensuels attribués`);
-    }
-
-    // Update users table
-    await this.supabase.from('users')
-      .update({ subscription_type: plan.slug, updated_at: new Date().toISOString() })
-      .eq('id', payment.user_id);
-
-    // WhatsApp confirmation
-    try {
-      const { data: user } = await this.supabase
-        .from('users')
-        .select('phone_number, full_name')
-        .eq('id', payment.user_id)
-        .single();
-
-      if (user?.phone_number) {
-        const msg = `🎉 *Abonnement ${plan.name} activé !*\n\n`
-          + `Votre abonnement est actif jusqu'au *${endDate.toLocaleDateString('fr-FR')}*.\n\n`
-          + (monthlyCredits > 0 ? `💰 ${monthlyCredits} crédits mensuels ajoutés à votre compte.\n` : '')
-          + `📱 Réf : ${payment.reference}\n\n`
-          + `Profitez de tous vos avantages sur Gabon 24/7 !`;
-        await whapiService.sendWhatsAppMessage(user.phone_number, msg);
-      }
-    } catch (whatsappErr) {
-      console.warn('⚠️ WhatsApp confirmation abonnement échoué:', whatsappErr.message);
-    }
-
-    console.log(`✅ Abonnement ${plan.name} activé jusqu'au ${endDate.toLocaleDateString('fr-FR')}`);
-  }
-
-  async processQuizPayment(payment) {
-    const quizId = payment.quiz_id;
-    if (!quizId) { console.error('❌ Quiz ID manquant'); return; }
-
-    const { error } = await this.supabase.from('quiz_participants').insert({
-      quiz_id: quizId,
-      user_id: payment.user_id,
-      payment_reference: payment.bill_id || payment.reference,
-      payment_amount: payment.amount,
-      status: 'registered',
-      registered_at: new Date().toISOString(),
-    });
-
-    if (error && error.code !== '23505') console.error('❌ Erreur inscription quiz:', error);
-    else console.log(`✅ Utilisateur inscrit au quiz ${quizId}`);
-  }
-
-  async processCampaignPayment(payment) {
-    const campaignIds = payment.campaign_ids;
-    if (!campaignIds || !Array.isArray(campaignIds)) { console.error('❌ Campaign IDs manquants'); return; }
-
-    for (const campaignId of campaignIds) {
-      const { error } = await this.supabase.from('campaigns')
-        .update({ payment_status: 'completed', status: 'pending', updated_at: new Date().toISOString() })
-        .eq('id', campaignId);
-      if (error) console.error(`❌ Erreur mise à jour campagne ${campaignId}:`, error);
-    }
-    console.log(`✅ ${campaignIds.length} campagne(s) payée(s)`);
-  }
-
-  async processVeilleSubscriptionPayment(payment) {
-    const planSlug = payment.veille_plan_slug || payment.plan_slug;
-    const whatsappNumber = payment.veille_whatsapp_number;
-    const veilleKeywords = payment.metadata?.veille_keywords || [];
-
-    if (!planSlug) { console.error('❌ Plan veille slug manquant'); return; }
-    if (!whatsappNumber) { console.error('❌ Numéro WhatsApp veille manquant'); return; }
-
-    try {
-      const veilleService = require('./veille-subscription.service');
-      const subscription = await veilleService.createSubscription(
-        payment.user_id,
-        planSlug,
-        whatsappNumber,
-        payment.plan_duration || 1,
-        { ebilling_reference: payment.bill_id, payment_amount: payment.amount }
-      );
-
-      // Creer une alerte avec les mots-cles du user (comme la demo)
-      if (veilleKeywords.length >= 2) {
-        try {
-          const { data: existingAlert } = await this.supabase
-            .from('user_alerts')
-            .select('id')
-            .eq('user_id', payment.user_id)
-            .eq('is_active', true)
-            .limit(1)
-            .single();
-
-          if (!existingAlert) {
-            await this.supabase
-              .from('user_alerts')
-              .insert({
-                user_id: payment.user_id,
-                name: `Veille ${subscription.veille_plans?.name || planSlug} (${veilleKeywords.join(', ')})`,
-                keywords: veilleKeywords,
-                is_active: true,
-                whatsapp_enabled: true,
-                whatsapp_numbers: [whatsappNumber]
-              });
-            console.log(`✅ Alerte veille créée avec mots-clés: ${veilleKeywords.join(', ')}`);
-          } else {
-            console.log(`ℹ️ Alerte existante trouvée, pas de création de nouvelle alerte`);
-          }
-        } catch (alertErr) {
-          console.warn('Erreur création alerte veille:', alertErr.message);
-        }
-      }
-
-      // Envoyer confirmation WhatsApp avec details de la veille
-      try {
-        const whapiService = require('./whapiService');
-        const planName = subscription.veille_plans?.name || planSlug;
-        const endDate = new Date(subscription.current_period_end).toLocaleDateString('fr-FR');
-        const keywordsLine = veilleKeywords.length > 0
-          ? `\n\nVos mots-cles de veille :\n${veilleKeywords.map(k => `  • ${k}`).join('\n')}\n\nVous recevrez des alertes WhatsApp des qu'un article correspondant sera detecte.`
-          : '\n\nConfigurez vos alertes sur :\nhttps://gaboninsight.com/veille';
-        const message = `*Gabon Insight - Veille & Alertes*\n\nVotre abonnement "${planName}" est actif !\nValable jusqu'au ${endDate}.${keywordsLine}\n\nTableau de bord : https://gaboninsight.com/veille\n\nMerci pour votre confiance !`;
-        await whapiService.sendWhatsAppMessage(whatsappNumber, message);
-      } catch (whatsappErr) {
-        console.warn('WhatsApp confirmation veille échoué:', whatsappErr.message);
-      }
-
-      console.log(`✅ Abonnement veille "${planSlug}" activé pour ${payment.user_id}`);
-    } catch (err) {
-      console.error('❌ Erreur activation abonnement veille:', err.message);
+      return { success: false, error: 'Vérification momentanément impossible' };
     }
   }
 
@@ -1148,76 +817,87 @@ class EBillingPaymentService {
     }
   }
 
-  /**
-   * Reconcilie les paiements pending d'un utilisateur.
-   * Vérifie chaque paiement pending via E-Billing API + PHP backend,
-   * et crédite l'utilisateur si le paiement est confirmé.
-   */
+  /** Reprend une liste de paiements ; l'échec de l'un n'arrête pas les autres. */
+  async settleAll(payments) {
+    const results = [];
+    for (const payment of payments) {
+      try {
+        results.push({ reference: payment.reference, amount: payment.amount, ...await this.settlePayment(payment) });
+      } catch (err) {
+        console.error(`❌ Réconciliation ${payment.reference}:`, err.message);
+        results.push({ reference: payment.reference, amount: payment.amount, status: 'error', delivered: false });
+      }
+    }
+    return results;
+  }
+
+  /** Paiements à reprendre : encaissés mais non livrés, puis ceux à revérifier. */
+  async findUnsettledPayments({ userId, statuses, openSince }) {
+    const base = () => {
+      const query = this.supabase.from('ebilling_payments').select('*');
+      return userId ? query.eq('user_id', userId) : query;
+    };
+    const weekAgo = new Date(Date.now() - 7 * 24 * HOUR).toISOString();
+    const [undelivered, open] = await Promise.all([
+      base().eq('status', 'completed').eq('credits_granted', false)
+        .gte('created_at', weekAgo).order('created_at', { ascending: true }).limit(100),
+      base().in('status', statuses)
+        .gte('created_at', new Date(openSince).toISOString()).order('created_at', { ascending: false }).limit(100),
+    ]);
+    if (undelivered.error) throw undelivered.error;
+    if (open.error) throw open.error;
+    return [...undelivered.data, ...open.data];
+  }
+
+  /** Réconcilie les paiements récents d'un utilisateur (à sa demande ou à l'ouverture du profil). */
   async reconcileUserPayments(userId) {
     try {
-      // Récupérer tous les paiements pending de cet utilisateur (dernières 72h)
-      const since = new Date(Date.now() - 72 * 60 * 60 * 1000).toISOString();
-      const { data: pendingPayments, error } = await this.supabase
-        .from('ebilling_payments')
-        .select('*')
-        .eq('user_id', userId)
-        .eq('status', 'pending')
-        .gte('created_at', since)
-        .order('created_at', { ascending: false });
-
-      if (error) throw error;
-      if (!pendingPayments || pendingPayments.length === 0) {
-        return { success: true, reconciled: 0, message: 'Aucun paiement en attente' };
-      }
-
-      console.log(`🔄 Réconciliation: ${pendingPayments.length} paiement(s) pending pour ${userId}`);
-
-      let reconciled = 0;
-      const results = [];
-
-      for (const payment of pendingPayments) {
-        // Statut relu à la source (E-Billing puis PHP), avec contrôle du montant
-        const { status: resolvedStatus } = await this.resolveRemoteStatus(payment);
-
-        if (resolvedStatus && resolvedStatus !== 'pending') {
-          const updateData = {
-            status: resolvedStatus,
-            updated_at: new Date().toISOString(),
-          };
-          if (resolvedStatus === 'completed') {
-            updateData.completed_at = new Date().toISOString();
-          }
-
-          await this.supabase
-            .from('ebilling_payments')
-            .update(updateData)
-            .eq('id', payment.id);
-
-          if (resolvedStatus === 'completed') {
-            await this.processCompletedPayment(payment);
-            reconciled++;
-          }
-
-          results.push({ reference: payment.reference, status: resolvedStatus, amount: payment.amount });
-          console.log(`✅ Réconcilié: ${payment.reference} → ${resolvedStatus}`);
-        } else {
-          results.push({ reference: payment.reference, status: 'still_pending', amount: payment.amount });
-        }
-      }
-
+      const payments = await this.findUnsettledPayments({
+        userId, statuses: OPEN_STATUSES, openSince: Date.now() - 7 * 24 * HOUR,
+      });
+      const results = await this.settleAll(payments);
+      const reconciled = results.filter((r) => r.delivered).length;
       return {
         success: true,
         reconciled,
-        total_checked: pendingPayments.length,
+        total_checked: payments.length,
         results,
-        message: reconciled > 0
-          ? `${reconciled} paiement(s) réconcilié(s) et crédité(s)`
-          : 'Aucun paiement confirmé trouvé',
+        message: reconciled > 0 ? `${reconciled} paiement(s) livré(s)` : 'Aucun paiement à reprendre',
       };
-
     } catch (err) {
       console.error('❌ Erreur réconciliation:', err);
-      return { success: false, error: err.message };
+      return { success: false, error: 'Réconciliation momentanément impossible' };
+    }
+  }
+
+  /**
+   * Tâche planifiée : aucun client ne doit dépendre de son retour sur le site pour être servi.
+   * @param {{full?: boolean}} options full = revérifier aussi les expirés et « à vérifier » de 3 jours (sinon « pending » de moins de 2 h)
+   *   et verser les crédits mensuels des abonnements de plusieurs mois.
+   */
+  async reconcileRecentPayments({ full = false } = {}) {
+    if (this.reconciling) return { skipped: true };
+    this.reconciling = true;
+    try {
+      const payments = await this.findUnsettledPayments(full
+        ? { statuses: OPEN_STATUSES, openSince: Date.now() - 72 * HOUR }
+        : { statuses: ['pending'], openSince: Date.now() - 2 * HOUR });
+      const results = await this.settleAll(payments);
+
+      if (full) {
+        const { data: granted, error } = await this.supabase.rpc('grant_due_subscription_credits');
+        if (error) console.error('❌ Crédits mensuels non versés:', error.message);
+        else if (granted > 0) console.log(`✅ Crédits mensuels versés pour ${granted} abonnement(s)`);
+      }
+
+      const delivered = results.filter((r) => r.delivered).length;
+      const undelivered = results.filter((r) => r.status === 'completed' && !r.delivered).length;
+      if (delivered || undelivered) {
+        console.log(`🔄 Réconciliation paiements: ${delivered} livré(s), ${undelivered} encaissé(s) non livré(s)`);
+      }
+      return { checked: results.length, delivered, undelivered };
+    } finally {
+      this.reconciling = false;
     }
   }
 }
@@ -1227,4 +907,3 @@ const ebillingPaymentService = new EBillingPaymentService();
 
 module.exports = ebillingPaymentService;
 module.exports.EBillingPaymentService = EBillingPaymentService;
-module.exports.EBILLING_CONFIG = EBILLING_CONFIG;
