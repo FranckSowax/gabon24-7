@@ -12,7 +12,7 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001'
 function ProposalsContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const { user } = useAuth()
+  const { user, loading: authLoading } = useAuth()
   
   const articleId = searchParams?.get('aid')
   const sector = searchParams?.get('sector')
@@ -27,6 +27,9 @@ function ProposalsContent() {
   const [originalArticle, setOriginalArticle] = useState<any>(null)
 
   useEffect(() => {
+    // Attendre la fin de la vérification de session avant toute redirection
+    if (authLoading) return
+
     if (!articleId || !sector || !user) {
       router.push('/business/analyzer')
       return
@@ -57,7 +60,7 @@ function ProposalsContent() {
     }
     
     setIsLoading(false)
-  }, [articleId, sector, user, router])
+  }, [articleId, sector, user, router, authLoading])
 
   const saveProject = async (index: number) => {
     if (!user || savedProjects.has(index)) return

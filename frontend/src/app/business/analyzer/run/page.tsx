@@ -43,7 +43,7 @@ const budgetLevels = [
 function PersonalizationPage() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const { user } = useAuth()
+  const { user, loading: authLoading } = useAuth()
   
   const articleId = searchParams?.get('aid')
   const sector = searchParams?.get('sector')
@@ -57,6 +57,9 @@ function PersonalizationPage() {
   const [hasExistingContext, setHasExistingContext] = useState(false)
 
   useEffect(() => {
+    // Attendre la fin de la vérification de session avant toute redirection
+    if (authLoading) return
+
     if (!articleId || !sector) {
       router.push('/business/analyzer')
       return
@@ -82,7 +85,7 @@ function PersonalizationPage() {
     if (user?.id) {
       loadSavedContexts()
     }
-  }, [articleId, sector, user, router])
+  }, [articleId, sector, user, router, authLoading])
 
   const loadSavedContexts = async () => {
     if (!user?.id) return
