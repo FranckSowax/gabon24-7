@@ -156,7 +156,7 @@ export default function SondagesProPage() {
 
     try {
       // Créer la commande de sondage
-      const { data, error } = await supabase
+      const { error } = await supabase
         .from('poll_orders')
         .insert([{
           organization: formData.organization,
@@ -171,7 +171,6 @@ export default function SondagesProPage() {
           status: 'pending',
           created_at: new Date().toISOString()
         }])
-        .select()
 
       if (error) throw error
 
