@@ -177,7 +177,7 @@ export default function SubscriptionModal({ isOpen, onClose, onSubscribe }: Subs
               Paiement sécurisé via Airtel Money et Moov Money
             </p>
             <p className="text-xs text-gray-400 mt-2">
-              Annulation possible à tout moment • Support client 24/7
+              Sans prélèvement automatique
             </p>
           </div>
         </div>

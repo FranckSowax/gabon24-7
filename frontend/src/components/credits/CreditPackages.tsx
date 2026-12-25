@@ -13,7 +13,6 @@ interface CreditPackage {
   bonus_credits: number
   price_xaf: number
   price_usd: number
-  discount_percentage: number
   is_popular: boolean
   description: string
   features: string[]
@@ -84,16 +83,6 @@ export default function CreditPackages({ onSelectPackage, selectedPackageId }: C
               <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-1 bg-gradient-to-r from-orange-500 to-yellow-500 text-white text-xs font-bold rounded-full shadow-md flex items-center gap-1">
                 <Star className="w-3 h-3 fill-current" />
                 POPULAIRE
-              </div>
-            )}
-
-            {/* Badge économie */}
-            {pkg.discount_percentage > 0 && (
-              <div className="absolute -top-3 -right-3 w-14 h-14 bg-gradient-to-br from-green-500 to-emerald-600 rounded-full flex items-center justify-center shadow-lg">
-                <div className="text-center">
-                  <p className="text-white text-xs font-bold leading-none">-{pkg.discount_percentage}%</p>
-                  <p className="text-white text-[8px] leading-none">ÉCONOMIE</p>
-                </div>
               </div>
             )}
 

@@ -81,8 +81,7 @@ const PLANS = [
       'Déblocage complet Outils (Veille, Actu+)',
       'Accès Publicités & Sondages',
       'Réception WhatsApp des veilles et Alerte',
-      'Analyse d\'Opportunités de marché',
-      'Support prioritaire'
+      'Analyse d\'Opportunités de marché'
     ],
     limitations: [],
     cta: 'Devenir Pro',
@@ -159,10 +158,6 @@ export default function PricingPage() {
       })
       .catch(() => {});
   }, []);
-
-  const basePricePerCredit = packs.length > 0
-    ? packs[0].price_xaf / (packs[0].credits + (packs[0].bonus_credits || 0))
-    : 0;
 
   const formatPrice = (price: number) => {
     return new Intl.NumberFormat('fr-FR').format(price);
@@ -334,8 +329,6 @@ export default function PricingPage() {
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
                 {packs.map((pack) => {
                   const total = pack.credits + (pack.bonus_credits || 0);
-                  // Économie par crédit, comparée au premier pack
-                  const saving = Math.round((1 - (pack.price_xaf / total) / basePricePerCredit) * 100);
                   return (
                     <div
                       key={pack.id}
@@ -349,7 +342,6 @@ export default function PricingPage() {
                         crédits{pack.bonus_credits > 0 && ` (dont ${pack.bonus_credits} offerts)`}
                       </div>
                       <div className="text-orange-600 font-bold">{formatPrice(pack.price_xaf)} FCFA</div>
-                      {saving > 0 && <div className="text-xs text-green-600">−{saving}% par crédit</div>}
                     </div>
                   );
                 })}

@@ -1158,7 +1158,6 @@ export default function SondagesPage() {
                               'Rapport complet + présentation',
                               'Analyse croisée avancée',
                               'Segmentation détaillée',
-                              'Support prioritaire 24/7',
                               'Révisions illimitées',
                               'Consultation stratégique'
                             ]

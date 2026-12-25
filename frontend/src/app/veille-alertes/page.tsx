@@ -78,7 +78,7 @@ const FAQ_ITEMS = [
   },
   {
     q: 'Quelle est la différence entre Particulier et Entreprise ?',
-    a: 'Le plan Particulier offre jusqu\'à 5 alertes avec 3 mots-clés chacune. Le plan Entreprise offre des alertes et mots-clés illimités, jusqu\'à 10 numéros WhatsApp, un rapport hebdomadaire PDF et un support prioritaire.'
+    a: 'Le plan Particulier offre jusqu\'à 5 alertes avec 3 mots-clés chacune. Le plan Entreprise offre des alertes et mots-clés illimités, jusqu\'à 10 numéros WhatsApp et un rapport hebdomadaire PDF.'
   }
 ]
 
@@ -325,8 +325,7 @@ export default function VeilleAlertesLanding() {
                   'Jusqu\'à 10 numéros WhatsApp',
                   'Notifications carrousel WhatsApp',
                   'Surveillance horaire 7h-22h',
-                  'Rapport hebdomadaire PDF',
-                  'Support prioritaire'
+                  'Rapport hebdomadaire PDF'
                 ]).map((feature, i) => (
                   <li key={i} className="flex items-start gap-2 text-sm text-gray-600">
                     <Check className="w-4 h-4 text-orange-500 flex-shrink-0 mt-0.5" />
