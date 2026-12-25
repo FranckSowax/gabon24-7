@@ -481,7 +481,9 @@ export default function VeilleAlertesLanding() {
               contact@gaboninsight.com
             </a>
           </p>
-          <div className="flex items-center justify-center gap-4 text-xs text-gray-400">
+          <div className="flex flex-wrap items-center justify-center gap-4 text-xs text-gray-400">
+            <Link href="/conditions-de-vente" className="hover:text-gray-600">Conditions de vente</Link>
+            <span>|</span>
             <Link href="/politique-de-confidentialite" className="hover:text-gray-600">Confidentialité</Link>
             <span>|</span>
             <Link href="/suppression-des-donnees" className="hover:text-gray-600">Suppression des données</Link>

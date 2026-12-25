@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { LEGAL_LINKS } from '@/lib/company'
 
 export default function Footer() {
   return (
@@ -17,19 +18,12 @@ export default function Footer() {
               &copy; {new Date().getFullYear()} Gabon Insight. Tous droits r&eacute;serv&eacute;s.
             </span>
           </div>
-          <nav className="flex items-center gap-6 text-sm">
-            <Link
-              href="/politique-de-confidentialite"
-              className="hover:text-white transition-colors"
-            >
-              Confidentialit&eacute;
-            </Link>
-            <Link
-              href="/suppression-des-donnees"
-              className="hover:text-white transition-colors"
-            >
-              Suppression des donn&eacute;es
-            </Link>
+          <nav className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm">
+            {LEGAL_LINKS.map((link) => (
+              <Link key={link.href} href={link.href} className="hover:text-white transition-colors">
+                {link.label}
+              </Link>
+            ))}
             <a
               href="mailto:contact@gaboninsight.com"
               className="hover:text-white transition-colors"

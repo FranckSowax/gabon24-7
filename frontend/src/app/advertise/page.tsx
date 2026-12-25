@@ -637,6 +637,10 @@ export default function AdvertisePage() {
               </div>
             </div>
             
+            <p className="text-xs text-gray-500 mt-6">
+              En payant, vous acceptez les{' '}
+              <a href="/conditions-de-vente" target="_blank" className="text-orange-600 underline">conditions de vente</a>.
+            </p>
             <div className="flex justify-between mt-8">
               <button
                 onClick={() => setStep('slides')}

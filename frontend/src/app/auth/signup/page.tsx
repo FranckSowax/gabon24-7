@@ -448,7 +448,7 @@ function SignUpContent() {
               />
               <label className="ml-2 text-sm text-gray-300">
                 J'accepte les{' '}
-                <Link href="/terms" className="text-orange-500 hover:text-orange-400">
+                <Link href="/conditions-utilisation" className="text-orange-500 hover:text-orange-400">
                   conditions d'utilisation
                 </Link>{' '}
                 et la{' '}

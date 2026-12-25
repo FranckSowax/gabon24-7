@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import Header from '@/components/layout/Header'
 import Sidebar from '@/components/layout/Sidebar'
+import PurchaseConsent from '@/components/legal/PurchaseConsent'
 import {
   CreditCard,
   Shield,
@@ -46,6 +47,7 @@ function PaiementContent() {
   const [error, setError] = useState<string | null>(null)
   const [paymentConfig, setPaymentConfig] = useState<PaymentConfig | null>(null)
   const [isInitializing, setIsInitializing] = useState(true)
+  const [accepted, setAccepted] = useState(false)
 
   // Récupérer les paramètres de paiement depuis l'URL
   useEffect(() => {
@@ -98,7 +100,7 @@ function PaiementContent() {
   }, [user, authLoading, router, searchParams])
 
   const handleSubmit = async () => {
-    if (!user || !paymentConfig) return
+    if (!user || !paymentConfig || !accepted) return
 
     setIsLoading(true)
     setError(null)
@@ -338,10 +340,17 @@ function PaiementContent() {
                   </div>
                 )}
 
+                <PurchaseConsent
+                  dark
+                  checked={accepted}
+                  onChange={setAccepted}
+                  immediateDelivery={paymentConfig?.type !== 'quiz'}
+                />
+
                 {/* Bouton de paiement */}
                 <button
                   onClick={handleSubmit}
-                  disabled={isLoading || !paymentConfig}
+                  disabled={isLoading || !paymentConfig || !accepted}
                   className="w-full py-4 bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white rounded-xl font-bold text-lg disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-3 transition-all transform hover:scale-[1.02] active:scale-[0.98] shadow-lg shadow-orange-500/25"
                 >
                   {isLoading ? (

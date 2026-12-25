@@ -1,5 +1,6 @@
 import { MetadataRoute } from 'next'
 import { createClient } from '@supabase/supabase-js'
+import { isCompanyComplete } from '@/lib/company'
 
 const BASE_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://gaboninsight.com'
 
@@ -77,6 +78,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: 'weekly',
       priority: 0.8,
     },
+    // Proposées aux moteurs de recherche une fois les informations de l'éditeur complétées
+    ...(isCompanyComplete
+      ? ['/mentions-legales', '/conditions-utilisation', '/conditions-de-vente'].map((path) => ({
+          url: `${BASE_URL}${path}`,
+          changeFrequency: 'yearly' as const,
+          priority: 0.2,
+        }))
+      : []),
   ]
 
   // Fetch recent articles for dynamic sitemap entries

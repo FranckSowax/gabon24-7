@@ -1,5 +1,6 @@
 'use client'
 
+import PurchaseConsent from '@/components/legal/PurchaseConsent'
 import { Suspense, useState, useEffect, useCallback } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -64,6 +65,8 @@ function VeilleSubscribeContent() {
   }, [authLoading, user, router, planSlug])
 
   const currentPlan = plans.find(p => p.slug === selectedPlan) || plans[0]
+
+  const [accepted, setAccepted] = useState(false)
 
   const addKeyword = () => {
     const kw = keywordInput.trim().toLowerCase()
@@ -353,9 +356,11 @@ function VeilleSubscribeContent() {
             <p className="text-sm text-red-600">{error}</p>
           )}
 
+          <PurchaseConsent checked={accepted} onChange={setAccepted} />
+
           <button
             type="submit"
-            disabled={loading || paymentStatus === 'pending'}
+            disabled={loading || paymentStatus === 'pending' || !accepted}
             className="w-full py-3.5 px-6 bg-gradient-to-r from-orange-500 to-red-500 text-white font-semibold rounded-xl hover:shadow-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {loading ? 'Preparation...' : `Payer ${currentPlan?.price_monthly?.toLocaleString('fr-FR') || ''} FCFA`}

@@ -19,7 +19,7 @@ export default function PolitiqueDeConfidentialite() {
           Politique de Confidentialit&eacute;
         </h1>
         <p className="text-sm text-gray-500 mb-10">
-          Derni&egrave;re mise &agrave; jour : 24 f&eacute;vrier 2026
+          Derni&egrave;re mise &agrave; jour : 25 d&eacute;cembre 2026
         </p>
 
         <div className="prose prose-gray max-w-none space-y-8">
@@ -88,8 +88,8 @@ export default function PolitiqueDeConfidentialite() {
             <h2 className="text-xl font-semibold text-gray-900">6. Dur&eacute;e de conservation</h2>
             <p className="text-gray-700 leading-relaxed">
               Vos donn&eacute;es sont conserv&eacute;es pendant toute la dur&eacute;e de votre compte actif,
-              puis supprim&eacute;es dans un d&eacute;lai de 30 jours apr&egrave;s la cl&ocirc;ture de votre compte.
-              Les donn&eacute;es de facturation sont conserv&eacute;es pendant la dur&eacute;e l&eacute;gale applicable.
+              puis supprim&eacute;es d&egrave;s que vous supprimez votre compte depuis votre profil.
+              Les paiements sont conserv&eacute;s pour la comptabilit&eacute;, sans lien avec votre identit&eacute;.
             </p>
           </section>
 

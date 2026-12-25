@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Check, X, Zap, Crown, ArrowRight, Shield, Star,
+  Check, X, Zap, Crown, ArrowRight, Star,
   BookOpen, Coins, ShoppingCart
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -268,12 +268,6 @@ export default function PricingPage() {
                     {plan.cta}
                     <ArrowRight className="w-4 h-4" />
                   </button>
-                  {plan.price > 0 && (
-                    <p className="text-center text-xs text-gray-400 mt-4 flex items-center justify-center gap-1">
-                      <Shield className="w-3 h-3" />
-                      Satisfait ou remboursé (7 jours)
-                    </p>
-                  )}
                 </div>
               </motion.div>
             );
@@ -356,7 +350,7 @@ export default function PricingPage() {
             },
             {
               q: "À quoi sert le forfait Premium ?",
-              a: "Le forfait Premium vous donne accès à la chaîne WhatsApp exclusive Gabon Insight et vous offre 500 crédits mensuels pour accélérer vos projets dans la section Business (Business Plans, Formations)."
+              a: "Le forfait Premium vous donne accès à la chaîne WhatsApp exclusive Gabon Insight et vous offre 300 crédits mensuels pour accélérer vos projets dans la section Business (Business Plans, Formations)."
             },
             {
               q: "Quels sont les avantages du forfait Professionnel ?",
@@ -364,7 +358,7 @@ export default function PricingPage() {
             },
             {
               q: "Puis-je annuler à tout moment ?",
-              a: "Absolument. Il n'y a aucun engagement de durée (sauf si vous choisissez le paiement annuel pour bénéficier de la réduction). Vous pouvez annuler en un clic depuis votre espace."
+              a: "Il n'y a rien à annuler : aucun prélèvement automatique. Votre abonnement s'arrête à la fin de la période payée (un mois ou un an) si vous ne le renouvelez pas."
             },
             {
               q: "Puis-je acheter des crédits sans abonnement ?",

@@ -442,6 +442,10 @@ export default function CheckoutCampaignsPage() {
                   </div>
                 </div>
 
+                <p className="text-xs text-gray-500 mb-3">
+                  En payant, vous acceptez les{' '}
+                  <a href="/conditions-de-vente" target="_blank" className="text-orange-600 underline">conditions de vente</a>.
+                </p>
                 <button
                   onClick={handlePayment}
                   disabled={loading}
