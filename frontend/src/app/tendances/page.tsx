@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { ArticleCard } from '@/components/features/ArticleCard';
+import { articleShareData } from '@/lib/article-format';
 import { Loading } from '@/components/ui/Loading';
 import axios from '@/lib/axios';
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
@@ -22,6 +23,7 @@ interface Article {
   imageUrl: string;
   author: string;
   trending: boolean;
+  is_sponsored?: boolean;
   rank?: number;
 }
 
@@ -110,6 +112,8 @@ export default function TendancesPage() {
 
   const handleArticleClick = (article: Article) => {
     // Compter la vue ; l'article est ouvert par le lien de la carte (ArticleCard).
+    // Un article sponsorisé s'ouvre sur notre page, qui compte elle-même la vue.
+    if (article.is_sponsored) return;
     axios.post(`${API_URL}/api/articles/${article.id}/view`)
       .catch(error => console.error('Erreur incrémentation vues:', error));
   };
@@ -120,14 +124,15 @@ export default function TendancesPage() {
   };
 
   const handleShare = (article: Article) => {
+    const shared = articleShareData(article, window.location.origin);
     if (navigator.share) {
       navigator.share({
-        title: article.title,
-        text: article.summary,
-        url: article.url
+        title: shared.title,
+        text: article.is_sponsored ? shared.title : article.summary,
+        url: shared.url
       });
     } else {
-      navigator.clipboard.writeText(article.url);
+      navigator.clipboard.writeText(shared.url);
       alert('Lien copié dans le presse-papiers !');
     }
   };

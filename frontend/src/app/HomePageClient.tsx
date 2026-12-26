@@ -5,6 +5,7 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { Search, Bell, User, Menu, X, Heart, Share2, Bookmark, LogIn, LogOut } from 'lucide-react'
 import { ArticleCard } from '@/components/features/ArticleCard'
+import { articleShareData } from '@/lib/article-format'
 import SearchWidget from '@/components/widgets/SearchWidget'
 import TrendingWidget from '@/components/widgets/TrendingWidget'
 import StatsWidget from '@/components/widgets/StatsWidget'
@@ -58,6 +59,7 @@ interface Article {
   views?: number
   isGovernment?: boolean
   isMinisterial?: boolean
+  is_sponsored?: boolean
 }
 
 interface ArchiveFiltersType {
@@ -1049,6 +1051,9 @@ export default function HomePage() {
         }
       }
 
+      // Un article sponsorisé s'ouvre sur notre page, qui compte elle-même la vue.
+      if (article.is_sponsored) return
+
       // 2. Tracking des vues - solution de fallback locale
       try {
         // Tentative avec la fonction Netlify
@@ -1224,14 +1229,15 @@ export default function HomePage() {
   }
 
   const handleShare = (article: Article) => {
+    const shared = articleShareData(article, window.location.origin)
     if (navigator.share) {
       navigator.share({
-        title: article.title,
-        text: article.summary,
-        url: article.url,
+        title: shared.title,
+        text: article.is_sponsored ? shared.title : article.summary,
+        url: shared.url,
       })
     } else {
-      navigator.clipboard.writeText(article.url || '')
+      navigator.clipboard.writeText(shared.url)
       setNotification({
         message: 'Lien copié dans le presse-papiers',
         type: 'success'

@@ -11,8 +11,9 @@ const STATUTS = [
 const TEXT_FIELDS = [
   'entreprise', 'secteur', 'ville', 'offre', 'signal', 'contact_professionnel',
   'prochaine_action', 'remarque', 'medias_vus', 'emplacement', 'email_objet', 'email_texte',
+  'decideur_nom', 'decideur_poste', 'decideur_note',
 ];
-const URL_FIELDS = ['lien_signal', 'lien_contact', 'site_web'];
+const URL_FIELDS = ['lien_signal', 'lien_contact', 'site_web', 'decideur_linkedin'];
 const DATE_FIELDS = ['date_signal', 'dernier_contact', 'date_action'];
 const FIELDS = [...TEXT_FIELDS, ...URL_FIELDS, ...DATE_FIELDS, 'note_sur_10', 'statut'];
 
@@ -182,6 +183,10 @@ function planImport(csv, existing, ignored = []) {
     const missing = Object.fromEntries(Object.entries(values).filter(
       ([field, value]) => value !== null && (current[field] === null || current[field] === undefined)
     ));
+    // Une autre personne est déjà saisie : ne pas lui attribuer le poste ou le profil du fichier.
+    if (current.decideur_nom && !sameText(current.decideur_nom, values.decideur_nom)) {
+      ['decideur_poste', 'decideur_linkedin', 'decideur_note'].forEach((field) => delete missing[field]);
+    }
     if (input.email_texte_avant?.trim() && values.email_texte && !missing.email_texte
       && !sameText(current.email_texte, values.email_texte)) {
       if (STATUTS_AVANT_ENVOI.includes(current.statut) && sameText(current.email_texte, input.email_texte_avant)) {

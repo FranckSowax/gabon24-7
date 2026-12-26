@@ -6,6 +6,7 @@
 const express = require('express');
 const router = express.Router();
 const supabaseService = require('../supabase-config');
+const { isSponsoredArticle, flagSponsoredArticles } = require('../services/sponsored-articles');
 
 /**
  * Convertit une query utilisateur en tsquery PostgreSQL compatible
@@ -104,7 +105,7 @@ router.post('/', async (req, res) => {
 
         return res.json({
           success: true,
-          articles: filtered,
+          articles: await flagSponsoredArticles(supabaseService.supabase, filtered),
           total: filtered.length,
           query: searchTerm,
           searchMethod: 'fts',
@@ -122,7 +123,7 @@ router.post('/', async (req, res) => {
     let dbQuery = supabaseService.supabase
       .from('articles')
       .select(`
-        id, title, summary, summary_ai, url, image_url, image_urls,
+        id, external_id, title, summary, summary_ai, url, image_url, image_urls,
         author, published_at, category, keywords, sentiment_score,
         importance, is_breaking, view_count, share_count, created_at,
         source, rss_feeds!left(name)
@@ -187,7 +188,7 @@ router.post('/', async (req, res) => {
         ? (Date.now() - new Date(article.published_at).getTime()) / (1000 * 60 * 60)
         : 999;
       if (hoursSincePublished < 24) score += 10;
-      return { ...article, search_score: Math.round(score) };
+      return { ...article, is_sponsored: isSponsoredArticle(article), search_score: Math.round(score) };
     });
 
     scoredArticles.sort((a, b) => b.search_score - a.search_score);

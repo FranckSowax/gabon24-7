@@ -29,6 +29,10 @@ interface Prospect {
   emplacement: string | null
   email_objet: string | null
   email_texte: string | null
+  decideur_nom: string | null
+  decideur_poste: string | null
+  decideur_linkedin: string | null
+  decideur_note: string | null
   historique: { date: string; de: string | null; vers: string }[]
 }
 
@@ -39,6 +43,7 @@ const FIELDS: EditableField[] = [
   'entreprise', 'secteur', 'ville', 'offre', 'signal', 'lien_signal', 'date_signal', 'contact_professionnel',
   'lien_contact', 'note_sur_10', 'statut', 'dernier_contact', 'prochaine_action', 'date_action', 'remarque',
   'site_web', 'medias_vus', 'emplacement', 'email_objet', 'email_texte',
+  'decideur_nom', 'decideur_poste', 'decideur_linkedin', 'decideur_note',
 ]
 
 const STATUS_STYLE: Record<string, string> = {
@@ -123,7 +128,7 @@ export default function ProspectionPage() {
     const query = search.trim().toLowerCase()
     return prospects
       .filter((p) => filter === 'tous' || (filter === 'à faire' ? isDue(p) : p.statut === filter))
-      .filter((p) => !query || [p.entreprise, p.secteur, p.ville, p.medias_vus, p.contact_professionnel]
+      .filter((p) => !query || [p.entreprise, p.secteur, p.ville, p.medias_vus, p.contact_professionnel, p.decideur_nom]
         .some((value) => value?.toLowerCase().includes(query)))
       .sort((a, b) => Number(isDue(b)) - Number(isDue(a))
         || Number(CLOSED.includes(a.statut)) - Number(CLOSED.includes(b.statut))
@@ -223,7 +228,7 @@ export default function ProspectionPage() {
                   </span>
                   <span className="min-w-0 text-sm">
                     <span className="block truncate text-gray-800">{p.medias_vus ? `Vu sur ${p.medias_vus}` : p.signal || 'Origine non renseignée'}</span>
-                    <span className="block truncate text-gray-600">{p.contact_professionnel || 'Contact à trouver'}</span>
+                    <span className="block truncate text-gray-600">{[p.decideur_nom, p.contact_professionnel].filter(Boolean).join(' · ') || 'Contact à trouver'}</span>
                   </span>
                   <span className="min-w-0 text-sm">
                     <span className="block truncate text-gray-800">{p.prochaine_action || 'Aucune action prévue'}</span>
@@ -361,6 +366,19 @@ function ProspectPanel({ prospect, onClose, onSaved }: {
             </div>
             <p className="text-sm text-gray-600">Choisissez « contacté » ou « relancé » seulement après l’envoi : la date du jour est alors notée.</p>
             {area('remarque', 'Notes', 3)}
+          </section>
+
+          <section className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-bold text-gray-900">Personne à contacter</h3>
+              {link(draft.decideur_linkedin, 'Ouvrir le profil LinkedIn')}
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              {field('decideur_nom', 'Nom')}
+              {field('decideur_poste', 'Poste')}
+            </div>
+            {field('decideur_linkedin', 'Profil LinkedIn')}
+            {area('decideur_note', 'Fiabilité et autres pistes', 3)}
           </section>
 
           <section className="space-y-4">

@@ -7,6 +7,7 @@
  */
 
 import { Flame } from 'lucide-react'
+import SponsoredLabel from '@/components/ui/SponsoredLabel'
 import { articleSourceHref } from '@/lib/article-format'
 
 interface TrendingArticle {
@@ -19,6 +20,7 @@ interface TrendingArticle {
   imageUrl?: string | null
   view_count?: number | string
   viewCount?: number | string
+  is_sponsored?: boolean
 }
 
 interface TrendingGalleryProps {
@@ -82,6 +84,7 @@ export default function TrendingGallery({ articles, onArticleClick, minItems = 3
                   </span>
                 </div>
                 <div className="p-3">
+                  {article.is_sponsored && <p className="mb-1"><SponsoredLabel /></p>}
                   {article.category && (
                     <p className="text-[10px] font-semibold uppercase tracking-wide text-orange-600 mb-1 truncate">
                       {article.category}
