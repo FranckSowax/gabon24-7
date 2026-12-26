@@ -3,18 +3,7 @@
  * Envoie des notifications par Email et/ou Slack
  */
 
-const nodemailer = require('nodemailer');
-
-// Configuration Email
-const emailTransporter = nodemailer.createTransport({
-  host: process.env.SMTP_HOST || 'smtp.gmail.com',
-  port: parseInt(process.env.SMTP_PORT || '587'),
-  secure: false,
-  auth: {
-    user: process.env.SMTP_USER,
-    pass: process.env.SMTP_PASS
-  }
-});
+const mailer = require('./mailer');
 
 // État des alertes (éviter spam)
 const alertState = {
@@ -47,7 +36,7 @@ function recordAlert(alertType) {
  * Envoie une alerte par Email
  */
 async function sendEmailAlert(subject, message, details = {}) {
-  if (!process.env.SMTP_USER || !process.env.ALERT_EMAIL_TO) {
+  if (!mailer.isConfigured() || !process.env.ALERT_EMAIL_TO) {
     console.log('📧 Email non configuré, alerte ignorée');
     return { sent: false, reason: 'not_configured' };
   }
@@ -86,9 +75,8 @@ async function sendEmailAlert(subject, message, details = {}) {
       </div>
     `;
 
-    await emailTransporter.sendMail({
-      from: `"Gabon24/7 Alerts" <${process.env.SMTP_USER}>`,
-      to: process.env.ALERT_EMAIL_TO,
+    await mailer.send({
+      to: process.env.ALERT_EMAIL_TO.split(','),
       subject: `[Gabon24/7] ${subject}`,
       text: message + '\n\n' + JSON.stringify(details, null, 2),
       html: htmlMessage

@@ -321,7 +321,7 @@ async function processAIRequest(serviceName, userId, aiFunction, options = {}) {
  */
 function requireCredits(serviceName) {
   return async (req, res, next) => {
-    const userId = req.body.userId || req.query.userId || req.user?.id;
+    const userId = req.user?.id;
 
     if (!userId) {
       return res.status(401).json({
@@ -364,8 +364,8 @@ function autoDebit(req, res, next) {
 
   res.json = function(data) {
     // Si la réponse est un succès, débiter les crédits
-    if (data && data.success && req.serviceName && req.body.userId) {
-      deductCredits(req.body.userId, req.serviceName).catch(err => {
+    if (data && data.success && req.serviceName && req.user?.id) {
+      deductCredits(req.user.id, req.serviceName).catch(err => {
         console.error('❌ Auto-debit failed:', err);
       });
     }

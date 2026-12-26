@@ -12,6 +12,30 @@ const { trackAIUsage } = require('../utils/track-ai-usage');
 const aiConfigService = require('../services/ai-config-service');
 const { validateBody } = require('../middleware/validation');
 const { z } = require('zod');
+const { projectParam, getProjectAccess } = require('../middleware/project-access');
+
+router.param('project_id', projectParam);
+
+// Une formation est lisible par son auteur et par les personnes du projet associé.
+// Les identifiants « temp_ » n'existent pas en base : leur contenu vient du navigateur.
+router.param('training_id', async (req, res, next, trainingId) => {
+  if (String(trainingId).startsWith('temp_') || req.user?.isAdmin) return next();
+  try {
+    const { data: training } = await supabaseService.supabase
+      .from('ai_trainings')
+      .select('user_id, project_id')
+      .eq('id', trainingId)
+      .maybeSingle();
+    // Autre table (`trainings`) ou identifiant inconnu : le gestionnaire répond lui-même
+    if (!training) return next();
+    if (training.user_id === req.user.id) return next();
+    if (training.project_id && (await getProjectAccess(training.project_id, req.user.id)).role) return next();
+    return res.status(403).json({ success: false, error: 'Accès refusé à cette formation' });
+  } catch (error) {
+    console.error('❌ Contrôle d\'accès formation:', error.message);
+    return res.status(500).json({ success: false, error: 'Erreur de vérification d\'accès' });
+  }
+});
 
 // ==================== SCHÉMAS DE VALIDATION (.passthrough) ====================
 const generateTrainingSchema = z.object({

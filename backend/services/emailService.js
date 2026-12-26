@@ -1,11 +1,6 @@
-const sgMail = require('@sendgrid/mail');
+const mailer = require('./mailer');
 
-// Configuration SendGrid
-if (process.env.SENDGRID_API_KEY) {
-  sgMail.setApiKey(process.env.SENDGRID_API_KEY);
-} else {
-  console.warn('⚠️ SENDGRID_API_KEY non configurée - Emails désactivés');
-}
+const esc = mailer.escapeHtml;
 
 // Template HTML de base
 const getEmailTemplate = (content) => `
@@ -120,11 +115,11 @@ async function sendCollaboratorInvitation({
     <div class="content">
       <p>Bonjour,</p>
       
-      <p><strong>${ownerName}</strong> vous invite à collaborer sur un projet sur Gabon Insight.</p>
+      <p><strong>${esc(ownerName)}</strong> vous invite à collaborer sur un projet sur Gabon Insight.</p>
       
       <div class="project-info">
-        <h3>📊 ${projectTitle}</h3>
-        ${projectDescription ? `<p>${projectDescription}</p>` : ''}
+        <h3>📊 ${esc(projectTitle)}</h3>
+        ${projectDescription ? `<p>${esc(projectDescription)}</p>` : ''}
       </div>
       
       <div class="info-box">
@@ -138,9 +133,9 @@ async function sendCollaboratorInvitation({
       </div>
       
       <p style="text-align: center; margin: 30px 0;">
-        <a href="${acceptUrl}" class="button">✓ Accepter l'invitation</a>
+        <a href="${esc(acceptUrl)}" class="button">✓ Accepter l'invitation</a>
         <br>
-        <a href="${rejectUrl}" class="button button-secondary">✗ Refuser</a>
+        <a href="${esc(rejectUrl)}" class="button button-secondary">✗ Refuser</a>
       </p>
       
       <p style="color: #6b7280; font-size: 14px;">
@@ -151,14 +146,13 @@ async function sendCollaboratorInvitation({
 
   const msg = {
     to: collaboratorEmail,
-    from: process.env.SENDGRID_FROM_EMAIL || 'noreply@gabon-insight.com',
     subject: `🤝 ${ownerName} vous invite à collaborer sur "${projectTitle}"`,
     html: getEmailTemplate(content)
   };
 
   try {
-    await sgMail.send(msg);
-    console.log('✅ Email invitation envoyé via SendGrid');
+    await mailer.send(msg);
+    console.log('✅ Email invitation envoyé via Resend');
     return { success: true };
   } catch (error) {
     console.error('❌ Erreur envoi email invitation:', error);
@@ -180,31 +174,30 @@ async function sendCommentNotification({
       <h1>💬 Nouveau Commentaire</h1>
     </div>
     <div class="content">
-      <p>Bonjour ${recipientName || ''},</p>
+      <p>Bonjour ${esc(recipientName || '')},</p>
       
-      <p><strong>${commenterName}</strong> a ajouté un commentaire sur le projet <strong>${projectTitle}</strong>.</p>
+      <p><strong>${esc(commenterName)}</strong> a ajouté un commentaire sur le projet <strong>${esc(projectTitle)}</strong>.</p>
       
       <div class="info-box">
         <p><strong>Commentaire :</strong></p>
-        <p style="font-style: italic;">"${commentContent}"</p>
+        <p style="font-style: italic;">"${esc(commentContent)}"</p>
       </div>
       
       <p style="text-align: center;">
-        <a href="${projectUrl}" class="button">Voir le projet</a>
+        <a href="${esc(projectUrl)}" class="button">Voir le projet</a>
       </p>
     </div>
   `;
 
   const msg = {
     to: recipientEmail,
-    from: process.env.SENDGRID_FROM_EMAIL || 'noreply@gabon-insight.com',
     subject: `💬 ${commenterName} a commenté "${projectTitle}"`,
     html: getEmailTemplate(content)
   };
 
   try {
-    await sgMail.send(msg);
-    console.log('✅ Email commentaire envoyé via SendGrid');
+    await mailer.send(msg);
+    console.log('✅ Email commentaire envoyé via Resend');
     return { success: true };
   } catch (error) {
     console.error('❌ Erreur envoi email commentaire:', error);
@@ -226,31 +219,30 @@ async function sendDocumentNotification({
       <h1>📄 Nouveau Document</h1>
     </div>
     <div class="content">
-      <p>Bonjour ${recipientName || ''},</p>
+      <p>Bonjour ${esc(recipientName || '')},</p>
       
-      <p><strong>${uploaderName}</strong> a ajouté un document au projet <strong>${projectTitle}</strong>.</p>
+      <p><strong>${esc(uploaderName)}</strong> a ajouté un document au projet <strong>${esc(projectTitle)}</strong>.</p>
       
       <div class="project-info">
-        <h3>📄 ${documentTitle}</h3>
+        <h3>📄 ${esc(documentTitle)}</h3>
         <p>Le document a été ajouté à la bibliothèque du projet et est maintenant disponible pour tous les collaborateurs.</p>
       </div>
       
       <p style="text-align: center;">
-        <a href="${projectUrl}" class="button">Consulter le document</a>
+        <a href="${esc(projectUrl)}" class="button">Consulter le document</a>
       </p>
     </div>
   `;
 
   const msg = {
     to: recipientEmail,
-    from: process.env.SENDGRID_FROM_EMAIL || 'noreply@gabon-insight.com',
     subject: `📄 ${uploaderName} a partagé "${documentTitle}"`,
     html: getEmailTemplate(content)
   };
 
   try {
-    await sgMail.send(msg);
-    console.log('✅ Email document envoyé via SendGrid');
+    await mailer.send(msg);
+    console.log('✅ Email document envoyé via Resend');
     return { success: true };
   } catch (error) {
     console.error('❌ Erreur envoi email document:', error);
@@ -272,9 +264,9 @@ async function sendInvitationAcceptedNotification({
       <h1>✅ Invitation Acceptée</h1>
     </div>
     <div class="content">
-      <p>Bonjour ${ownerName || ''},</p>
+      <p>Bonjour ${esc(ownerName || '')},</p>
       
-      <p><strong>${collaboratorName || collaboratorEmail}</strong> a accepté votre invitation à collaborer sur <strong>${projectTitle}</strong> !</p>
+      <p><strong>${esc(collaboratorName || collaboratorEmail)}</strong> a accepté votre invitation à collaborer sur <strong>${esc(projectTitle)}</strong> !</p>
       
       <div class="info-box">
         <p>🎉 Votre équipe s'agrandit ! Le nouveau collaborateur peut maintenant :</p>
@@ -286,21 +278,20 @@ async function sendInvitationAcceptedNotification({
       </div>
       
       <p style="text-align: center;">
-        <a href="${projectUrl}" class="button">Voir le projet</a>
+        <a href="${esc(projectUrl)}" class="button">Voir le projet</a>
       </p>
     </div>
   `;
 
   const msg = {
     to: ownerEmail,
-    from: process.env.SENDGRID_FROM_EMAIL || 'noreply@gabon-insight.com',
     subject: `✅ ${collaboratorName || collaboratorEmail} a rejoint "${projectTitle}"`,
     html: getEmailTemplate(content)
   };
 
   try {
-    await sgMail.send(msg);
-    console.log('✅ Email acceptation envoyé via SendGrid');
+    await mailer.send(msg);
+    console.log('✅ Email acceptation envoyé via Resend');
     return { success: true };
   } catch (error) {
     console.error('❌ Erreur envoi email acceptation:', error);
@@ -326,16 +317,16 @@ async function sendFeedbackNotification({
       <p>Un nouveau feedback a été soumis sur la plateforme.</p>
       
       <div class="info-box">
-        <p><strong>Utilisateur :</strong> ${userName} (${userEmail})</p>
-        <p><strong>Type :</strong> ${feedbackType}</p>
-        <p><strong>Note :</strong> ${rating}/5 ⭐</p>
+        <p><strong>Utilisateur :</strong> ${esc(userName)} (${esc(userEmail)})</p>
+        <p><strong>Type :</strong> ${esc(feedbackType)}</p>
+        <p><strong>Note :</strong> ${esc(rating)}/5 ⭐</p>
         <hr style="border: 0; border-top: 1px solid #ddd; margin: 10px 0;">
         <p><strong>Message :</strong></p>
-        <p style="white-space: pre-wrap;">${message}</p>
+        <p style="white-space: pre-wrap;">${esc(message)}</p>
       </div>
       
       <p style="text-align: center;">
-        <a href="${process.env.FRONTEND_URL || 'https://gabon-insight.netlify.app'}/admin/feedbacks" class="button">Voir dans le dashboard</a>
+        <a href="${process.env.FRONTEND_URL || 'https://gaboninsight.com'}/admin/feedbacks" class="button">Voir dans le dashboard</a>
       </p>
     </div>
   `;
@@ -345,14 +336,13 @@ async function sendFeedbackNotification({
 
   const msg = {
     to: adminEmails,
-    from: process.env.SENDGRID_FROM_EMAIL || 'noreply@gabon-insight.com',
     subject: `📝 Nouveau Feedback - ${feedbackType} - ${userName}`,
     html: getEmailTemplate(content)
   };
 
   try {
-    await sgMail.send(msg);
-    console.log('✅ Email feedback envoyé via SendGrid');
+    await mailer.send(msg);
+    console.log('✅ Email feedback envoyé via Resend');
     return { success: true };
   } catch (error) {
     console.error('❌ Erreur envoi email feedback:', error);
@@ -374,9 +364,9 @@ async function sendCampaignApprovalNotification({
       <h1>✅ Campagne Approuvée</h1>
     </div>
     <div class="content">
-      <p>Bonjour ${userName || ''},</p>
+      <p>Bonjour ${esc(userName || '')},</p>
       
-      <p>Bonne nouvelle ! Votre campagne publicitaire <strong>${campaignTitle}</strong> a été approuvée par notre équipe.</p>
+      <p>Bonne nouvelle ! Votre campagne publicitaire <strong>${esc(campaignTitle)}</strong> a été approuvée par notre équipe.</p>
       
       <div class="info-box">
         <p><strong>📅 Période de diffusion :</strong></p>
@@ -394,7 +384,7 @@ async function sendCampaignApprovalNotification({
       </div>
       
       <p style="text-align: center;">
-        <a href="${campaignUrl}" class="button">Voir ma campagne</a>
+        <a href="${esc(campaignUrl)}" class="button">Voir ma campagne</a>
       </p>
       
       <p style="color: #6b7280; font-size: 14px;">
@@ -405,14 +395,13 @@ async function sendCampaignApprovalNotification({
 
   const msg = {
     to: userEmail,
-    from: process.env.SENDGRID_FROM_EMAIL || 'noreply@gabon-insight.com',
     subject: `✅ Votre campagne "${campaignTitle}" est approuvée !`,
     html: getEmailTemplate(content)
   };
 
   try {
-    await sgMail.send(msg);
-    console.log('✅ Email approbation campagne envoyé via SendGrid');
+    await mailer.send(msg);
+    console.log('✅ Email approbation campagne envoyé via Resend');
     return { success: true };
   } catch (error) {
     console.error('❌ Erreur envoi email approbation:', error);
@@ -433,13 +422,13 @@ async function sendCampaignRejectionNotification({
       <h1>❌ Campagne Non Approuvée</h1>
     </div>
     <div class="content">
-      <p>Bonjour ${userName || ''},</p>
+      <p>Bonjour ${esc(userName || '')},</p>
       
-      <p>Nous avons examiné votre campagne <strong>${campaignTitle}</strong> et malheureusement, nous ne pouvons pas l'approuver pour le moment.</p>
+      <p>Nous avons examiné votre campagne <strong>${esc(campaignTitle)}</strong> et malheureusement, nous ne pouvons pas l'approuver pour le moment.</p>
       
       <div class="info-box" style="background: #fef2f2; border-left-color: #ef4444;">
         <p><strong>📋 Raison du rejet :</strong></p>
-        <p style="white-space: pre-wrap;">${rejectionReason}</p>
+        <p style="white-space: pre-wrap;">${esc(rejectionReason)}</p>
       </div>
       
       <div class="project-info">
@@ -452,7 +441,7 @@ async function sendCampaignRejectionNotification({
       </div>
       
       <p style="text-align: center;">
-        <a href="${campaignUrl}" class="button">Modifier ma campagne</a>
+        <a href="${esc(campaignUrl)}" class="button">Modifier ma campagne</a>
       </p>
       
       <p style="color: #6b7280; font-size: 14px;">
@@ -463,14 +452,13 @@ async function sendCampaignRejectionNotification({
 
   const msg = {
     to: userEmail,
-    from: process.env.SENDGRID_FROM_EMAIL || 'noreply@gabon-insight.com',
     subject: `❌ Votre campagne "${campaignTitle}" nécessite des modifications`,
     html: getEmailTemplate(content)
   };
 
   try {
-    await sgMail.send(msg);
-    console.log('✅ Email rejet campagne envoyé via SendGrid');
+    await mailer.send(msg);
+    console.log('✅ Email rejet campagne envoyé via Resend');
     return { success: true };
   } catch (error) {
     console.error('❌ Erreur envoi email rejet:', error);

@@ -1,17 +1,16 @@
 /** Messages liés aux dossiers de financement. Aucun échec d'envoi ne bloque l'action en cours. */
 const { supabase } = require('../supabase-config');
+const mailer = require('./mailer');
 
 const SITE = (process.env.FRONTEND_URL || 'https://gaboninsight.com').split(',')[0].trim().replace(/\/$/, '');
 
-const escapeHtml = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const { escapeHtml } = mailer;
 
 /** @returns {Promise<boolean>} true seulement si le service d'e-mail a accepté le message */
 async function sendMail(message) {
-  if (!process.env.SENDGRID_API_KEY || !message.to) return false;
+  if (!mailer.isConfigured() || !message.to) return false;
   try {
-    const sgMail = require('@sendgrid/mail');
-    sgMail.setApiKey(process.env.SENDGRID_API_KEY);
-    await sgMail.send({ from: process.env.SENDGRID_FROM_EMAIL || 'noreply@gabon-insight.com', ...message });
+    await mailer.send(message);
     return true;
   } catch (e) {
     console.error('⚠️ E-mail financement non envoyé:', e.message);

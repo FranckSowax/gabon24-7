@@ -21,9 +21,11 @@ const feedbackStatusSchema = z.object({
 }).passthrough();
 
 // POST /api/feedback - Submit new feedback
-router.post('/', validateBody(submitFeedbackSchema), async (req, res) => {
+router.post('/', optionalAuth, validateBody(submitFeedbackSchema), async (req, res) => {
   try {
-    const { userId, type, message, rating, userEmail, userName } = req.body;
+    const { type, message, rating, userName } = req.body;
+    const userId = req.user?.id || null;
+    const userEmail = req.user?.email || req.body.userEmail;
 
     if (!type || !message) {
       return res.status(400).json({

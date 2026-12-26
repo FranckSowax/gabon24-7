@@ -8,6 +8,7 @@
 
 const express = require('express');
 const { isBotUserAgent } = require('../utils/bot-detect');
+const { optionalAuth } = require('../middleware/auth');
 const router = express.Router();
 const supabaseService = require('../supabase-config');
 const crypto = require('crypto');
@@ -212,13 +213,14 @@ router.get('/:period/:metric', async (req, res) => {
  * POST /api/articles/:id/view
  * Enregistre une vue d'article
  */
-router.post('/articles/:id/view', async (req, res) => {
+router.post('/articles/:id/view', optionalAuth, async (req, res) => {
   try {
     const { id: articleId } = req.params;
     if (isBotUserAgent(req.headers['user-agent'])) {
       return res.json({ success: true, recorded: false, articleId });
     }
-    const { userId, sessionId } = req.body;
+    const { sessionId } = req.body;
+    const userId = req.user?.id || null;
 
     // Hash de l'IP pour l'anonymisation
     const ip = req.ip || req.connection?.remoteAddress || '';
@@ -274,10 +276,11 @@ router.post('/articles/:id/view', async (req, res) => {
  * POST /api/articles/:id/share
  * Enregistre un partage d'article
  */
-router.post('/articles/:id/share', async (req, res) => {
+router.post('/articles/:id/share', optionalAuth, async (req, res) => {
   try {
     const { id: articleId } = req.params;
-    const { userId, platform = 'unknown' } = req.body;
+    const { platform = 'unknown' } = req.body;
+    const userId = req.user?.id || null;
 
     console.log(`📤 Partage article: ${articleId} sur ${platform}`);
 

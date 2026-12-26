@@ -72,7 +72,7 @@ const get = (url, id) => (id ? as(request(app).get(`/api/financement${url}`), id
 
 beforeAll(() => {
   jest.spyOn(console, 'error').mockImplementation(() => {});
-  delete process.env.SENDGRID_API_KEY;
+  delete process.env.RESEND_API_KEY;
   process.env.FINANCING_REFERRALS_OPEN = 'true';
   app = express();
   app.use(express.json());

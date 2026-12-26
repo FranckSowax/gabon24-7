@@ -135,7 +135,8 @@ router.get('/stats', async (req, res) => {
 // POST /api/polls/check-votes - Vérifier si un utilisateur a voté
 router.post('/check-votes', async (req, res) => {
   try {
-    const { userId, pollId } = req.body;
+    const userId = req.user.id; // garde requireOwnUser (server.js)
+    const { pollId } = req.body;
 
     const { data: votes, error } = await supabase
       .from('poll_votes')
@@ -159,7 +160,8 @@ router.post('/check-votes', async (req, res) => {
 // POST /api/polls/vote - Enregistrer un vote
 router.post('/vote', async (req, res) => {
   try {
-    const { userId, questionId, pollId, response } = req.body;
+    const userId = req.user.id; // garde requireOwnUser (server.js)
+    const { questionId, pollId, response } = req.body;
 
     const { data, error } = await supabase
       .from('poll_votes')

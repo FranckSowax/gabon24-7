@@ -315,6 +315,10 @@ const guard = (middleware) => (req, res, next) =>
   '/api/credits/manage',
   '/api/project-actions',        // toutes les routes exigent déjà un jeton
   '/api/action-plans',           // idem ; le userId venait du body / de la query
+  '/api/user-contexts',
+  '/api/generate-letter',
+  '/api/polls/vote',
+  '/api/polls/check-votes',
 ].forEach((path) => app.use(path, guard(requireOwnUser)));
 
 // 1 bis. Projets : être connecté ne suffit pas. Tout projectId / project_id reçu
@@ -329,6 +333,10 @@ const { requireProjectScope } = require('./middleware/project-access');
   '/api/project-notes',
   '/api/project-actions',
   '/api/project-collaboration',
+  '/api/generate-letter',
+  '/api/ai/generate-document',
+  '/api/skill-test',
+  '/api/training',
 ].forEach((path) => app.use(path, guard(requireProjectScope)));
 
 // 2. Déclencheurs coûteux (RSS, YouTube, alertes WhatsApp, IA) : réservés aux
@@ -5957,6 +5965,7 @@ app.put('/api/training/:training_id/progress', async (req, res) => {
       .from('trainings')
       .select('completed_modules, modules')
       .eq('id', training_id)
+      .eq('user_id', req.user.id)
       .single();
 
     if (fetchError) {

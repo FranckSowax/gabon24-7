@@ -273,7 +273,7 @@ async function initializeUser(userId, welcomeBonus = 50) {
  */
 function checkCreditsMiddleware(serviceName) {
   return async (req, res, next) => {
-    const userId = req.body.userId || req.query.userId || req.user?.id;
+    const userId = req.user?.id;
     
     if (!userId) {
       return res.status(401).json({ 

@@ -72,7 +72,7 @@ const generateDocumentSchema = z.object({
 // POST /api/ai/generate-article - Générer un article sponsorisé
 // 🔒 SÉCURISÉ: Authentification + validation des inputs + CRÉDITS
 router.post('/generate-article', requireAuth, validateBody(generateArticleSchema), async (req, res) => {
-  const userId = req.user?.id || req.body.userId;
+  const userId = req.user.id;
 
   const result = await processAIRequest('generate-article', userId, async () => {
     // Vérifier que l'API est configurée
@@ -126,7 +126,7 @@ router.post('/generate-article', requireAuth, validateBody(generateArticleSchema
 // POST /api/ai/generate-description - Générer une description de bannière
 // 🔒 SÉCURISÉ: Authentification + validation des inputs + CRÉDITS
 router.post('/generate-description', requireAuth, validateBody(generateDescriptionSchema), async (req, res) => {
-  const userId = req.user?.id || req.body.userId;
+  const userId = req.user.id;
 
   const result = await processAIRequest('generate-description', userId, async () => {
     if (!aiService.isConfigured()) {
@@ -156,7 +156,7 @@ router.post('/generate-description', requireAuth, validateBody(generateDescripti
 // POST /api/ai/generate-titles - Générer des suggestions de titres
 // 🔒 SÉCURISÉ: Authentification + validation des inputs + CRÉDITS
 router.post('/generate-titles', requireAuth, validateBody(generateTitlesSchema), async (req, res) => {
-  const userId = req.user?.id || req.body.userId;
+  const userId = req.user.id;
 
   const result = await processAIRequest('generate-titles', userId, async () => {
     if (!aiService.isConfigured()) {
@@ -187,7 +187,7 @@ router.post('/generate-titles', requireAuth, validateBody(generateTitlesSchema),
 // POST /api/ai/improve-text - Améliorer un texte
 // 🔒 SÉCURISÉ: Authentification + validation des inputs + CRÉDITS
 router.post('/improve-text', requireAuth, validateBody(improveTextSchema), async (req, res) => {
-  const userId = req.user?.id || req.body.userId;
+  const userId = req.user.id;
 
   const result = await processAIRequest('improve-text', userId, async () => {
     if (!aiService.isConfigured()) {
@@ -214,7 +214,7 @@ router.post('/improve-text', requireAuth, validateBody(improveTextSchema), async
 // POST /api/ai/analyze-sentiment - Analyser le sentiment d'un texte
 // 🔒 SÉCURISÉ: Authentification + validation des inputs + CRÉDITS
 router.post('/analyze-sentiment', requireAuth, validateBody(analyzeTextSchema), async (req, res) => {
-  const userId = req.user?.id || req.body.userId;
+  const userId = req.user.id;
 
   const result = await processAIRequest('analyze-text', userId, async () => {
     if (!aiService.isConfigured()) {
@@ -250,7 +250,7 @@ router.post('/regenerate-document', requireAuth, validateBody(regenerateDocSchem
     const { prompt } = req.body;
 
     console.log('🔄 Demande de régénération de document...');
-    const userId = req.user?.id || req.body.userId;
+    const userId = req.user.id;
     const content = await aiService.regenerateDocument(prompt);
 
     // Track AI usage
@@ -282,13 +282,14 @@ router.post('/generate-document', requireAuth, validateBody(generateDocumentSche
   try {
     const {
       projectId,
-      userId,
       documentType,
       taskDescription,
       stepTitle,
       stepDescription,
       projectContext
     } = req.body;
+
+    const userId = req.user.id; // jamais le compte envoyé par le navigateur
 
     console.log(`📄 Génération document "${documentType}" pour projet ${projectId}`);
 

@@ -97,11 +97,11 @@ function computeUnlockedLevel(passedByLevel) {
 }
 
 // ---------- PUBLIC : déposer une candidature ----------
-router.post('/candidates', async (req, res) => {
+router.post('/candidates', optionalAuth, async (req, res) => {
   try {
     const {
       full_name, email, phone, province, city, sector,
-      project_title, project_stage, preferred_format, motivation, user_id, source,
+      project_title, project_stage, preferred_format, motivation, source,
     } = req.body || {};
 
     if (!full_name || !email) {
@@ -111,7 +111,7 @@ router.post('/candidates', async (req, res) => {
     const { data, error } = await supabase
       .from('formation_candidates')
       .insert({
-        user_id: user_id || null,
+        user_id: req.user?.id || null,
         full_name: String(full_name).slice(0, 200),
         email: String(email).slice(0, 200),
         phone: phone ? String(phone).slice(0, 50) : null,

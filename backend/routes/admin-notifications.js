@@ -45,7 +45,10 @@ router.use(requireAuth);
  */
 router.post('/new-user', validateBody(newUserNotifSchema), async (req, res) => {
   try {
-    const { newUserId, newUserEmail, newUserName } = req.body;
+    // L'identité annoncée aux admins est celle du compte connecté
+    const newUserId = req.user.id;
+    const newUserEmail = req.user.email;
+    const { newUserName } = req.body;
 
     if (!newUserId || !newUserEmail) {
       return res.status(400).json({

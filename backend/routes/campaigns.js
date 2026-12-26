@@ -77,6 +77,17 @@ router.get('/my-campaigns', requireAuth, async (req, res) => {
   }
 });
 
+// Champs réservés au client et à l'administration
+const PRIVATE_FIELDS = [
+  'user_id', 'budget', 'payment_status', 'admin_notes', 'rejection_reason', 'reviewed_by', 'reviewed_at',
+  'design_request', 'design_request_notes', 'article_target_audience', 'article_key_message',
+];
+function publicCampaign(campaign) {
+  const copy = { ...campaign };
+  for (const field of PRIVATE_FIELDS) delete copy[field];
+  return copy;
+}
+
 // GET /api/campaigns/active - Récupérer campagnes actives (DOIT être AVANT /:id)
 router.get('/active', async (req, res) => {
   try {
@@ -106,7 +117,7 @@ router.get('/active', async (req, res) => {
       return res.json({ campaign: null });
     }
 
-    res.json({ campaign: data[0] });
+    res.json({ campaign: publicCampaign(data[0]) });
 
   } catch (error) {
     console.error('Erreur récupération campagne active:', error);
@@ -115,7 +126,7 @@ router.get('/active', async (req, res) => {
 });
 
 // GET /api/campaigns/:id - Détails d'une campagne
-router.get('/:id', async (req, res) => {
+router.get('/:id', optionalAuth, async (req, res) => {
   try {
     const { id } = req.params;
     
@@ -137,7 +148,11 @@ router.get('/:id', async (req, res) => {
       return res.status(404).json({ error: 'Campagne non trouvée' });
     }
 
-    res.json({ campaign: data });
+    const full = req.user && (data.user_id === req.user.id || req.user.isAdmin);
+    if (!full && data.status !== 'active') {
+      return res.status(404).json({ error: 'Campagne non trouvée' });
+    }
+    res.json({ campaign: full ? data : publicCampaign(data) });
   } catch (error) {
     console.error('Erreur récupération campagne:', error);
     res.status(500).json({ error: 'Erreur serveur' });
@@ -177,7 +192,7 @@ router.post('/', requireAuth, campaignCreationLimiter, async (req, res) => {
 });
 
 // GET /api/campaigns/:id/analytics - Analytics d'une campagne
-router.get('/:id/analytics', async (req, res) => {
+router.get('/:id/analytics', requireAuth, async (req, res) => {
   try {
     const { id } = req.params;
     const { startDate, endDate } = req.query;
@@ -190,6 +205,9 @@ router.get('/:id/analytics', async (req, res) => {
       .single();
 
     if (campaignError) throw campaignError;
+    if (campaign.user_id !== req.user.id && !req.user.isAdmin) {
+      return res.status(403).json({ error: 'Accès refusé' });
+    }
 
     // Récupérer les analytics détaillés
     let analyticsQuery = supabase

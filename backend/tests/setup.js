@@ -6,8 +6,8 @@ process.env.NODE_ENV = 'test';
 process.env.SUPABASE_URL = process.env.SUPABASE_URL || 'https://test.supabase.co';
 process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || 'test-key';
 process.env.JWT_SECRET = 'test-jwt-secret';
-process.env.SENDGRID_API_KEY = 'SG.test-key';
-process.env.SENDGRID_FROM_EMAIL = 'test@gabon-insight.com';
+process.env.RESEND_API_KEY = 're_test';
+process.env.RESEND_FROM_EMAIL = 'test@gaboninsight.com';
 
 // Augmenter le timeout pour les tests asynchrones
 jest.setTimeout(10000);

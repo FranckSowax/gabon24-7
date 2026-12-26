@@ -6,6 +6,7 @@ const express = require('express');
 const router = express.Router();
 const supabaseService = require('../supabase-config');
 const { requireAuth } = require('../middleware/auth');
+const { assertProjectAccess } = require('../middleware/project-access');
 
 /**
  * GET /api/projects
@@ -59,6 +60,9 @@ router.post('/:id/reset', requireAuth, async (req, res) => {
         error: 'userId requis'
       });
     }
+
+    // Seul le propriétaire peut vider un projet
+    if (!(await assertProjectAccess(req, res, id, { ownerOnly: true }))) return;
 
     // Supprimer tous les documents liés au projet
     const { error: docsError } = await supabaseService.supabase
