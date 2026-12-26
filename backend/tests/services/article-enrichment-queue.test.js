@@ -65,6 +65,7 @@ describe('rubrique et TL;DR', () => {
   it('ne garde un TL;DR que s\'il a trois vrais points', () => {
     expect(cleanTldr(TLDR)).toEqual(TLDR);
     expect(cleanTldr([TLDR[0], TLDR[1], "Voir l'article complet pour plus de détails"])).toBeNull();
+    expect(cleanTldr([...TLDR, 'Quatrième point.', 'Cinquième point.', 'Sixième point.'])).toHaveLength(5);
     expect(cleanTldr(null)).toBeNull();
     expect(cleanTldr(['a', '', '  '])).toBeNull();
   });
@@ -169,6 +170,48 @@ describe('enrichissement par l\'IA', () => {
     log.mockRestore(); err.mockRestore();
     jest.dontMock('../../services/gemini-service');
     jest.dontMock('../../services/smart-enrichment-cache');
+  });
+});
+
+describe('texte donné à l\'IA', () => {
+  const LABELLED = ['Les faits : La mairie ouvre un marché.', 'Les chiffres : Le marché compte 200 places.', 'Le contexte : L\'ancien site a fermé.', 'La suite : L\'ouverture est prévue en mars.'];
+  let prompts;
+  let pageText;
+  let service;
+
+  beforeEach(() => {
+    jest.resetModules();
+    prompts = [];
+    pageText = jest.fn(async () => 'Texte complet lu sur la page du média. '.repeat(20));
+    jest.doMock('../../services/gemini-service', () => ({ generateJSON: async (prompt) => { prompts.push(prompt); return { summary: 'Un marché ouvre.', tldr_points: LABELLED }; } }));
+    jest.doMock('../../services/article-page-text', () => ({ fetchArticlePageText: pageText }));
+    jest.spyOn(console, 'log').mockImplementation(() => {});
+    service = new (require('../../services/article-ai-enrichment'))();
+  });
+
+  afterEach(() => {
+    console.log.mockRestore();
+    jest.dontMock('../../services/gemini-service');
+    jest.dontMock('../../services/article-page-text');
+  });
+
+  it('lit la page du média quand le flux n\'en donne qu\'un extrait, et garde les rubriques', async () => {
+    const result = await service.enrichWithAI('Un marché', '<p>Extrait court</p>', '', 'https://media.example/a');
+    expect(pageText).toHaveBeenCalledWith('https://media.example/a');
+    expect(prompts[0]).toContain('Texte complet lu sur la page du média.');
+    expect(result.tldr_points).toEqual(LABELLED);
+  });
+
+  it('garde l\'extrait du flux, sans balises, si la page est illisible', async () => {
+    pageText.mockResolvedValue('');
+    await service.enrichWithAI('Un marché', '<p>Extrait <b>court</b></p><script>x()</script>', '', 'https://media.example/a');
+    expect(prompts[0]).toContain('Un marché. Extrait court');
+  });
+
+  it('ne lit pas la page quand le flux donne l\'article entier', async () => {
+    await service.enrichWithAI('Un marché', 'Phrase du flux. '.repeat(150), 'Court', 'https://media.example/a');
+    expect(pageText).not.toHaveBeenCalled();
+    expect(prompts[0]).toContain('Phrase du flux.');
   });
 });
 
