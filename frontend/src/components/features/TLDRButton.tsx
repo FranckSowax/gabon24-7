@@ -58,12 +58,6 @@ export function TLDRButton({
     setIsOpen(false)
   }
 
-  const openFullArticle = () => {
-    if (articleUrl) {
-      window.open(articleUrl, '_blank', 'noopener,noreferrer')
-    }
-  }
-
   return (
     <>
       {/* Bouton TL;DR avec icône résumé */}
@@ -143,13 +137,15 @@ export function TLDRButton({
 
               {/* Bouton Lire l'article complet */}
               {articleUrl && (
-                <button
-                  onClick={openFullArticle}
+                <a
+                  href={articleUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="w-full py-3 rounded-xl font-medium text-white transition-all flex items-center justify-center gap-2 bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 shadow-lg hover:shadow-xl"
                 >
                   <ExternalLink className="w-4 h-4" />
                   Lire l'article complet
-                </button>
+                </a>
               )}
 
               <p className="text-xs text-gray-400 text-center mt-3">

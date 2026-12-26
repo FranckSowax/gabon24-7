@@ -29,6 +29,12 @@ export function text(value: unknown): string {
   return typeof value === 'string' ? value : ''
 }
 
+/** Adresse de l'article chez l'éditeur ; à défaut, une recherche web de son titre. */
+export function articleSourceHref(article: { title: string; source?: string; url?: string | null }): string {
+  if (article.url && /^https?:\/\//i.test(article.url)) return article.url
+  return `https://www.google.com/search?q=${encodeURIComponent(`${article.title} ${article.source || ''}`.trim())}`
+}
+
 /** Convertit une ligne de la table `articles` vers la forme affichée. */
 export function mapArticleRow(row: Record<string, unknown>): PublicArticle {
   const summary = text(row.summary) || text(row.summary_ai) || text(row.description)

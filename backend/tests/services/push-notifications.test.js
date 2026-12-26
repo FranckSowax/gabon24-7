@@ -67,7 +67,7 @@ jest.mock('../../supabase-config', () => {
 
 const { supabase } = require('../../supabase-config');
 const {
-  getPushConfig, isAllowedEndpoint, buildNotifications, sendToAll, notifyNewArticles, MAX_INDIVIDUAL,
+  getPushConfig, isAllowedEndpoint, buildNotifications, toPayload, sendToAll, notifyNewArticles, MAX_INDIVIDUAL,
 } = require('../../services/push-notifications');
 
 const KEYS = webpush.generateVAPIDKeys();
@@ -137,14 +137,15 @@ describe('contenu des notifications', () => {
     const notifications = buildNotifications([article(1), article(2, { category: 'Actualités', image_url: 'http://non-securise.test/x.jpg' })]);
     expect(notifications).toHaveLength(2);
     expect(notifications[0]).toEqual({
-      title: 'Titre de l\'article numéro 1',
-      body: 'AGP Gabon · Économie',
+      title: 'AGP Gabon · Économie',
+      body: 'Titre de l\'article numéro 1',
       url: '/article/00000000-0000-4000-8000-000000000001/',
       image: 'https://exemple.test/1.jpg',
       tag: 'article-00000000-0000-4000-8000-000000000001',
     });
-    // Rubrique générique masquée, image non https écartée.
-    expect(notifications[1]).toMatchObject({ body: 'AGP Gabon', image: null });
+    // Rubrique générique masquée, image http demandée en https.
+    expect(notifications[1]).toMatchObject({ title: 'AGP Gabon', image: 'https://non-securise.test/x.jpg' });
+    expect(buildNotifications([article(1, { image_url: null, image_urls: null })])[0].image).toBeNull();
   });
 
   it('regroupe en une seule notification au-delà du seuil', () => {
@@ -152,15 +153,31 @@ describe('contenu des notifications', () => {
     expect(many.length).toBeGreaterThan(MAX_INDIVIDUAL);
     const notifications = buildNotifications(many);
     expect(notifications).toHaveLength(1);
-    expect(notifications[0]).toMatchObject({ title: '5 nouvelles actualités', url: '/?source=push', tag: 'articles-groupe' });
-    expect(notifications[0].body.split(' • ')).toHaveLength(3);
+    expect(notifications[0]).toMatchObject({
+      title: '5 nouvelles actualités',
+      body: 'Titre de l\'article numéro 5\n+ 4 autres dans l\'application',
+      url: '/article/00000000-0000-4000-8000-000000000005/',
+      image: 'https://exemple.test/5.jpg',
+      tag: 'articles-groupe',
+    });
   });
 
-  it('ne compte qu\'une fois les titres en double et coupe les titres trop longs', () => {
-    const notifications = buildNotifications([article(1), article(2, { title: 'TITRE DE L\'ARTICLE NUMÉRO 1' }), article(3, { title: 'x'.repeat(300) })]);
+  it('ne compte qu\'une fois les titres en double et garde les titres longs entiers', () => {
+    const notifications = buildNotifications([article(1), article(2, { title: 'TITRE DE L\'ARTICLE NUMÉRO 1' }), article(3, { title: 'x'.repeat(256) })]);
     expect(notifications).toHaveLength(2);
-    expect(notifications[1].title.length).toBeLessThanOrEqual(110);
+    expect(notifications[1].body).toBe('x'.repeat(256));
     expect(buildNotifications([])).toEqual([]);
+  });
+
+  it('donne à l\'iPhone une adresse complète à ouvrir, dans la limite de taille des envois', () => {
+    const payload = toPayload(buildNotifications([article(1, { title: 'é€'.repeat(150), image_url: `https://exemple.test/${'a'.repeat(500)}.jpg` })])[0]);
+    expect(JSON.parse(payload)).toMatchObject({
+      web_push: 8030,
+      url: '/article/00000000-0000-4000-8000-000000000001/',
+      notification: { title: 'AGP Gabon · Économie', navigate: 'https://gaboninsight.com/article/00000000-0000-4000-8000-000000000001/' },
+    });
+    // Un message chiffré ne peut pas dépasser 4 096 octets.
+    expect(Buffer.byteLength(payload)).toBeLessThan(3900);
   });
 });
 
