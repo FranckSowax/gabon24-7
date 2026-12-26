@@ -20,7 +20,7 @@ export const VIDEO_IMAGE_PATH = '/images/email-video-annonceurs.jpg'
 
 const FONT = "font-family:Arial,Helvetica,sans-serif;"
 const TEXT = `${FONT}font-size:16px;line-height:25px;color:#1f2937;`
-const LINK = 'color:#c2410c;text-decoration:underline;'
+const LINK = 'color:#c2410c;text-decoration:underline;word-break:break-word;overflow-wrap:anywhere;'
 const PRICE_ROW = /^(.+?)\s*:\s*([\d\s\u00a0\u202f]+FCFA.*)$/
 const BUTTON = /^([^:\n]{3,60})\s*:\s*(https:\/\/\S+)$/
 
