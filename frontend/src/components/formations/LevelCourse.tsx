@@ -842,7 +842,7 @@ export default function LevelCourse({ level, title, ceilingText, modules, nextHr
   const downloadOffline = () => {
     const esc = (s: string) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     const sections = courses.map(m => `<h2>${esc(m.title)}</h2><pre>${esc(m.content)}</pre>`).join('<hr/>')
-    const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><style>body{font-family:system-ui,-apple-system,sans-serif;max-width:820px;margin:2rem auto;padding:0 1rem;line-height:1.6;color:#1f2937}h1{color:#4d553e}h2{color:#697357;margin-top:2rem}pre{white-space:pre-wrap;font-family:inherit}hr{border:none;border-top:1px solid #e5e7eb;margin:2.5rem 0}</style></head><body><h1>${esc(title)}</h1><p>Formations Entrepreneur BCEG — lecture hors-ligne.</p>${sections}</body></html>`
+    const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><style>body{font-family:system-ui,-apple-system,sans-serif;max-width:820px;margin:2rem auto;padding:0 1rem;line-height:1.6;color:#1f2937}h1{color:#4d553e}h2{color:#697357;margin-top:2rem}pre{white-space:pre-wrap;font-family:inherit}hr{border:none;border-top:1px solid #e5e7eb;margin:2.5rem 0}</style></head><body><h1>${esc(title)}</h1><p>Formations Entrepreneur — lecture hors-ligne.</p>${sections}</body></html>`
     const blob = new Blob([html], { type: 'text/html;charset=utf-8' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
@@ -1115,7 +1115,7 @@ export default function LevelCourse({ level, title, ceilingText, modules, nextHr
           {allDone && (
             <div className="mb-4 rounded-2xl p-4 flex flex-wrap items-center gap-3 border bg-green-50 border-green-200">
               <Unlock className="w-6 h-6 text-green-600 shrink-0" />
-              <div className="text-sm flex-1 min-w-[200px] text-green-700 font-semibold">🎉 Niveau {level} validé ! Financement {ceilingText.toLowerCase()} débloqué.</div>
+              <div className="text-sm flex-1 min-w-[200px] text-green-700 font-semibold">🎉 Niveau {level} validé ! Dossier de financement accompagné {ceilingText.toLowerCase()}.</div>
               <Link href="/formations/simulateur" className="shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-amber-300 hover:bg-amber-200 text-[#3a4030] text-sm font-bold">
                 🏦 Entretien banquier
               </Link>
@@ -1196,7 +1196,7 @@ export default function LevelCourse({ level, title, ceilingText, modules, nextHr
 
           {!user && (
             <div className="mt-4 rounded-xl bg-white border border-slate-200 p-4 text-center text-sm text-slate-600">
-              Vous pouvez apprendre sans compte. Pour <b>garder votre progression</b> et débloquer votre financement,{' '}
+              Vous pouvez apprendre sans compte. Pour <b>garder votre progression</b> et préparer votre financement,{' '}
               <Link href={`/auth/signup?redirectTo=/formations/niveau-${level}/apprendre`} className="text-[#4d553e] font-semibold underline">créez un compte gratuit</Link>.
             </div>
           )}
@@ -1211,7 +1211,7 @@ export default function LevelCourse({ level, title, ceilingText, modules, nextHr
             <h3 className="text-lg font-black text-slate-900">Module validé — bien joué !</h3>
             <p className="text-sm text-slate-600 mt-2">
               Créez un compte gratuit en 30 secondes pour <b>sauvegarder votre progression</b>, cumuler vos XP
-              et débloquer votre palier de financement BCEG. Vos modules déjà validés seront conservés.
+              et débloquer votre palier d'accompagnement. Vos modules déjà validés seront conservés.
             </p>
             <Link href={`/auth/signup?redirectTo=/formations/niveau-${level}/apprendre`}
               className="mt-4 w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#697357] hover:bg-[#4d553e] text-white font-bold">

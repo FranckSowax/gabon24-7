@@ -13,7 +13,7 @@ export default function FlipAdBack() {
   return (
     <div
       role={isClickable ? 'button' : undefined}
-      aria-label={isClickable ? config.title || 'Publicité BCEG' : undefined}
+      aria-label={isClickable ? config.title || 'Publicité' : undefined}
       aria-pressed={isClickable ? false : undefined}
       onClick={isClickable ? onBackClick : undefined}
       tabIndex={isClickable ? 0 : undefined}
@@ -60,7 +60,7 @@ export default function FlipAdBack() {
 
         <div className="mt-auto flex items-center justify-between pt-2 border-t border-white/15">
           <span className="text-[10px] uppercase tracking-wider opacity-75 text-white">
-            BCEG × Gabon Insight
+            Gabon Insight
           </span>
           <span className="inline-flex items-center gap-1 text-xs font-bold text-white">
             {config.ctaLabel || 'Découvrir →'}

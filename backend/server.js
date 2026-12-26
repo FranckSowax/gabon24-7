@@ -198,7 +198,7 @@ const corsOptions = {
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'Accept', 'Origin', 'Cache-Control', 'Pragma', 'x-bceg-code']
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'Accept', 'Origin', 'Cache-Control', 'Pragma']
 };
 
 // CORS doit être AVANT helmet pour que les preflight OPTIONS fonctionnent
@@ -273,7 +273,7 @@ app.use('/api/chat', aiLimiter);                           // IA: 50/15min par u
 app.use('/api/project-chat', aiLimiter);                   // IA: 50/15min par user
 app.use('/api/action-plans', aiLimiter);                   // IA: génération plans d'action
 app.use('/api/opportunities', aiLimiter);                  // IA: analyse d'opportunités
-app.use('/api/bceg', aiLimiter);                           // IA: mentor BCEG (chatbot Gemini)
+app.use('/api/financement/mentor-chat', aiLimiter);        // IA: conseiller financement
 app.use('/api/skill-test', aiLimiter);                     // IA: tests de compétences
 app.use('/api/training', aiLimiter);                       // IA: génération de formations
 app.use('/api/generate-letter', aiLimiter);               // IA: génération de courriers
@@ -4183,7 +4183,7 @@ app.use('/api/image-extraction', imageExtractionRoutes);
 const heroVideosRoutes = require('./routes/hero-videos');
 app.use('/api/hero-videos', heroVideosRoutes);
 
-// Formations Entrepreneur BCEG
+// Formations Entrepreneur
 const formationsRoutes = require('./routes/formations');
 app.use('/api/formations', formationsRoutes);
 
@@ -5194,9 +5194,10 @@ app.use('/api/tldr', tldrRouter);
 const pricingRouter = require('./routes/pricing');
 app.use('/api/pricing', cacheControl('public', 600, 1800), pricingRouter);  // Pricing: 10min cache
 
-// Routes BCEG Project (Phase 2: score, simulator, stats)
-const bcegRouter = require('./routes/bceg');
-app.use('/api/bceg', bcegRouter);
+// Routes Gabon Insight Project (Phase 2: score, simulator, stats)
+const financementRouter = require('./routes/financement');
+app.use('/api/financement', financementRouter);
+app.use('/api/financement', require('./routes/financeurs'));
 
 // Routes Flip Ad (animation pub sur carte profil sidebar)
 const flipAdRouter = require('./routes/flip-ad');

@@ -7,7 +7,7 @@ import {
   LayoutDashboard, ArrowUpRight
 } from 'lucide-react'
 
-const BCEG_LOGO = '/646710125_122187790628463229_813105913342150168_n.jpg'
+const BRAND_LOGO = '/icons/icon-192.png'
 
 interface Section {
   id: string
@@ -87,7 +87,7 @@ export default function ProjectSidebar({
           </button>
         </div>
 
-        {/* Hero BCEG (toujours présent) — accent différent selon le mode */}
+        {/* Hero (toujours présent) — accent différent selon le mode */}
         <div className={`rounded-2xl p-5 text-white relative overflow-hidden shadow-lg ${
           isDashboard
             ? 'bg-gradient-to-br from-slate-700 to-slate-800 shadow-slate-800/20'
@@ -98,9 +98,9 @@ export default function ProjectSidebar({
           <div className="absolute -top-6 -right-6 w-24 h-24 rounded-full bg-white/10 blur-2xl" />
           <div className="relative">
             <div className="flex items-center gap-2 mb-3">
-              <img src={BCEG_LOGO} alt="BCEG" className="w-7 h-7 rounded-full ring-2 ring-white/40" />
+              <img src={BRAND_LOGO} alt="Gabon Insight" className="w-7 h-7 rounded-full ring-2 ring-white/40" />
               <span className="text-[10px] uppercase tracking-wider font-bold opacity-90">
-                {isDashboard ? 'BCEG Project' : isFinance ? 'Mode financement' : 'Mode développement'}
+                {isDashboard ? 'Gabon Insight Project' : isFinance ? 'Mode financement' : 'Mode développement'}
               </span>
             </div>
             <h2 className="text-base font-bold leading-tight line-clamp-2 mb-1">
@@ -109,7 +109,7 @@ export default function ProjectSidebar({
             {!isDashboard && (
               <p className="text-xs opacity-80 mb-4 leading-relaxed">
                 {isFinance
-                  ? 'Préparons votre dossier pour la BCEG.'
+                  ? 'Préparons votre dossier de financement.'
                   : 'Construisons votre projet pièce par pièce.'}
               </p>
             )}
@@ -235,16 +235,16 @@ export default function ProjectSidebar({
           </>
         )}
 
-        {/* CTA Soumettre BCEG en mode finance */}
+        {/* CTA dossier en mode finance */}
         {isFinance && projectId && (
           <motion.a
-            href={`/business/mes-projets/${projectId}/dossier-bceg`}
+            href={`/business/mes-projets/${projectId}/dossier-financement`}
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.98 }}
             className="w-full flex items-center justify-center gap-2 p-3.5 rounded-xl bg-gradient-to-r from-[#697357] to-[#4d553e] hover:from-[#4d553e] hover:to-[#3a4030] text-white font-bold text-sm shadow-lg shadow-[#697357]/30 transition-all"
           >
             <Building2 className="w-4 h-4" />
-            <span>Soumettre à la BCEG</span>
+            <span>Confier mon dossier</span>
             <Sparkles className="w-4 h-4 opacity-70" />
           </motion.a>
         )}

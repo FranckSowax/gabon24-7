@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation'
 import { Sparkles, TrendingUp, Clock, Target, ArrowRight, Lightbulb, DollarSign, Users, AlertCircle, Building2, Zap, Wallet, Star, CheckCircle, Menu, ChevronLeft, ChevronRight, Bookmark, ChevronDown, Save, ExternalLink, X } from 'lucide-react'
 import Sidebar from '@/components/layout/Sidebar'
 import Header from '@/components/layout/Header'
-import BcegBackdrop from '@/components/bceg/BcegBackdrop'
+import FinanceBackdrop from '@/components/financement/FinanceBackdrop'
 import EnrichmentDisplay from '@/components/business/EnrichmentDisplay'
 import { useOpportunityEnrichment } from '@/hooks/useOpportunityEnrichment'
 import PersonalizationFormInline from '@/components/forms/PersonalizationFormInline'
@@ -978,7 +978,7 @@ export default function BusinessAnalyzerPage() {
   if (loading) {
     return (
       <div className="min-h-screen relative flex items-center justify-center">
-        <BcegBackdrop opacity={0.45} />
+        <FinanceBackdrop opacity={0.45} />
         <div className="relative z-10 text-center">
           <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-[#697357] mx-auto mb-4"></div>
           <p className="text-[#697357] text-xl font-semibold">Chargement des articles...</p>
@@ -989,7 +989,7 @@ export default function BusinessAnalyzerPage() {
 
   return (
     <div className="min-h-screen relative">
-      <BcegBackdrop opacity={0.5} />
+      <FinanceBackdrop opacity={0.5} />
       <div className="relative z-10">
       <Header onMobileMenuToggle={() => setIsSidebarOpen(true)} />
 

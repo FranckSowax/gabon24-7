@@ -159,15 +159,15 @@ export default function FormationsPage() {
         <div className="relative max-w-6xl mx-auto px-4 sm:px-6 py-14 sm:py-20 pb-16 sm:pb-20 text-center">
           <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/15 backdrop-blur text-xs sm:text-sm font-semibold mb-5">
             <GraduationCap className="w-4 h-4 text-amber-200" />
-            Programme Entrepreneur BCEG × Gabon Insight
+            Programme Entrepreneur Gabon Insight
           </div>
           <h1 className="text-3xl sm:text-5xl font-black leading-tight max-w-3xl mx-auto">
             Apprenez à gérer votre business.<br className="hidden sm:block" />
-            <span className="text-amber-300">Débloquez votre financement.</span>
+            <span className="text-amber-300">Préparez votre financement.</span>
           </h1>
           <p className="mt-4 text-base sm:text-xl text-white/85 max-w-2xl mx-auto">
             Des cours simples et <b>100 % gratuits</b>, sur votre téléphone.
-            À la fin de chaque niveau : un certificat, et le droit de demander un financement BCEG.
+            À la fin de chaque niveau : un certificat, et un dossier plus solide à présenter aux financeurs.
           </p>
           {!resume && (
             <>
@@ -206,12 +206,12 @@ export default function FormationsPage() {
       {/* COMMENT ÇA MARCHE — le modèle mental d'abord, en 3 phrases */}
       <section className="max-w-5xl mx-auto px-4 sm:px-6 py-14 sm:py-16">
         <h2 className="text-2xl sm:text-3xl font-black text-slate-900 text-center">Comment ça marche ?</h2>
-        <p className="mt-2 text-slate-600 text-center max-w-xl mx-auto">C'est simple : vous apprenez, vous validez, vous demandez votre financement.</p>
+        <p className="mt-2 text-slate-600 text-center max-w-xl mx-auto">C'est simple : vous apprenez, vous validez, vous présentez un dossier solide.</p>
         <div className="mt-8 grid grid-cols-1 sm:grid-cols-3 gap-4">
           {[
             { n: 1, icon: BookOpen, t: 'Suivez les leçons', d: 'Des cours courts et concrets, à lire ou à écouter, à votre rythme. Même hors connexion.' },
             { n: 2, icon: ListChecks, t: 'Réussissez les petits tests', d: 'Après chaque leçon, quelques questions pour vérifier que c\'est acquis. Vous pouvez recommencer.' },
-            { n: 3, icon: Rocket, t: 'Demandez votre financement', d: 'Chaque niveau terminé vous donne un certificat et ouvre un montant de financement BCEG.' },
+            { n: 3, icon: Rocket, t: 'Préparez votre dossier', d: 'Chaque niveau terminé vous donne un certificat et permet à Gabon Insight de présenter un dossier plus important.' },
           ].map((s) => (
             <div key={s.n} className="relative bg-white rounded-2xl border border-slate-200 p-6 text-center">
               <span className="mx-auto w-12 h-12 rounded-full bg-gradient-to-br from-[#697357] to-[#4d553e] flex items-center justify-center text-white font-black text-lg mb-3">{s.n}</span>

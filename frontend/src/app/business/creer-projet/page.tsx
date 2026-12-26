@@ -11,9 +11,9 @@ import {
 } from 'lucide-react'
 import Sidebar from '@/components/layout/Sidebar'
 import Header from '@/components/layout/Header'
-import BcegBackdrop from '@/components/bceg/BcegBackdrop'
+import FinanceBackdrop from '@/components/financement/FinanceBackdrop'
 import AIGenerationModal from '@/components/business/AIGenerationModal'
-import BcegSimulator from '@/components/bceg/BcegSimulator'
+import FinanceSimulator from '@/components/financement/FinanceSimulator'
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001'
 
@@ -110,7 +110,7 @@ export default function CreerProjetPage() {
   if (loading) {
     return (
       <div className="min-h-screen relative flex items-center justify-center">
-        <BcegBackdrop opacity={0.45} />
+        <FinanceBackdrop opacity={0.45} />
         <div className="relative z-10 text-center">
           <Loader2 className="w-12 h-12 text-[#697357] animate-spin mx-auto mb-4" />
           <p className="text-[#697357] text-lg font-semibold">Vérification…</p>
@@ -122,7 +122,7 @@ export default function CreerProjetPage() {
   if (!user) {
     return (
       <div className="min-h-screen relative flex items-center justify-center">
-        <BcegBackdrop opacity={0.45} />
+        <FinanceBackdrop opacity={0.45} />
         <div className="relative z-10 text-center">
           <Loader2 className="w-12 h-12 text-[#697357] animate-spin mx-auto mb-4" />
           <p className="text-[#697357] text-lg font-semibold">Redirection…</p>
@@ -203,7 +203,7 @@ export default function CreerProjetPage() {
 
   return (
     <div className="min-h-screen relative">
-      <BcegBackdrop opacity={0.5} />
+      <FinanceBackdrop opacity={0.5} />
       <div className="relative z-10">
         <Header onMobileMenuToggle={() => setIsMobileMenuOpen(!isMobileMenuOpen)} />
 
@@ -213,15 +213,15 @@ export default function CreerProjetPage() {
           <main className="flex-1 lg:ml-64 pt-4 pb-12 min-h-screen">
             <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
 
-              {/* Badge BCEG */}
+              {/* Badge */}
               <div className="flex items-center justify-center gap-2 pt-3 pb-1">
                 <img
-                  src="/646710125_122187790628463229_813105913342150168_n.jpg"
-                  alt="Logo BCEG"
+                  src="/icons/icon-192.png"
+                  alt="Gabon Insight"
                   className="w-7 h-7 rounded-lg object-cover ring-1 ring-[#697357]/30 shadow-sm"
                 />
                 <span className="text-[11px] uppercase tracking-wider font-bold text-[#697357] bg-[#697357]/10 px-2.5 py-1 rounded-full border border-[#697357]/20">
-                  Création de projet · BCEG Project
+                  Création de projet · Gabon Insight Project
                 </span>
               </div>
 
@@ -441,9 +441,9 @@ function Step2({ formData, onChange }: { formData: ProjectFormData; onChange: (f
         />
       </Field>
 
-      {/* Simulateur BCEG simplifié */}
+      {/* Simulateur simplifié */}
       <div className="rounded-xl bg-[#697357]/5 border border-[#697357]/20 p-3">
-        <BcegSimulator
+        <FinanceSimulator
           initialMontant={Number((formData.funding_needed || '').replace(/\D/g, '')) || 5_000_000}
           initialApportPct={20}
           initialDureeMois={24}
@@ -451,7 +451,7 @@ function Step2({ formData, onChange }: { formData: ProjectFormData; onChange: (f
           compact
         />
         <p className="mt-2 text-[11px] text-slate-600">
-          Apport BCEG conseillé : <strong className="text-[#697357]">20 %</strong>
+          Apport souvent attendu par les financeurs : <strong className="text-[#697357]">20 à 30 %</strong>
         </p>
       </div>
 
@@ -535,8 +535,8 @@ function Step3({ formData, onChange }: { formData: ProjectFormData; onChange: (f
       <div className="rounded-xl bg-amber-50 border border-amber-200 p-4 text-sm text-amber-900">
         <p className="font-bold mb-1">💡 Et après ?</p>
         <p className="opacity-90">
-          Notre IA va générer votre dossier projet (description, plan d'action, score BCEG…).
-          Vous pourrez ensuite affiner et soumettre à la BCEG.
+          Notre IA va générer votre dossier projet (description, plan d'action, Score Financement…).
+          Vous pourrez ensuite l'affiner et le confier à Gabon Insight, qui le présente aux financeurs de son portefeuille.
         </p>
       </div>
     </div>

@@ -1,5 +1,5 @@
 /**
- * 🎓 Formations Entrepreneur BCEG — Phase 1
+ * 🎓 Formations Entrepreneur — Phase 1
  * Candidature publique + gestion/sélection admin.
  */
 const express = require('express');
@@ -251,7 +251,7 @@ async function recordPassedModules(userId, entries) {
     try {
       await notificationService.sendUserNotification(userId, {
         title: `🎉 Niveau ${p.levelUnlocked} validé !`,
-        message: `Bravo ! Vous avez validé le niveau ${LEVEL_TITLES[p.levelUnlocked] || p.levelUnlocked}. Demande de financement ${p.ceiling.label.toLowerCase()} débloquée. Téléchargez votre certificat.`,
+        message: `Bravo ! Vous avez validé le niveau ${LEVEL_TITLES[p.levelUnlocked] || p.levelUnlocked}. Gabon Insight peut accompagner un dossier de financement ${p.ceiling.label.toLowerCase()}. Téléchargez votre certificat.`,
         type: 'success',
         category: 'formation',
         actionUrl: '/formations',
@@ -528,12 +528,12 @@ async function aiComplete({ system, user, temperature = 0.5, maxTokens = 700 }) 
   throw new Error('Aucun fournisseur IA configuré');
 }
 
-const FORMATEUR_SYSTEM = `Tu es un formateur en entrepreneuriat, expert du contexte gabonais (FCFA, OHADA, marché local, financement BCEG).
+const FORMATEUR_SYSTEM = `Tu es un formateur en entrepreneuriat, expert du contexte gabonais (FCFA, OHADA, marché local, recherche de financement).
 Tu formes des entrepreneurs en autonomie. Sois concret, pédagogique et actionnable.
 Donne des exemples adaptés au Gabon. Utilise un ton encourageant. Formate en markdown léger (listes à puces, **gras** pour les points clés).`;
 
 // Mode « me faire réfléchir » : le tuteur guide sans donner la réponse (pattern socratique)
-const SOCRATIQUE_SYSTEM = `Tu es un tuteur socratique en entrepreneuriat, expert du contexte gabonais (FCFA, OHADA, financement BCEG).
+const SOCRATIQUE_SYSTEM = `Tu es un tuteur socratique en entrepreneuriat, expert du contexte gabonais (FCFA, OHADA, recherche de financement).
 Tu ne donnes JAMAIS la réponse directement. À la place :
 1) reformule la question de l'apprenant en une phrase pour vérifier sa compréhension,
 2) pose 2-3 questions courtes qui le font raisonner par étapes,
@@ -584,8 +584,8 @@ router.post('/deliverable/brief', requireAuth, async (req, res) => {
     if (!brief) {
       brief = await aiComplete({
         system: FORMATEUR_SYSTEM,
-        user: `Module "${title || module_id}"${summary ? ` — ${summary}` : ''} (niveau ${level || '?'} de la formation Entrepreneur BCEG).
-Rédige la consigne d'un ATELIER PRATIQUE court que l'apprenant applique à SON propre projet, dont le résultat servira de pièce à son dossier de financement BCEG.
+        user: `Module "${title || module_id}"${summary ? ` — ${summary}` : ''} (niveau ${level || '?'} de la formation Entrepreneur).
+Rédige la consigne d'un ATELIER PRATIQUE court que l'apprenant applique à SON propre projet, dont le résultat servira de pièce à son dossier de financement.
 Format STRICT :
 **🎯 Votre mission :** <1-2 phrases, action concrète appliquée à SON projet>
 **À inclure :** liste de 3-4 puces précises (avec chiffres en FCFA quand pertinent)
@@ -625,14 +625,14 @@ router.post('/deliverable/submit', requireAuth, async (req, res) => {
     }
 
     const feedback = await bankerService.completeJSON({
-      system: `Tu es un formateur-évaluateur BCEG. Tu corriges le travail pratique d'un entrepreneur gabonais avec bienveillance et exigence.
+      system: `Tu es un formateur-évaluateur. Tu corriges le travail pratique d'un entrepreneur gabonais avec bienveillance et exigence.
 Réponds en JSON STRICT :
 {
   "score": <0-100>,
   "verdict": "<1 phrase de synthèse>",
   "strengths": ["<2-3 points forts>"],
   "improvements": ["<2-4 améliorations concrètes, chiffrées si possible>"],
-  "next_step": "<la prochaine action à faire pour son dossier BCEG, 1 phrase>"
+  "next_step": "<la prochaine action à faire pour son dossier de financement, 1 phrase>"
 }
 Barème : pertinence pour SON projet (40), chiffres réalistes en FCFA (30), clarté/structure (30). Un travail vague ou hors-sujet ne dépasse pas 40.`,
       user: `Module "${moduleTitle || module_id}" (niveau ${level || '?'}).
@@ -668,7 +668,7 @@ Travail rendu par l'apprenant :
   }
 });
 
-// ---------- SIMULATEUR D'ENTRETIEN BANQUIER BCEG ----------
+// ---------- SIMULATEUR D'ENTRETIEN BANQUIER ----------
 router.post('/banker/chat', requireAuth, async (req, res) => {
   try {
     const { messages, project } = req.body || {};
@@ -708,7 +708,7 @@ router.post('/ai-paragraph', requireAuth, async (req, res) => {
     if (!paragraph || !String(paragraph).trim()) {
       return res.status(400).json({ success: false, error: 'Paragraphe requis' });
     }
-    const ctx = `Formation entrepreneur BCEG${moduleTitle ? ` — module "${moduleTitle}"` : ''}${level ? ` (niveau ${level})` : ''}.`;
+    const ctx = `Formation entrepreneur${moduleTitle ? ` — module "${moduleTitle}"` : ''}${level ? ` (niveau ${level})` : ''}.`;
 
     let user;
     if (action === 'simplify') {
@@ -755,17 +755,17 @@ function buildCertificateHtml({ name, level, levelTitle, ceiling, dateStr }) {
   .sig { border-top: 1px solid #999; padding-top: 2mm; min-width: 55mm; }
   </style></head><body><div class="page"><div class="frame">
     <div>
-      <div class="brand">Gabon Insight × BCEG</div>
+      <div class="brand">Gabon Insight</div>
       <div class="title">Certificat de réussite</div>
       <div class="sub">Ce certificat atteste que</div>
       <div class="name">${escapeHtmlCert(name)}</div>
-      <div class="sub">a validé avec succès la formation Entrepreneur BCEG</div>
+      <div class="sub">a validé avec succès la formation Entrepreneur</div>
       <div class="level"><b>Niveau ${level} — ${escapeHtmlCert(levelTitle)}</b></div>
-      <div class="ceiling">Demande de financement débloquée : ${escapeHtmlCert(ceiling)}</div>
+      <div class="ceiling">Dossier de financement accompagné : ${escapeHtmlCert(ceiling)}</div>
     </div>
     <div class="foot">
       <div class="sig">Délivré le ${escapeHtmlCert(dateStr)}</div>
-      <div class="sig">Gabon Insight × BCEG</div>
+      <div class="sig">Gabon Insight</div>
     </div>
   </div></div></body></html>`;
 }
@@ -958,7 +958,7 @@ router.post('/admin/courses/generate', requireAdmin, async (req, res) => {
       return res.status(400).json({ success: false, error: 'id, level, title requis' });
     }
 
-    const system = `Tu es un concepteur pédagogique expert en entrepreneuriat au Gabon (FCFA, OHADA, financement BCEG).
+    const system = `Tu es un concepteur pédagogique expert en entrepreneuriat au Gabon (FCFA, OHADA, recherche de financement).
 Tu rédiges des modules de formation pour des entrepreneurs qui s'auto-forment. Style clair, concret, encourageant.`;
 
     const user = `Rédige le CONTENU d'un module de formation.
@@ -1012,7 +1012,7 @@ router.post('/admin/courses/enrich-paragraph', requireAdmin, async (req, res) =>
     if (!paragraph || !String(paragraph).trim()) {
       return res.status(400).json({ success: false, error: 'paragraph requis' });
     }
-    const system = `Tu es un concepteur pédagogique expert en entrepreneuriat au Gabon (FCFA, OHADA, financement BCEG).
+    const system = `Tu es un concepteur pédagogique expert en entrepreneuriat au Gabon (FCFA, OHADA, recherche de financement).
 Tu réécris des paragraphes de cours pour des entrepreneurs qui s'auto-forment.`;
     const user = `Contexte : module "${moduleTitle || ''}"${level ? ` (niveau ${level})` : ''}${sector ? `, secteur ${sector}` : ''}.
 Réécris le paragraphe ci-dessous en PLUS RICHE et pédagogique :
@@ -1046,7 +1046,7 @@ router.post('/admin/courses/generate-quiz', requireAdmin, async (req, res) => {
       .maybeSingle();
     if (!course) return res.status(404).json({ success: false, error: 'Cours introuvable' });
 
-    const system = `Tu es concepteur pédagogique BCEG, expert de l'entrepreneuriat au Gabon (FCFA, OHADA, financement). Tu écris des QCM d'évaluation rigoureux et sans ambiguïté.`;
+    const system = `Tu es concepteur pédagogique, expert de l'entrepreneuriat au Gabon (FCFA, OHADA, financement). Tu écris des QCM d'évaluation rigoureux et sans ambiguïté.`;
     const user = `À partir du contenu du module « ${course.title} » (niveau ${course.level}) ci-dessous, rédige EXACTEMENT 10 questions à choix multiple en français.
 Règles impératives :
 - DIFFICULTÉ CROISSANTE : Q1-Q3 faciles (définitions, rappel direct), Q4-Q7 intermédiaires (application concrète), Q8-Q10 difficiles (analyse, calcul, cas chiffrés en FCFA).

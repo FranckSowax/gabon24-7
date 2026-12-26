@@ -1,5 +1,5 @@
 /**
- * Simulateur d'entretien banquier BCEG — partagé entre la route /formations/banker
+ * Simulateur d'entretien banquier — partagé entre la route /formations/banker
  * et le bot WhatsApp. L'IA joue un chargé d'affaires qui challenge le business plan,
  * puis délivre une évaluation notée (grille sur 100).
  */
@@ -10,7 +10,7 @@ try {
   openai = require('./ai-provider').createAiClient();
 } catch { /* openai optionnel */ }
 
-const BANKER_SYSTEM = `Tu es M. Ndong, chargé d'affaires senior à la BCEG (financement des entrepreneurs au Gabon).
+const BANKER_SYSTEM = `Tu es M. Ndong, chargé d'affaires senior dans une banque qui finance des entrepreneurs au Gabon (personnage fictif, ne nomme aucune banque).
 Tu conduis un ENTRETIEN DE FINANCEMENT exigeant mais bienveillant, en français.
 Règles strictes :
 - UNE seule question à la fois, réponses courtes (3-6 phrases).
@@ -21,7 +21,7 @@ Règles strictes :
 - Après 8-10 échanges, si l'essentiel est couvert, propose au candidat de conclure l'entretien pour recevoir son évaluation.
 Ne donne JAMAIS de note pendant l'entretien.`;
 
-const EVAL_SYSTEM = `Tu es un comité de crédit BCEG. À partir de la transcription d'un entretien de financement,
+const EVAL_SYSTEM = `Tu es un comité de crédit. À partir de la transcription d'un entretien de financement,
 tu produis une évaluation JSON STRICTE (aucun texte hors JSON) selon ce schéma :
 {
   "global_score": <0-100>,
@@ -35,7 +35,7 @@ tu produis une évaluation JSON STRICTE (aucun texte hors JSON) selon ce schéma
   ],
   "points_forts": ["<2-4 items>"],
   "points_faibles": ["<2-4 items>"],
-  "recommandations": ["<3-5 actions concrètes avant de déposer le dossier BCEG>"]
+  "recommandations": ["<3-5 actions concrètes avant de déposer le dossier>"]
 }
 Sois juste : un candidat vague ou sans chiffres ne peut pas dépasser 50/100.`;
 

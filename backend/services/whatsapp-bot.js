@@ -65,7 +65,7 @@ function menuText() {
 
 Répondez par un chiffre :
 1️⃣ Me former (mini-cours)
-2️⃣ Ma progression / BCEG Score
+2️⃣ Ma progression / Score Financement
 3️⃣ Poser une question à l'IA
 4️⃣ Déposer un dossier de financement
 5️⃣ 🏦 Simuler un entretien banquier
@@ -86,7 +86,7 @@ function cleanBankerSessions() {
 function startBankerSession(phone) {
   cleanBankerSessions();
   bankerSessions.set(phone, { history: [], t: Date.now() });
-  return `🏦 *Simulation d'entretien BCEG*
+  return `🏦 *Simulation d'entretien de financement*
 Je suis M. Ndong, chargé d'affaires. Je vais challenger votre projet comme lors d'un vrai entretien de financement — entraînez-vous sans risque.
 
 Pour commencer : présentez-moi votre projet en quelques phrases (activité, clients visés, montant recherché).
@@ -115,7 +115,7 @@ async function bankerTurn(phone, text) {
     const recos = (ev.recommandations || []).slice(0, 4).map((r) => `→ ${r}`).join('\n');
     const decision = ev.decision === 'favorable' ? '✅ avis favorable'
       : ev.decision === 'favorable_avec_reserves' ? '🟡 favorable avec réserves' : '🔴 à retravailler';
-    return `🏦 *Bilan de votre entretien BCEG*
+    return `🏦 *Bilan de votre entretien de financement*
 Note globale : *${ev.global_score}/100* — ${decision}
 
 ${grid}
@@ -136,7 +136,7 @@ Déposez votre dossier ici : ${FRONT}/business/mes-projets
 }
 
 async function aiAnswer(question) {
-  const system = `Tu es un formateur en entrepreneuriat, expert du Gabon (FCFA, OHADA, financement BCEG).
+  const system = `Tu es un formateur en entrepreneuriat, expert du Gabon (FCFA, OHADA, financement).
 Réponds sur WhatsApp : court (5-7 phrases max), concret, encourageant, avec un exemple gabonais si utile. Pas de markdown lourd.`;
   const user = `Question d'un entrepreneur : ${question}`;
   if (mistral.isConfigured()) return await mistral.chat({ system, user, temperature: 0.5, maxTokens: 500 });
@@ -317,7 +317,7 @@ async function startLearnSession(phone) {
   bankerSessions.delete(phone); reviewSessions.delete(phone);
   learnSessions.set(phone, { stage: 'level', t: Date.now() });
   const tip = TIPS[Math.floor((Date.now() / 86400000)) % TIPS.length];
-  return `🎓 *Formation Entrepreneur BCEG — sur WhatsApp*
+  return `🎓 *Formation Entrepreneur — sur WhatsApp*
 Quel niveau voulez-vous suivre ?
 1️⃣ Fondamentaux → financement jusqu'à 1 000 000 FCFA
 2️⃣ Développement → jusqu'à 5 000 000 FCFA
@@ -442,7 +442,7 @@ async function learnTurn(phone, text) {
         }
       } catch { /* best-effort */ }
     } else if (passed) {
-      extra = `\n💡 Créez votre compte pour cumuler vos XP et débloquer le financement : ${FRONT}/formations`;
+      extra = `\n💡 Créez votre compte pour cumuler vos XP et préparer votre dossier de financement : ${FRONT}/formations`;
     }
     s.stage = 'module';
     return [
@@ -500,8 +500,8 @@ Puis revenez ici pour suivre votre progression.`;
     const bonjour = p.name ? `Bonjour ${p.name.split(' ')[0]},` : 'Bonjour,';
     return `📊 ${bonjour}
 Progression formation : *${p.passed}/${TOTAL_MODULES}* modules validés.
-${p.passed >= TOTAL_MODULES ? '🏆 Parcours complet !' : 'Continuez pour débloquer votre palier de financement.'}
-Votre BCEG Score complet : ${FRONT}/business/mes-projets`;
+${p.passed >= TOTAL_MODULES ? '🏆 Parcours complet !' : "Continuez pour débloquer votre palier d'accompagnement."}
+Votre Score Financement complet : ${FRONT}/business/mes-projets`;
   }
 
   if (t === '3' || t === 'question') {
@@ -510,7 +510,7 @@ Votre BCEG Score complet : ${FRONT}/business/mes-projets`;
 
   if (t === '4' || t.includes('dossier') || t.includes('financ')) {
     return `📝 *Déposer un dossier de financement*
-Générez votre business plan + plan d'action et soumettez-le à la BCEG :
+Générez votre business plan + plan d'action et confiez votre dossier à Gabon Insight :
 👉 ${FRONT}/business/mes-projets
 (Tapez *menu* pour les options.)`;
   }

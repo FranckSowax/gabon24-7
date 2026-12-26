@@ -36,7 +36,7 @@ interface FlipAdConfigDB {
 }
 
 const PRESETS = [
-  { label: 'Vert BCEG', css: 'linear-gradient(135deg, #697357 0%, #4d553e 50%, #3a4030 100%)' },
+  { label: 'Vert Gabon Insight Project', css: 'linear-gradient(135deg, #697357 0%, #4d553e 50%, #3a4030 100%)' },
   { label: 'Orange', css: 'linear-gradient(135deg, #f97316 0%, #ea580c 50%, #c2410c 100%)' },
   { label: 'Bleu nuit', css: 'linear-gradient(135deg, #1e293b 0%, #0f172a 100%)' },
   { label: 'Or beige', css: 'linear-gradient(135deg, #d6c9a9 0%, #8a9576 100%)' },
@@ -246,7 +246,7 @@ export default function AdminFlipAdPage() {
               <input
                 value={config.title || ''}
                 onChange={(e) => setConfig({ ...config, title: e.target.value.slice(0, 60) })}
-                placeholder="BCEG · Crédits dès 5 %"
+                placeholder="Titre de la publicité"
                 className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm focus:outline-none focus:border-[#697357]"
               />
               <div className="text-[10px] text-slate-400 mt-1 text-right">{(config.title || '').length}/60</div>
@@ -266,7 +266,7 @@ export default function AdminFlipAdPage() {
               value={config.subtitle || ''}
               onChange={(e) => setConfig({ ...config, subtitle: e.target.value.slice(0, 160) })}
               rows={2}
-              placeholder="Programme CATR / FAMAD — Préparez votre dossier en quelques clics…"
+              placeholder="Préparez votre dossier de financement en quelques étapes…"
               className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm focus:outline-none focus:border-[#697357]"
             />
             <div className="text-[10px] text-slate-400 mt-1 text-right">{(config.subtitle || '').length}/160</div>
@@ -462,7 +462,7 @@ function PreviewCard({ config }: { config: FlipAdConfigDB }) {
       <h3 className="text-white font-bold text-base leading-tight mb-1">{config.title || '(Titre)'}</h3>
       <p className="text-white/85 text-xs leading-relaxed mb-3 line-clamp-3">{config.subtitle || '(Sous-titre)'}</p>
       <div className="flex items-center justify-between pt-2 border-t border-white/15">
-        <span className="text-[10px] uppercase tracking-wider opacity-75">BCEG × Gabon Insight</span>
+        <span className="text-[10px] uppercase tracking-wider opacity-75">Gabon Insight</span>
         <span className="text-xs font-bold">{config.cta_label || 'Découvrir →'}</span>
       </div>
     </div>

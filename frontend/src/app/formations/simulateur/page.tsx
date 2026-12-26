@@ -23,7 +23,7 @@ type Evaluation = {
 
 const INTRO: Msg = {
   role: 'assistant',
-  content: "Bonjour, je suis M. Ndong, chargé d'affaires à la BCEG. Je vais examiner votre projet comme lors d'un vrai entretien de financement — c'est un entraînement, soyez naturel.\n\nPour commencer : présentez-moi votre projet en quelques phrases (votre activité, vos clients, et le montant que vous recherchez)."
+  content: "Bonjour, je suis M. Ndong, chargé d'affaires (fictif) dans une banque. Je vais examiner votre projet comme lors d'un vrai entretien de financement — c'est un entraînement, soyez naturel.\n\nPour commencer : présentez-moi votre projet en quelques phrases (votre activité, vos clients, et le montant que vous recherchez)."
 }
 
 const DECISION_META = {
@@ -100,7 +100,7 @@ export default function SimulateurBanquierPage() {
             <span className="w-12 h-12 rounded-2xl bg-white/15 flex items-center justify-center text-2xl shrink-0">🏦</span>
             <div>
               <h1 className="text-xl sm:text-2xl font-black">Simulateur d'entretien banquier</h1>
-              <p className="text-white/75 text-sm">M. Ndong, chargé d'affaires BCEG, challenge votre projet. Entraînez-vous avant le vrai rendez-vous.</p>
+              <p className="text-white/75 text-sm">M. Ndong, chargé d'affaires fictif, challenge votre projet. Entraînez-vous avant le vrai rendez-vous.</p>
             </div>
           </div>
         </div>
@@ -147,7 +147,7 @@ export default function SimulateurBanquierPage() {
                       ? 'bg-[#697357] text-white rounded-br-md'
                       : 'bg-white border border-slate-200 text-slate-800 rounded-bl-md'
                   }`}>
-                    {m.role === 'assistant' && <span className="block text-[11px] font-bold text-[#697357] mb-1">🏦 M. Ndong — BCEG</span>}
+                    {m.role === 'assistant' && <span className="block text-[11px] font-bold text-[#697357] mb-1">🏦 M. Ndong — banquier</span>}
                     {m.content}
                   </div>
                 </div>
@@ -212,14 +212,14 @@ export default function SimulateurBanquierPage() {
 
                 {!!evaluation.recommandations?.length && (
                   <div className="mt-4 bg-[#697357]/5 border border-[#697357]/20 rounded-xl p-3.5">
-                    <h3 className="text-sm font-bold text-[#4d553e] mb-1.5">Avant de déposer votre dossier BCEG :</h3>
+                    <h3 className="text-sm font-bold text-[#4d553e] mb-1.5">Avant de déposer votre dossier :</h3>
                     <ul className="space-y-1">{evaluation.recommandations.map((s, i) => <li key={i} className="text-sm text-slate-700">→ {s}</li>)}</ul>
                   </div>
                 )}
 
                 <div className="mt-5 flex flex-wrap gap-2">
                   <Link href="/business/mes-projets" className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#697357] hover:bg-[#4d553e] text-white text-sm font-bold">
-                    Déposer mon dossier BCEG
+                    Préparer mon dossier
                   </Link>
                   <button onClick={restart} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-300 text-slate-600 text-sm font-semibold hover:bg-slate-100">
                     <RefreshCw className="w-4 h-4" /> Refaire un entretien

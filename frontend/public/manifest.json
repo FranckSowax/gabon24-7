@@ -1,7 +1,7 @@
 {
   "name": "Gabon Insight — Actualités du Gabon",
   "short_name": "Gabon Insight",
-  "description": "L'actualité du Gabon en continu, les opportunités d'affaires et les formations entrepreneur BCEG.",
+  "description": "L'actualité du Gabon en continu, les opportunités d'affaires et les formations entrepreneur.",
   "start_url": "/?source=pwa",
   "scope": "/",
   "display": "standalone",

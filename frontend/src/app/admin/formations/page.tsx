@@ -72,7 +72,7 @@ export default function FormationsAdminPage() {
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
-            <GraduationCap className="w-6 h-6 text-[#697357]" /> Candidatures — Formations BCEG
+            <GraduationCap className="w-6 h-6 text-[#697357]" /> Candidatures — Formations
           </h1>
           <p className="text-slate-500 text-sm mt-1">Sélectionnez le panel de candidats sur tout le pays.</p>
         </div>

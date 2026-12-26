@@ -61,6 +61,11 @@ export default function ConditionsUtilisation() {
           Les simulations de financement sont indicatives : elles ne sont ni une offre de crédit, ni un accord de
           financement.
         </p>
+        <p>
+          Avec Gabon Insight Project, vous pouvez nous autoriser à présenter votre dossier à des financeurs. Gabon Insight
+          ne prête pas d&apos;argent et ne garantit ni réponse, ni accord, ni taux : chaque financeur décide seul. Vous
+          répondez de l&apos;exactitude des informations du dossier et pouvez retirer votre accord à tout moment.
+        </p>
       </Section>
       <Section title="7. Vos contenus">
         <p>

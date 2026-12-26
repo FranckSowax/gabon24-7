@@ -1,15 +1,15 @@
 /**
- * Génère un PDF "Business Plan / Plan d'action" au template BCEG à partir des
+ * Génère un PDF "Business Plan / Plan d'action" mis en page à partir des
  * sections numérotées générées par l'IA (table project_documents).
  *
  * - Regroupement déterministe (aucun appel IA) : fidèle au contenu généré.
- * - Rendu HTML stylé aux couleurs BCEG → PDF via Puppeteer (Chromium système).
+ * - Rendu HTML stylé aux couleurs Gabon Insight Project → PDF via Puppeteer (Chromium système).
  */
 
 const puppeteer = require('puppeteer');
 
-const BCEG_GREEN = '#697357';
-const BCEG_DARK = '#4d553e';
+const BRAND_GREEN = '#697357';
+const BRAND_DARK = '#4d553e';
 
 function escapeHtml(s) {
   return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -69,19 +69,19 @@ function mdToHtml(md) {
 const CSS = `
   * { box-sizing: border-box; }
   body { font-family: 'Calibri','Segoe UI','Arial',sans-serif; line-height: 1.6; color: #1f2937; margin: 0; }
-  h1,h2,h3,h4 { color: ${BCEG_DARK}; margin: 18px 0 10px; }
-  h2 { font-size: 20px; border-bottom: 2px solid ${BCEG_GREEN}; padding-bottom: 6px; }
+  h1,h2,h3,h4 { color: ${BRAND_DARK}; margin: 18px 0 10px; }
+  h2 { font-size: 20px; border-bottom: 2px solid ${BRAND_GREEN}; padding-bottom: 6px; }
   h3 { font-size: 16px; } h4 { font-size: 14px; }
   p { margin: 9px 0; } ul,ol { margin: 9px 0; padding-left: 26px; } li { margin: 3px 0; }
-  strong { color: ${BCEG_DARK}; } em { color: #4b5563; }
+  strong { color: ${BRAND_DARK}; } em { color: #4b5563; }
   code { background:#f3f4f6; padding:2px 6px; border-radius:4px; font-family:'Courier New',monospace; font-size: 12px; }
-  blockquote { border-left: 4px solid ${BCEG_GREEN}; padding-left: 14px; margin: 12px 0; color:#4b5563; font-style: italic; }
+  blockquote { border-left: 4px solid ${BRAND_GREEN}; padding-left: 14px; margin: 12px 0; color:#4b5563; font-style: italic; }
   table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 12px; }
   th,td { border: 1px solid #d1d5db; padding: 7px 10px; text-align: left; vertical-align: top; }
-  th { background:#f0efe9; font-weight: bold; color:${BCEG_DARK}; }
+  th { background:#f0efe9; font-weight: bold; color:${BRAND_DARK}; }
   hr { border: none; border-top: 1px solid #e5e7eb; margin: 16px 0; }
   .cover { height: 247mm; display: flex; flex-direction: column; justify-content: center;
-           background: linear-gradient(135deg, ${BCEG_GREEN} 0%, ${BCEG_DARK} 100%); color:#fff;
+           background: linear-gradient(135deg, ${BRAND_GREEN} 0%, ${BRAND_DARK} 100%); color:#fff;
            padding: 40px; page-break-after: always; }
   .cover .kicker { text-transform: uppercase; letter-spacing: 3px; font-size: 13px; opacity: .85; }
   .cover h1 { color:#fff; font-size: 38px; line-height: 1.2; margin: 18px 0; border: none; }
@@ -109,7 +109,7 @@ const CSS = `
  * @param {Array<{number?:number,title:string,content:string}>} o.sections
  * @param {Array<{label:string,present:boolean}>} [o.annexes]
  */
-function buildBcegBusinessPlanHtml(o) {
+function buildBusinessPlanHtml(o) {
   const dateStr = o.dateStr || new Date().toLocaleDateString('fr-FR', { year: 'numeric', month: 'long', day: 'numeric' });
   const sections = o.sections || [];
   const annexes = o.annexes || [];
@@ -126,7 +126,7 @@ function buildBcegBusinessPlanHtml(o) {
   const annexesHtml = annexes.length ? `
     <div class="annexes">
       <h2>Annexes — Pièces du dossier</h2>
-      <p>Les pièces justificatives suivantes sont jointes séparément au dossier de financement BCEG :</p>
+      <p>Les pièces justificatives suivantes sont jointes séparément au dossier de financement :</p>
       ${annexes.map(a => `
         <div class="annexe-item">
           <span class="${a.present ? 'annexe-ok' : 'annexe-no'}">${a.present ? '✔' : '✗'}</span>
@@ -145,7 +145,7 @@ function buildBcegBusinessPlanHtml(o) {
         ${o.owner ? `<div><strong>Porteur :</strong> ${escapeHtml(o.owner)}</div>` : ''}
         <div><strong>Date :</strong> ${escapeHtml(dateStr)}</div>
       </div>
-      <div class="badge">BCEG — Banque pour le Commerce et l'Entreprise du Gabon</div>
+      <div class="badge">Gabon Insight Project</div>
     </div>
     <div class="toc">
       <h2>Sommaire</h2>
@@ -179,4 +179,4 @@ async function renderHtmlToPdf(html) {
   }
 }
 
-module.exports = { mdToHtml, buildBcegBusinessPlanHtml, renderHtmlToPdf };
+module.exports = { mdToHtml, buildBusinessPlanHtml, renderHtmlToPdf };

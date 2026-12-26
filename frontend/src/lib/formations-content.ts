@@ -71,7 +71,7 @@ S'il existe déjà des concurrents, **c'est bon signe** : le marché existe. La 
         },
         {
           question: 'Cibler « tout le Gabon » est…',
-          options: ['Une bonne stratégie', 'Trop vague : un projet pour tout le monde est un projet pour personne', 'Obligatoire pour la BCEG', 'Recommandé au niveau 1'],
+          options: ['Une bonne stratégie', 'Trop vague : un projet pour tout le monde est un projet pour personne', 'Obligatoire pour une banque', 'Recommandé au niveau 1'],
           correctIndex: 1,
           explanation: 'Il faut définir précisément UN client cible pour bien répondre à son besoin.',
         },
@@ -226,7 +226,7 @@ On peut être bénéficiaire mais en panne de caisse (ex. clients qui paient en 
     durationMin: 20,
     content: `# Se mettre en règle au Gabon
 
-Être formalisé ouvre des portes : **compte bancaire pro, marchés, et surtout financement** (la BCEG demande une entreprise en règle).
+Être formalisé ouvre des portes : **compte bancaire pro, marchés, et surtout financement** (les financeurs demandent une entreprise en règle).
 
 ## 1. Choisir son statut
 - **Entreprise individuelle** : simple, rapide, idéale pour démarrer seul.
@@ -243,7 +243,7 @@ Le droit des affaires au Gabon suit les **Actes uniformes OHADA** (communs à 17
 Une facture en règle mentionne : nom de l'entreprise, RCCM, NIF, date, détail, montant en **FCFA**, et coordonnées. C'est exigé pour les clients sérieux et les administrations.
 
 ## 4. Pourquoi se formaliser tôt
-- Accès au **financement** (BCEG, banques) et aux **appels d'offres**.
+- Accès au **financement** (banques, microfinances) et aux **appels d'offres**.
 - **Crédibilité** auprès des fournisseurs et clients.
 - Éviter les **sanctions** et travailler sereinement.
 
@@ -273,7 +273,7 @@ Une facture en règle mentionne : nom de l'entreprise, RCCM, NIF, date, détail,
           question: 'Pourquoi se formaliser tôt est utile pour le financement ?',
           options: ['Ça ne sert à rien', 'Une entreprise en règle (RCCM/NIF) est souvent exigée pour demander un financement', 'Ça augmente les impôts uniquement', 'Ça empêche de vendre'],
           correctIndex: 1,
-          explanation: 'Les financeurs (dont la BCEG) demandent une entreprise formalisée : c\'est la porte d\'entrée.',
+          explanation: 'Les financeurs demandent une entreprise formalisée : c\'est la porte d\'entrée.',
         },
       ],
     },
@@ -393,7 +393,7 @@ Les entreprises au Gabon suivent le **SYSCOHADA**. Pas besoin d'être expert : t
     durationMin: 35,
     content: `# Business plan complet & prévisionnel
 
-Le business plan raconte **où vous allez et comment**, avec des chiffres. C'est le document clé pour un financement BCEG.
+Le business plan raconte **où vous allez et comment**, avec des chiffres. C'est le document clé pour obtenir un financement.
 
 ## 1. Les sections essentielles
 - **Résumé** (le projet en 1 page).
@@ -560,7 +560,7 @@ export const LEVEL3_MODULES: FormationModule[] = [
 Changer d'échelle demande souvent des capitaux. Encore faut-il choisir le **bon type de financement** et être **prêt**.
 
 ## 1. Les types de financement
-- **Dette** (prêt bancaire, BCEG) : à rembourser avec intérêts ; vous gardez le contrôle.
+- **Dette** (prêt bancaire, microfinance) : à rembourser avec intérêts ; vous gardez le contrôle.
 - **Capital** (investisseur) : argent contre une part de l'entreprise ; pas de remboursement mais dilution.
 - **Subventions / concours** : non remboursables, très sélectifs.
 
@@ -701,13 +701,13 @@ Le bénéfice peut être réinvesti (capacité, équipe, stock) ou distribué. U
     },
   },
   {
-    id: 'n3-m5-pitch-bceg',
+    id: 'n3-m5-pitch-financeurs',
     level: 3,
     order: 5,
-    title: 'Pitch investisseurs & BCEG',
+    title: 'Pitch investisseurs & banques',
     summary: 'Présenter son projet de façon convaincante pour obtenir un financement.',
     durationMin: 25,
-    content: `# Pitch investisseurs & BCEG
+    content: `# Pitch investisseurs & banques
 
 Le meilleur projet peut échouer s'il est mal présenté. Le **pitch** transforme un dossier en décision favorable.
 
@@ -722,8 +722,8 @@ Le meilleur projet peut échouer s'il est mal présenté. Le **pitch** transform
 ## 2. Parler chiffres avec confiance
 Connaissez par cœur : CA, marge, point mort, montant demandé, emploi des fonds, capacité de remboursement. L'hésitation sur ses chiffres inquiète.
 
-## 3. Adapté à la BCEG
-La BCEG finance des entrepreneurs gabonais sérieux et préparés. Montrez : entreprise en règle, projet viable, impact local (emplois, valeur ajoutée), et un plan de remboursement réaliste.
+## 3. Adapté au financeur
+Banques, microfinances et investisseurs cherchent des entrepreneurs sérieux et préparés. Montrez : entreprise en règle, projet viable, impact local (emplois, valeur ajoutée), et un plan de remboursement réaliste.
 
 ## 4. Anticiper les objections
 Préparez les réponses aux questions difficiles : « Et si les ventes sont plus lentes ? », « Quelle garantie ? », « Pourquoi vous ? ». Un porteur qui anticipe rassure.
@@ -734,7 +734,7 @@ Préparez les réponses aux questions difficiles : « Et si les ventes sont plus
       questions: [
         { question: 'Que doit contenir la "demande" d\'un pitch ?', options: ['Juste un montant vague', 'Combien, pour quoi, et le retour/plan de remboursement', 'Rien', 'Le logo'], correctIndex: 1, explanation: 'La demande précise le montant, l\'emploi des fonds et le remboursement/retour.' },
         { question: 'Face à un financeur, sur ses chiffres il faut…', options: ['Hésiter', 'Les maîtriser (CA, marge, point mort, remboursement)', 'Les inventer', 'Les cacher'], correctIndex: 1, explanation: 'Maîtriser ses chiffres inspire confiance ; l\'hésitation inquiète.' },
-        { question: 'Ce que valorise la BCEG, c\'est notamment…', options: ['Un projet flou', 'Une entreprise en règle, viable, à impact local, plan de remboursement réaliste', 'Beaucoup d\'abonnés', 'Le hasard'], correctIndex: 1, explanation: 'Sérieux, viabilité, impact local et remboursement réaliste sont clés.' },
+        { question: 'Ce que valorise un financeur, c\'est notamment…', options: ['Un projet flou', 'Une entreprise en règle, viable, à impact local, plan de remboursement réaliste', 'Beaucoup d\'abonnés', 'Le hasard'], correctIndex: 1, explanation: 'Sérieux, viabilité, impact local et remboursement réaliste sont clés.' },
         { question: 'Anticiper les objections permet de…', options: ['Perdre du temps', 'Rassurer le financeur', 'Énerver l\'investisseur', 'Rien'], correctIndex: 1, explanation: 'Préparer les réponses aux questions difficiles renforce la crédibilité.' },
       ],
     },

@@ -59,13 +59,13 @@ export default function ActionPlanSteps({ projectData, generatedSteps }: ActionP
   const [compilingDoc, setCompilingDoc] = useState(false)
 
   // Génère un document unique à partir de tout ce qui a été réalisé dans les étapes
-  // (même process que le Business Plan : POST /api/bceg/import-business-plan).
+  // (même process que le Business Plan : POST /api/financement/import-business-plan).
   const handleGeneratePlanDocument = async () => {
     if (!projectData.projectId) return
     setCompilingDoc(true)
     try {
       const { data: { session } } = await supabase.auth.getSession()
-      const res = await fetch(`${API_URL}/api/bceg/import-business-plan`, {
+      const res = await fetch(`${API_URL}/api/financement/import-business-plan`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

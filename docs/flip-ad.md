@@ -3,8 +3,8 @@
 ## Comment ça marche
 
 Au clic sur n'importe quel bouton de la **section Business** de la sidebar
-(BCEG Project / Créer un Projet / Mes Projets), la carte profil orange en
-haut de la sidebar **pivote en 3D** pour révéler une carte publicitaire BCEG
+(Gabon Insight Project / Créer un Projet / Mes Projets), la carte profil orange en
+haut de la sidebar **pivote en 3D** pour révéler une carte publicitaire
 au verso. La pub reste visible pendant **N secondes** (configurable, 4 s par
 défaut) puis la carte revient automatiquement à la face profil.
 
@@ -52,7 +52,7 @@ backend/routes/flip-ad.js     API Express
 URL : `/admin/flip-ad` — **réservé aux utilisateurs `is_admin = true`**.
 
 Lien dans la sidebar admin : **"Flip Ad"** (icône RotateCw, badge NEW), entre
-"BCEG Sponsoring" et "Feedbacks".
+"Sponsoring crédits" et "Feedbacks".
 
 ### Champs configurables
 
@@ -118,7 +118,7 @@ import { useFlipAd } from '@/components/flip-ad/FlipAdContext'
 
 function MyComponent() {
   const { triggerFlip } = useFlipAd()
-  return <button onClick={() => triggerFlip('/business/live-opportunities')}>Voir BCEG</button>
+  return <button onClick={() => triggerFlip('/business/live-opportunities')}>Voir</button>
 }
 ```
 
@@ -139,8 +139,8 @@ Renvoie la config active (au plus une — celle dans la fenêtre
     "redirect_url": "/business/live-opportunities",
     "redirect_mode": "after_flip",
     "image_url": "https://…/flip-ads/123.jpg",
-    "title": "BCEG · Crédits dès 5 %",
-    "subtitle": "Programme CATR / FAMAD…",
+    "title": "Gabon Insight Project",
+    "subtitle": "Préparez votre dossier…",
     "cta_label": "Découvrir →",
     "background_css": "linear-gradient(135deg, #697357…)",
     "starts_at": null,

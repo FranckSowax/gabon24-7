@@ -23,9 +23,9 @@ export interface FlipAdConfig {
 const DEFAULT_CONFIG: FlipAdConfig = {
   enabled: true,
   durationMs: 4000,
-  imageUrl: '/646710125_122187790628463229_813105913342150168_n.jpg',
-  title: 'BCEG · Crédits dès 5 %',
-  subtitle: 'Programme CATR / FAMAD — Préparez votre dossier et obtenez votre financement.',
+  imageUrl: '/icons/icon-192.png',
+  title: 'Gabon Insight Project',
+  subtitle: 'Préparez votre dossier, nous le présentons à nos financeurs.',
   ctaLabel: 'Découvrir →',
   backgroundCss: 'linear-gradient(135deg, #697357 0%, #4d553e 50%, #3a4030 100%)',
   redirectMode: 'after_flip',

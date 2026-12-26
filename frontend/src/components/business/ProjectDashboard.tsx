@@ -21,7 +21,7 @@ export default function ProjectDashboard({
   return (
     <div className="space-y-6">
 
-      {/* 1. Synthèse du projet — hero vert BCEG */}
+      {/* 1. Synthèse du projet — hero vert */}
       <motion.div
         initial={{ opacity: 0, y: -12 }}
         animate={{ opacity: 1, y: 0 }}
@@ -74,7 +74,7 @@ export default function ProjectDashboard({
             whileTap={{ scale: 0.98 }}
             className="group relative overflow-hidden rounded-2xl bg-white border border-slate-200 hover:border-[#697357]/40 p-6 text-left shadow-md hover:shadow-xl transition-all"
           >
-            {/* Cover vidéo 21:9 avec titre en overlay (thème BCEG) */}
+            {/* Cover vidéo 21:9 avec titre en overlay */}
             <div className="relative -mx-6 -mt-6 mb-5 aspect-[21/9] overflow-hidden rounded-t-2xl bg-gradient-to-br from-[#697357] to-[#4d553e]">
               <video
                 src="/covers/dashboard/develop.mp4"
@@ -108,14 +108,14 @@ export default function ProjectDashboard({
             </div>
           </motion.button>
 
-          {/* Choix 2 — Financement BCEG (Prioritaire) */}
+          {/* Choix 2 — Financement (prioritaire) */}
           <motion.button
             onClick={() => onNavigateSection?.('financement')}
             whileHover={{ y: -4 }}
             whileTap={{ scale: 0.98 }}
             className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#697357] to-[#4d553e] p-6 text-white text-left shadow-xl shadow-[#697357]/30 hover:shadow-2xl transition-all"
           >
-            {/* Cover vidéo 21:9 avec titre en overlay (thème BCEG) */}
+            {/* Cover vidéo 21:9 avec titre en overlay */}
             <div className="relative -mx-6 -mt-6 mb-5 aspect-[21/9] overflow-hidden rounded-t-2xl bg-gradient-to-br from-[#4d553e] to-[#3a4030]">
               <video
                 src="/covers/dashboard/financement.mp4"

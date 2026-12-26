@@ -43,7 +43,7 @@ export default function ClassementPage() {
             <ArrowLeft className="w-4 h-4" /> Programme
           </Link>
           <h1 className="text-2xl sm:text-3xl font-black flex items-center gap-2"><Trophy className="w-7 h-7 text-amber-300" /> Classement national</h1>
-          <p className="text-white/80 mt-1 text-sm">Les entrepreneurs les plus assidus de la formation BCEG, partout au Gabon.</p>
+          <p className="text-white/80 mt-1 text-sm">Les entrepreneurs les plus assidus de la formation, partout au Gabon.</p>
         </div>
       </div>
 

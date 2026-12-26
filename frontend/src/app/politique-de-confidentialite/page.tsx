@@ -81,6 +81,11 @@ export default function PolitiqueDeConfidentialite() {
               <li><strong>Cloudflare</strong> : s&eacute;curit&eacute; et protection anti-bot (Turnstile)</li>
               <li><strong>Prestataires de paiement</strong> : traitement s&eacute;curis&eacute; des transactions</li>
               <li><strong>Services d&apos;IA</strong> : g&eacute;n&eacute;ration de r&eacute;sum&eacute;s et analyses (donn&eacute;es anonymis&eacute;es)</li>
+              <li>
+                <strong>Financeurs</strong> (banques, microfinances, investisseurs) : votre dossier de financement, seulement
+                si vous donnez votre accord. Vous voyez &agrave; qui il est pr&eacute;sent&eacute; et pouvez retirer cet accord ; le
+                financeur garde alors ce qu&apos;il a d&eacute;j&agrave; t&eacute;l&eacute;charg&eacute;.
+              </li>
             </ul>
           </section>
 

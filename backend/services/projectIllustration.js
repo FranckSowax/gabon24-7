@@ -1,6 +1,6 @@
 /**
  * Génération d'illustrations projet via OpenAI GPT Image 2 (gpt-image-2).
- * - Construit des PROMPTS JSON structurés (style 3D isométrique, thème BCEG,
+ * - Construit des PROMPTS JSON structurés (style 3D isométrique, thème vert,
  *   contexte Gabon, libellés FR) à partir des données du projet.
  * - Appelle l'API images, renvoie un Buffer PNG.
  *
@@ -9,8 +9,8 @@
 
 const IMAGE_MODEL = 'gpt-image-2';
 
-// Palette BCEG (réutilisée dans tous les prompts)
-const BCEG_PALETTE = {
+// Palette (réutilisée dans tous les prompts)
+const BRAND_PALETTE = {
   primary_green: '#697357',
   dark_green: '#4d553e',
   light_sage: '#8a9576',
@@ -21,7 +21,7 @@ const BCEG_PALETTE = {
 
 const NEGATIVE_COMMON =
   'no gibberish text, no misspelled French, no fake/invented logos, no watermark, ' +
-  'no neon colors, no dark/gloomy background, no clashing palette outside BCEG greens and gold, ' +
+  'no neon colors, no dark/gloomy background, no clashing palette outside sage greens and gold, ' +
   'no photorealistic human faces, no clutter';
 
 function getOpenAI() {
@@ -64,9 +64,9 @@ function buildLogoPrompt(project, docs) {
       mood: 'professional, trustworthy, premium African business',
       ideas: 'subtle icon evoking the sector and Gabon; clean geometric mark + optional wordmark',
     },
-    color_palette: BCEG_PALETTE,
+    color_palette: BRAND_PALETTE,
     typography: { font: 'clean geometric sans-serif', wordmark_text_fr: b.nom, language: 'french' },
-    context: 'Gabon, Central Africa; usable on a BCEG financing dossier',
+    context: 'Gabon, Central Africa; usable on a business financing dossier',
     negative_prompt: NEGATIVE_COMMON + ', no mockups, no multiple variants, single centered logo only',
   };
 }
@@ -84,7 +84,7 @@ function buildFlyerPrompt(project, docs) {
       render: 'soft-clay 3D pictograms, gentle shadows, airy layout, generous whitespace',
       mood: 'premium, warm, trustworthy, optimistic African business',
     },
-    color_palette: BCEG_PALETTE,
+    color_palette: BRAND_PALETTE,
     background: { fill: 'white to very pale green (#f1f4ee) gradient', pattern: 'discreet geometric texture', accent: 'subtle Gabonese tropical foliage in corners' },
     sections: [
       { id: 'header', text_fr: b.nom, subtitle_fr: b.secteur || 'Projet entrepreneurial — Gabon' },
@@ -93,7 +93,7 @@ function buildFlyerPrompt(project, docs) {
       { id: 'benefits', icon_3d: '3 small benefit icons', text_fr: 'Bénéfices clés' },
       { id: 'cta', icon_3d: '3D phone / contact', text_fr: 'Contactez-nous' },
     ],
-    typography: { font: 'clean modern geometric sans-serif', headings_color: BCEG_PALETTE.dark_green, language: 'all on-image text in FRENCH, short and crisp' },
+    typography: { font: 'clean modern geometric sans-serif', headings_color: BRAND_PALETTE.dark_green, language: 'all on-image text in FRENCH, short and crisp' },
     context: 'Gabon, FCFA currency if money shown',
     negative_prompt: NEGATIVE_COMMON,
   };
@@ -116,7 +116,7 @@ function buildInfographicPrompt(project, docs) {
       mood: 'premium, warm, trustworthy, optimistic African business',
       detail_level: 'clean and airy, generous whitespace, not cluttered',
     },
-    color_palette: BCEG_PALETTE,
+    color_palette: BRAND_PALETTE,
     background: { fill: 'white to very pale green (#f1f4ee) gradient', pattern: 'discreet low-contrast geometric texture', accent: 'minimal stylized Gabonese tropical foliage in corners, very subtle' },
     composition: {
       structure: 'central title + 4 to 6 thematic blocks with 3D icons, mini charts and a character scene; clear visual hierarchy',
@@ -124,8 +124,8 @@ function buildInfographicPrompt(project, docs) {
       flow: 'top-to-bottom reading, numbered steps with glossy 3D arrows',
     },
     money_rule: 'use gold/amber (#f59e0b) only for money (FCFA), highlights and validation marks',
-    typography: { font: 'clean modern geometric sans-serif', headings_color: BCEG_PALETTE.dark_green, body_color: BCEG_PALETTE.dark_green, language: 'ALL on-image text in FRENCH, short and crisp', legibility: 'high contrast text on light cards' },
-    context: 'Gabon, Central Africa; currency FCFA; suitable for a BCEG financing dossier',
+    typography: { font: 'clean modern geometric sans-serif', headings_color: BRAND_PALETTE.dark_green, body_color: BRAND_PALETTE.dark_green, language: 'ALL on-image text in FRENCH, short and crisp', legibility: 'high contrast text on light cards' },
+    context: 'Gabon, Central Africa; currency FCFA; suitable for a business financing dossier',
     negative_prompt: NEGATIVE_COMMON + ', no text overflow, no illegible fonts',
   };
 }
@@ -150,7 +150,7 @@ async function generateIllustration(kind, project, docs) {
   // Le prompt texte = instruction + spécification JSON (gpt-image gère bien le JSON structuré)
   const promptText =
     `Génère une image selon CETTE SPÉCIFICATION JSON. Respecte strictement le style, ` +
-    `la palette BCEG, le contexte Gabon, et écris TOUT le texte de l'image en FRANÇAIS, ` +
+    `la palette vert sauge et or, le contexte Gabon, et écris TOUT le texte de l'image en FRANÇAIS, ` +
     `sans fautes.\n\n${JSON.stringify(promptJson, null, 2)}`;
 
   const client = getOpenAI();

@@ -415,12 +415,12 @@ export default function Sidebar({ isMobileOpen = false, onMobileClose, searchWid
             <div className="space-y-2">
               <a
                 href="/business/live-opportunities"
-                title="BCEG Project"
+                title="Gabon Insight Project"
                 onClick={(e) => handleBusinessClick(e, '/business/live-opportunities')}
                 className={`flex items-center space-x-3 px-3 py-2 text-sm font-semibold bg-gradient-to-r from-orange-500 via-amber-500 to-yellow-500 bg-clip-text text-transparent rounded-lg hover:bg-gray-100 transition-colors ${railLink}`}
               >
                 <span>🏦</span>
-                <span className={hideOnRail}>BCEG Project</span>
+                <span className={hideOnRail}>Gabon Insight Project</span>
               </a>
               <a
                 href="/business/creer-projet"

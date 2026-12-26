@@ -1,4 +1,4 @@
-// Données de référence — Formations Entrepreneur BCEG
+// Données de référence — Formations Entrepreneur
 
 export interface FormationLevel {
   level: number
@@ -49,7 +49,7 @@ export const FORMATION_LEVELS: FormationLevel[] = [
       'Stratégie de croissance & scaling',
       'Partenariats & appels d\'offres',
       'Gestion avancée & gouvernance',
-      'Pitch investisseurs & BCEG',
+      'Pitch investisseurs & banques',
     ],
   },
 ]

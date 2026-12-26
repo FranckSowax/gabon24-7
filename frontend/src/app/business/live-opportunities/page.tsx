@@ -5,8 +5,8 @@ import { motion } from 'framer-motion'
 import { ArrowRight, Sparkles, PlusCircle, FolderOpen } from 'lucide-react'
 import Sidebar from '@/components/layout/Sidebar'
 import Header from '@/components/layout/Header'
-import BcegBackdrop from '@/components/bceg/BcegBackdrop'
-import { BCEG_LOGO, bcegClasses } from '@/components/bceg/BcegTheme'
+import FinanceBackdrop from '@/components/financement/FinanceBackdrop'
+import { BRAND_LOGO, financeClasses } from '@/components/financement/FinanceTheme'
 
 type StartOption = {
   id: number
@@ -45,19 +45,19 @@ const options: StartOption[] = [
     href: '/business/mes-projets',
     label: 'Option 3',
     title: 'Mes projets',
-    description: 'Reprends un projet existant, consulte son BCEG Score™ et finalise son dossier.',
+    description: 'Reprends un projet existant, consulte son Score Financement et finalise son dossier.',
     highlight: "Continuer où tu t'es arrêté",
     icon: <FolderOpen className="w-6 h-6" />,
     badge: 'En cours',
   },
 ]
 
-export default function BcegProjectPage() {
+export default function FinanceProjectPage() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false)
 
   return (
     <div className="min-h-screen relative">
-      <BcegBackdrop opacity={0.5} />
+      <FinanceBackdrop opacity={0.5} />
 
       <div className="relative z-10">
         <Header onMobileMenuToggle={() => setIsSidebarOpen(true)} />
@@ -80,20 +80,20 @@ export default function BcegProjectPage() {
                   initial={{ opacity: 0, scale: 0.85 }}
                   animate={{ opacity: 1, scale: 1 }}
                   transition={{ delay: 0.1 }}
-                  src={BCEG_LOGO}
-                  alt="Logo BCEG"
+                  src={BRAND_LOGO}
+                  alt="Gabon Insight"
                   className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl object-cover ring-4 ring-[#697357]/20 shadow-xl mx-auto mb-4"
                 />
 
                 <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/85 backdrop-blur border border-[#697357]/20 shadow-sm text-slate-700 text-xs sm:text-sm mb-5">
                   <span>
-                    En partenariat avec la <span className="font-semibold text-[#697357]">BCEG</span>
+                    De l'idée au <span className="font-semibold text-[#697357]">dossier de financement</span>
                   </span>
                 </div>
 
                 <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold mb-3 leading-tight">
-                  <span className="text-slate-900">BCEG </span>
-                  <span className={bcegClasses.titleGradient}>Project</span>
+                  <span className="text-slate-900">Gabon Insight </span>
+                  <span className={financeClasses.titleGradient}>Project</span>
                 </h1>
 
                 <p className="text-base sm:text-lg text-slate-700 max-w-2xl mx-auto">
@@ -165,8 +165,9 @@ export default function BcegProjectPage() {
                 transition={{ delay: 0.7 }}
                 className="text-center mt-10 text-xs sm:text-sm text-slate-600"
               >
-                Crédits BCEG dès <span className="font-semibold text-[#697357]">5 %</span> ·
-                Programmes CATR &amp; FAMAD · Présent dans les 9 provinces du Gabon
+                Tu prépares ton dossier, Gabon Insight le relit puis le présente aux banques, microfinances et
+                investisseurs de son portefeuille.{' '}
+                <a href="/programme-entrepreneur" className="font-semibold text-[#697357] underline">Comment ça marche</a>
               </motion.div>
 
             </main>

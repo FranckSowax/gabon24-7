@@ -45,6 +45,13 @@ const nextConfig = {
     return [
       { source: '/audio', destination: '/', permanent: false },
       { source: '/audio/:path*', destination: '/', permanent: false },
+      // Anciennes adresses de l'espace financement.
+      { source: '/business/bceg-prepare', destination: '/business/preparer-dossier', permanent: true },
+      { source: '/business/bceg-templates', destination: '/business/modeles-projets', permanent: true },
+      { source: '/business/mes-projets/:id/dossier-bceg', destination: '/business/mes-projets/:id/dossier-financement', permanent: true },
+      { source: '/programme-bceg', destination: '/programme-entrepreneur', permanent: true },
+      { source: '/partenaire/bceg', destination: '/programme-entrepreneur', permanent: true },
+      { source: '/admin/bceg/:path*', destination: '/admin/financement/:path*', permanent: true },
       { source: '/settings', destination: '/mon-profil', permanent: false },
     ];
   },

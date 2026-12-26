@@ -5,10 +5,10 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { Bookmark, Calendar, ArrowLeft, ExternalLink, Target, Sparkles, ChevronDown, Rocket, GraduationCap, FileText, Play, Zap, Award, TrendingUp, AlertCircle, MessageSquare, Trash2, Edit2, Send, RefreshCw, X, Briefcase, Clock, DollarSign, Building2, Star, Users, LayoutDashboard, User, StickyNote, CheckCircle, Menu, Database, Upload, Mail, Link, Copy, MessageCircle, Newspaper, RotateCcw, BookOpen, Palette, Image as ImageIcon, PieChart, Download, Loader2 } from 'lucide-react'
 import Sidebar from '@/components/layout/Sidebar'
 import Header from '@/components/layout/Header'
-import BcegBackdrop from '@/components/bceg/BcegBackdrop'
-import BcegFinanceSection from '@/components/business/BcegFinanceSection'
-import BcegToolsMenu from '@/components/business/BcegToolsMenu'
-import BcegDocSection, { DocTypeDef } from '@/components/business/BcegDocSection'
+import FinanceBackdrop from '@/components/financement/FinanceBackdrop'
+import FinanceSection from '@/components/business/FinanceSection'
+import FinanceToolsMenu from '@/components/business/FinanceToolsMenu'
+import FinanceDocSection, { DocTypeDef } from '@/components/business/FinanceDocSection'
 import ActionPlanGenerationModal from '@/components/business/ActionPlanGenerationModal'
 import ApiErrorAlert from '@/components/common/ApiErrorAlert'
 import { useAuth } from '@/contexts/AuthContext'
@@ -78,13 +78,13 @@ interface ProjectNote {
   updated_at: string
 }
 
-// Définition des 6 pièces requises BCEG (sert pour sidebar finance + render des sections)
+// Définition des 6 pièces du dossier de financement (sert pour sidebar finance + render des sections)
 // Ordre stratégique : Plan d'action avant Business Plan (le plan structure le BP).
 const FINANCE_DOC_TYPES: DocTypeDef[] = [
   {
     key: 'plan_action',
     label: "Plan d'action détaillé",
-    bcegPurpose: "Roadmap des 10 prochaines étapes — montre à la BCEG la maturité opérationnelle du projet. Structure votre business plan.",
+    purpose: "Roadmap des 10 prochaines étapes — montre aux financeurs la maturité opérationnelle du projet. Structure votre business plan.",
     rules: [
       'Liste claire des actions avec échéances',
       'Budget estimatif par étape',
@@ -97,7 +97,7 @@ const FINANCE_DOC_TYPES: DocTypeDef[] = [
   {
     key: 'business_plan',
     label: 'Business Plan',
-    bcegPurpose: 'Document central étudié par le comité de crédit BCEG — décrit la viabilité de votre projet en 10 sections.',
+    purpose: 'Document central étudié en premier par un financeur — décrit la viabilité de votre projet en 10 sections.',
     rules: [
       'Document complet en 10 sections (résumé, marché, équipe, finances…)',
       'Chiffres réalistes et sourcés (étude de marché Gabon)',
@@ -110,7 +110,7 @@ const FINANCE_DOC_TYPES: DocTypeDef[] = [
   {
     key: 'illustration',
     label: 'Infographie du projet',
-    bcegPurpose: "Synthèse visuelle (concept, objectifs, chiffres clés, fonctionnement) — permet au comité de crédit de comprendre votre business en un coup d'œil.",
+    purpose: "Synthèse visuelle (concept, objectifs, chiffres clés, fonctionnement) — permet au comité de crédit de comprendre votre business en un coup d'œil.",
     rules: [
       "Générée via l'outil IA « Mon business en 1 image »",
       'Doit refléter les chiffres clés et le fonctionnement du projet',
@@ -123,7 +123,7 @@ const FINANCE_DOC_TYPES: DocTypeDef[] = [
   {
     key: 'cni',
     label: "Pièce d'identité (CNI)",
-    bcegPurpose: "Vérification d'identité du porteur de projet conformément aux obligations KYC bancaires.",
+    purpose: "Vérification d'identité du porteur de projet conformément aux obligations KYC bancaires.",
     rules: [
       'Recto-verso lisible, sans reflet',
       'CNI gabonaise en cours de validité',
@@ -136,7 +136,7 @@ const FINANCE_DOC_TYPES: DocTypeDef[] = [
   {
     key: 'rccm',
     label: 'RCCM ou attestation',
-    bcegPurpose: "Justificatif d'existence légale de l'entreprise au Registre du Commerce et du Crédit Mobilier.",
+    purpose: "Justificatif d'existence légale de l'entreprise au Registre du Commerce et du Crédit Mobilier.",
     rules: [
       'RCCM original ou attestation d\'immatriculation',
       "Moins de 3 mois pour l'attestation",
@@ -149,7 +149,7 @@ const FINANCE_DOC_TYPES: DocTypeDef[] = [
   {
     key: 'rib',
     label: 'RIB / Coordonnées bancaires',
-    bcegPurpose: 'Compte de réception du financement — permet à la BCEG de verser les fonds après approbation.',
+    purpose: 'Compte de réception du financement — sert au financeur à verser les fonds après son accord.',
     rules: [
       "Compte au nom du porteur de projet ou de l'entreprise",
       'Banque domiciliée au Gabon de préférence',
@@ -162,7 +162,7 @@ const FINANCE_DOC_TYPES: DocTypeDef[] = [
   {
     key: 'devis',
     label: 'Devis ou justificatifs',
-    bcegPurpose: "Estimation chiffrée des besoins (équipement, local, etc.) — justifie le montant demandé.",
+    purpose: "Estimation chiffrée des besoins (équipement, local, etc.) — justifie le montant demandé.",
     rules: [
       'Devis fournisseurs récents (moins de 6 mois)',
       'Cohérent avec le budget total demandé',
@@ -181,7 +181,7 @@ const FINANCE_SECTIONS = [
     title: 'Vue du dossier',
     icon: Building2,
     color: 'text-[#697357]',
-    description: 'Checklist + BCEG Score'
+    description: 'Checklist + Score Financement'
   },
   ...FINANCE_DOC_TYPES.map(d => ({
     id: `fin-${d.key}`,
@@ -271,14 +271,14 @@ function getParentSection(activeSection: string): { id: string; label: string } 
   return { id: 'dashboard', label: 'Tableau de bord' }
 }
 
-// Palette BCEG pour badges secteur — beige / gris / noir + vert sombre.
+// Palette pour badges secteur — beige / gris / noir + vert sombre.
 // Auto-contraste : fond sombre → texte blanc, fond clair → texte sombre.
 const SECTOR_CHIPS = [
-  { bg: 'bg-[#3a4030]', text: 'text-white' },         // vert sombre BCEG
+  { bg: 'bg-[#3a4030]', text: 'text-white' },         // vert sombre
   { bg: 'bg-[#d6c9a9]', text: 'text-[#3a4030]' },     // beige
   { bg: 'bg-slate-700',  text: 'text-white' },         // gris foncé
   { bg: 'bg-[#e9e2cd]', text: 'text-slate-900' },     // beige clair
-  { bg: 'bg-[#697357]', text: 'text-white' },         // vert BCEG
+  { bg: 'bg-[#697357]', text: 'text-white' },         // vert
   { bg: 'bg-slate-200',  text: 'text-slate-900' },     // gris clair
 ]
 
@@ -314,7 +314,7 @@ const QUICK_ACTIONS = [
   {
     id: 'business-plan',
     title: 'Ébauche de Business Plan',
-    description: 'Document de référence demandé par la BCEG. Structure votre projet en 10 sections : marché, finances, équipe, marketing, etc.',
+    description: 'Document de référence demandé par les financeurs. Structure votre projet en 10 sections : marché, finances, équipe, marketing, etc.',
     useCase: "Ex : générez un business plan d'élevage de poulets de chair à Owendo prêt à présenter à votre conseiller.",
     icon: FileText,
     color: 'from-[#697357] to-[#4d553e]',
@@ -323,8 +323,8 @@ const QUICK_ACTIONS = [
   {
     id: 'infographic',
     title: 'Mon business en 1 image',
-    description: 'Infographie 3D (icônes, graphiques, personnages style Disney) qui résume votre projet — concept, objectifs, chiffres clés, fonctionnement — en un coup d\'œil. Pièce du dossier BCEG.',
-    useCase: 'Ex : une infographie claire et percutante à présenter au comité de crédit BCEG.',
+    description: 'Infographie 3D (icônes, graphiques, personnages style Disney) qui résume votre projet — concept, objectifs, chiffres clés, fonctionnement — en un coup d\'œil. Pièce du dossier de financement.',
+    useCase: 'Ex : une infographie claire et percutante à présenter à un comité de crédit.',
     icon: PieChart,
     color: 'from-[#697357] to-[#4d553e]',
     credits: 40
@@ -359,8 +359,8 @@ const QUICK_ACTIONS = [
   {
     id: 'pitch-deck',
     title: 'Pitch investisseur',
-    description: 'Présentation percutante en 10 slides pour convaincre la BCEG ou des investisseurs privés.',
-    useCase: 'Ex : préparez votre pitch de 5 minutes pour le comité de crédit BCEG.',
+    description: 'Présentation percutante en 10 slides pour convaincre une banque ou des investisseurs.',
+    useCase: 'Ex : préparez votre pitch de 5 minutes pour un comité de crédit.',
     icon: TrendingUp,
     color: 'from-[#697357] to-[#4d553e]',
     credits: 30,
@@ -379,7 +379,7 @@ const QUICK_ACTIONS = [
   {
     id: 'skill-test',
     title: 'Test de compétences',
-    description: 'Évaluez vos forces et faiblesses face aux exigences de votre projet — utile pour le dossier BCEG.',
+    description: 'Évaluez vos forces et faiblesses face aux exigences de votre projet — utile pour le dossier de financement.',
     useCase: 'Ex : vérifiez si vous maîtrisez la gestion comptable avant de lancer votre boutique.',
     icon: Award,
     color: 'from-[#697357] to-[#4d553e]',
@@ -389,7 +389,7 @@ const QUICK_ACTIONS = [
     id: 'custom-training',
     title: 'Formation sur mesure',
     description: 'Programme de formation personnalisé pour combler les compétences qui vous manquent.',
-    useCase: 'Ex : formez-vous en 7 jours sur la fiscalité PME gabonaise avant le rendez-vous BCEG.',
+    useCase: 'Ex : formez-vous en 7 jours sur la fiscalité PME gabonaise avant un rendez-vous avec un financeur.',
     icon: GraduationCap,
     color: 'from-[#8a9576] to-[#697357]',
     credits: 80
@@ -407,7 +407,7 @@ const QUICK_ACTIONS = [
   {
     id: 'financial-projection',
     title: 'Projections financières',
-    description: 'Prévisions chiffrées sur 3 ans : revenus, charges, marges, point mort. Essentiel pour le dossier BCEG.',
+    description: 'Prévisions chiffrées sur 3 ans : revenus, charges, marges, point mort. Essentiel pour le dossier de financement.',
     useCase: 'Ex : simulez le chiffre d\'affaires de votre boulangerie sur 36 mois pour prouver la rentabilité.',
     icon: DollarSign,
     color: 'from-[#8a9576] to-[#697357]',
@@ -534,8 +534,8 @@ export default function MesProjetsPage() {
   const [startTime, setStartTime] = useState<number>(0)
   // États pour la navigation par sections
   const [activeSection, setActiveSection] = useState<string>('dashboard') // dashboard, overview, context, actions, documents, timeline, notes
-  const [bcegDocs, setBcegDocs] = useState<any[]>([])
-  const [bcegDocsRefreshKey, setBcegDocsRefreshKey] = useState(0)
+  const [financeDocs, setFinanceDocs] = useState<any[]>([])
+  const [financeDocsRefreshKey, setFinanceDocsRefreshKey] = useState(0)
   const [showDocUploadModal, setShowDocUploadModal] = useState(false)
 
   // Helper : change de section + ouvre le drawer sur mobile quand on entre
@@ -575,10 +575,10 @@ export default function MesProjetsPage() {
     }
   }, [selectedProject])
 
-  // Fetch des pièces BCEG dès qu'un projet est sélectionné (et au refresh-key)
+  // Fetch des pièces du dossier dès qu'un projet est sélectionné (et au refresh-key)
   useEffect(() => {
     if (!selectedProject?.id) {
-      setBcegDocs([])
+      setFinanceDocs([])
       return
     }
     let alive = true
@@ -587,15 +587,15 @@ export default function MesProjetsPage() {
         const { supabase } = await import('@/lib/auth')
         const { data: { session } } = await supabase.auth.getSession()
         const token = session?.access_token
-        const res = await fetch(`${API_URL}/api/bceg/due-diligence/mine?project_id=${selectedProject.id}`, {
+        const res = await fetch(`${API_URL}/api/financement/due-diligence/mine?project_id=${selectedProject.id}`, {
           headers: token ? { Authorization: `Bearer ${token}` } : {},
         })
         const json = await res.json()
-        if (alive && json?.success) setBcegDocs(json.documents || [])
+        if (alive && json?.success) setFinanceDocs(json.documents || [])
       } catch {}
     })()
     return () => { alive = false }
-  }, [selectedProject?.id, bcegDocsRefreshKey])
+  }, [selectedProject?.id, financeDocsRefreshKey])
 
   const handleDontShowOnboardingAgain = () => {
     // Déjà marqué comme vu, cette fonction peut rester pour compatibilité
@@ -1656,18 +1656,18 @@ export default function MesProjetsPage() {
 
       case 'financement':
         return (
-          <BcegFinanceSection
+          <FinanceSection
             project={selectedProject}
             actions={projectActions[selectedProject.id] || []}
             documents={projectDocuments[selectedProject.id] || []}
-            uploadedDocs={bcegDocs}
+            uploadedDocs={financeDocs}
             onNavigateSection={(s) => goToSection(s)}
           />
         )
 
       case 'outils':
         return (
-          <BcegToolsMenu
+          <FinanceToolsMenu
             actions={projectActions[selectedProject.id] || []}
             documents={projectDocuments[selectedProject.id] || []}
             notes={projectNotes[selectedProject.id] || []}
@@ -1748,12 +1748,12 @@ export default function MesProjetsPage() {
           }
 
           return (
-            <BcegDocSection
+            <FinanceDocSection
               projectId={selectedProject.id}
               docType={docType}
-              documents={bcegDocs}
+              documents={financeDocs}
               aiOption={aiOption}
-              onChange={() => setBcegDocsRefreshKey(k => k + 1)}
+              onChange={() => setFinanceDocsRefreshKey(k => k + 1)}
             />
           )
         }
@@ -2383,8 +2383,8 @@ export default function MesProjetsPage() {
     setIllustrationStep('Initialisation…')
 
     const STEPS = kind === 'infographic'
-      ? ['Analyse du projet…', 'Extraction des chiffres clés…', 'Composition de la scène 3D…', 'Application du thème BCEG…', 'Rendu final…']
-      : ['Analyse du projet…', 'Conception du visuel…', 'Application du thème BCEG…', 'Rendu final…']
+      ? ['Analyse du projet…', 'Extraction des chiffres clés…', 'Composition de la scène 3D…', 'Mise en couleurs…', 'Rendu final…']
+      : ['Analyse du projet…', 'Conception du visuel…', 'Mise en couleurs…', 'Rendu final…']
     let progTimer: any = null
     const stopProgress = () => { if (progTimer) { clearInterval(progTimer); progTimer = null } }
     const finish = () => { stopProgress(); setIllustrationLoading(null); setIllustrationProgress(0); setIllustrationStep('') }
@@ -2427,7 +2427,7 @@ export default function MesProjetsPage() {
             setIllustrationStep('Terminé ✓')
             setIllustrationResult({ kind, url: j.imageUrl, title: TITLES[kind] })
             try { hookFetchDocuments(project.id) } catch {}
-            setBcegDocsRefreshKey(k => k + 1)
+            setFinanceDocsRefreshKey(k => k + 1)
             setTimeout(() => { setIllustrationLoading(null); setIllustrationProgress(0); setIllustrationStep('') }, 400)
             return
           }
@@ -2475,7 +2475,7 @@ export default function MesProjetsPage() {
 
     return (
       <div className="space-y-6 relative">
-        {/* Header BCEG vert */}
+        {/* Header vert */}
         <motion.div
           initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -2489,7 +2489,7 @@ export default function MesProjetsPage() {
               </div>
               <h1 className="text-2xl sm:text-3xl font-bold mb-2">Boostez votre projet avec l'IA</h1>
               <p className="text-sm sm:text-base opacity-85 max-w-xl">
-                Chaque outil produit un livrable concret que vous pouvez ajouter à votre dossier BCEG.
+                Chaque outil produit un livrable concret que vous pouvez ajouter à votre dossier de financement.
               </p>
             </div>
             <div className="flex items-center gap-4 sm:gap-6 text-sm shrink-0">
@@ -2538,7 +2538,7 @@ export default function MesProjetsPage() {
                 transition={{ delay: idx * 0.1 }}
                 className="bg-white rounded-2xl p-6 shadow-md hover:shadow-xl transition-all border border-gray-100 group relative overflow-hidden"
               >
-                {/* Cover vidéo 21:9 avec titre en overlay (thème BCEG) */}
+                {/* Cover vidéo 21:9 avec titre en overlay  */}
                 <div className={`relative -mx-6 -mt-6 mb-5 aspect-[21/9] overflow-hidden rounded-t-2xl bg-gradient-to-br from-[#697357] to-[#4d553e] ${(action as any).comingSoon ? 'grayscale-[35%]' : ''}`}>
                   <video
                     src={`/covers/${action.id}.mp4`}
@@ -2556,7 +2556,7 @@ export default function MesProjetsPage() {
                   </h3>
                 </div>
 
-                {/* Halo vert BCEG au hover */}
+                {/* Halo vert au hover */}
                 <div className="absolute inset-0 bg-gradient-to-br from-[#697357]/0 to-[#4d553e]/0 group-hover:from-[#697357]/5 group-hover:to-[#4d553e]/5 transition-all duration-500 rounded-2xl"></div>
 
                 <div className="relative z-10">
@@ -4439,7 +4439,7 @@ export default function MesProjetsPage() {
   if (authLoading || projectsLoading) {
     return (
       <div className="flex items-center justify-center min-h-screen relative">
-        <BcegBackdrop opacity={0.45} />
+        <FinanceBackdrop opacity={0.45} />
         <div className="relative z-10 text-center">
           <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-[#697357] mx-auto mb-4"></div>
           <p className="text-[#697357] text-lg font-semibold">Chargement des projets...</p>
@@ -4451,7 +4451,7 @@ export default function MesProjetsPage() {
   if (!user) {
     return (
       <div className="flex items-center justify-center min-h-screen relative">
-        <BcegBackdrop opacity={0.45} />
+        <FinanceBackdrop opacity={0.45} />
         <div className="relative z-10 text-center">
           <AlertCircle className="w-16 h-16 text-[#697357] mx-auto mb-4" />
           <h2 className="text-2xl font-bold text-[#697357] mb-4">Connexion requise</h2>
@@ -4469,7 +4469,7 @@ export default function MesProjetsPage() {
 
   return (
     <div className="min-h-screen relative">
-      <BcegBackdrop opacity={0.5} />
+      <FinanceBackdrop opacity={0.5} />
       <div className="relative z-10">
       <Header onMobileMenuToggle={() => setIsSidebarOpen(true)} />
 
@@ -4491,12 +4491,12 @@ export default function MesProjetsPage() {
                 >
                   <div className="flex items-center justify-center gap-3 mb-3">
                     <img
-                      src="/646710125_122187790628463229_813105913342150168_n.jpg"
-                      alt="Logo BCEG"
+                      src="/icons/icon-192.png"
+                      alt="Gabon Insight"
                       className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl object-cover ring-2 ring-[#697357]/30 shadow-md"
                     />
                     <span className="text-xs uppercase tracking-wider font-bold text-[#697357] bg-[#697357]/10 px-3 py-1 rounded-full border border-[#697357]/20">
-                      BCEG Project
+                      Gabon Insight Project
                     </span>
                   </div>
                   <h1 className="text-4xl md:text-5xl font-bold text-slate-900 mb-4">
@@ -4736,7 +4736,7 @@ export default function MesProjetsPage() {
                         }}
                         financeProgressPct={(() => {
                           const required = FINANCE_DOC_TYPES.filter(d => d.required)
-                          const uploadedKeys = new Set(bcegDocs.map((d: any) => d.doc_type))
+                          const uploadedKeys = new Set(financeDocs.map((d: any) => d.doc_type))
                           const acts = projectActions[selectedProject.id] || []
                           // Compte aussi les docs générés via IA comme "présents"
                           if (acts.some(a =>
@@ -5424,7 +5424,7 @@ export default function MesProjetsPage() {
               )}
               {illustrationResult.kind === 'infographic' && (
                 <div className="mt-3 text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2 flex items-center gap-1.5">
-                  <CheckCircle className="w-3.5 h-3.5" /> Ajoutée aux pièces de votre dossier de financement BCEG.
+                  <CheckCircle className="w-3.5 h-3.5" /> Ajoutée aux pièces de votre dossier de financement.
                 </div>
               )}
             </div>
