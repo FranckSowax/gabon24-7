@@ -18,6 +18,10 @@ export const SENDER_ADDRESS = 'geffrey@gaboninsight.com'
 export const LOGO_PATH = '/logo-gabon-insight.png'
 export const VIDEO_IMAGE_PATH = '/images/email-video-annonceurs.jpg'
 
+const VIDEO_STORAGE = 'https://ykytsadwfqoyusleoflf.supabase.co/storage/v1/object/public/hero-videos/'
+/** Vidéo des espaces publicitaires, hébergée dans le stockage public du site. */
+export const DEFAULT_VIDEO_URL = `${VIDEO_STORAGE}video-annonceurs-gabon-insight.mp4`
+
 const FONT = "font-family:Arial,Helvetica,sans-serif;"
 const TEXT = `${FONT}font-size:16px;line-height:25px;color:#1f2937;`
 const LINK = 'color:#c2410c;text-decoration:underline;word-break:break-word;overflow-wrap:anywhere;'
@@ -49,12 +53,14 @@ function inline(value: string, style = LINK): string {
     .join('')
 }
 
-/** Seules les adresses YouTube en https sont acceptées pour la vidéo. */
+/** Seules les vidéos YouTube et celles du stockage public du site sont acceptées, en https. */
 export function cleanVideoUrl(value: string | null | undefined): string | null {
   try {
     const url = new URL((value ?? '').trim())
     const host = url.hostname.replace(/^(www|m)\./, '')
-    return url.protocol === 'https:' && ['youtube.com', 'youtu.be'].includes(host) && url.pathname.length > 1 ? url.href : null
+    const youtube = url.protocol === 'https:' && ['youtube.com', 'youtu.be'].includes(host) && url.pathname.length > 1
+    const stored = url.href.startsWith(VIDEO_STORAGE) && url.pathname.endsWith('.mp4')
+    return youtube || stored ? url.href : null
   } catch {
     return null
   }

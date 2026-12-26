@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { Copy, Download, Eye, EyeOff } from 'lucide-react'
-import { buildEml, cleanVideoUrl, LOGO_PATH, renderEmailHtml, renderEmailText, VIDEO_IMAGE_PATH } from '@/lib/prospect-email'
+import { buildEml, cleanVideoUrl, DEFAULT_VIDEO_URL, LOGO_PATH, renderEmailHtml, renderEmailText, VIDEO_IMAGE_PATH } from '@/lib/prospect-email'
 
 const VIDEO_KEY = 'gabon-insight-email-video'
 const BUTTON = 'inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50'
@@ -28,11 +28,11 @@ export default function ProspectEmailTools({ company, to, subject, text, canWrit
   canWrite: boolean
 }) {
   const [open, setOpen] = useState(false)
-  const [video, setVideo] = useState('')
+  const [video, setVideo] = useState(DEFAULT_VIDEO_URL)
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null)
 
   useEffect(() => {
-    try { setVideo(localStorage.getItem(VIDEO_KEY) ?? '') } catch { /* stockage bloqué : le lien se saisit à chaque fois */ }
+    try { setVideo(localStorage.getItem(VIDEO_KEY) || DEFAULT_VIDEO_URL) } catch { /* stockage bloqué : la vidéo par défaut reste */ }
   }, [])
 
   const changeVideo = (value: string) => {
@@ -83,13 +83,13 @@ export default function ProspectEmailTools({ company, to, subject, text, canWrit
     <div className="space-y-3 rounded-xl border border-orange-200 bg-orange-50/50 p-4">
       <p className="text-sm font-semibold text-gray-900">E-mail mis en forme</p>
       <label className="block">
-        <span className="mb-1 block text-sm font-medium text-gray-700">Lien YouTube de la vidéo, le même pour toutes les fiches</span>
+        <span className="mb-1 block text-sm font-medium text-gray-700">Lien de la vidéo, le même pour toutes les fiches</span>
         <input
-          value={video} onChange={(e) => changeVideo(e.target.value)} type="url" placeholder="https://youtu.be/…"
+          value={video} onChange={(e) => changeVideo(e.target.value)} type="url" placeholder="https://…"
           className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500"
         />
         <span className={`mt-1 block text-sm ${videoInvalid ? 'text-red-700' : 'text-gray-600'}`}>
-          {videoInvalid ? 'Ce lien n’est pas une adresse YouTube : la vidéo ne sera pas dans l’e-mail.'
+          {videoInvalid ? 'Ce lien n’est ni sur YouTube ni dans le stockage du site : la vidéo ne sera pas dans l’e-mail.'
             : video.trim() ? 'L’image cliquable de la vidéo est dans l’e-mail.' : 'Sans lien, l’e-mail part sans l’image de la vidéo.'}
         </span>
       </label>
