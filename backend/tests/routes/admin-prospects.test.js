@@ -146,6 +146,16 @@ describe('import', () => {
     expect(mockDb.rows[1]).toMatchObject({ entreprise: 'Assurance Test', statut: 'à valider', note_sur_10: 7.5 });
   });
 
+  it('complète une fiche avec la personne à contacter, sans remplacer un nom déjà saisi', () => {
+    const csv = 'entreprise;decideur_nom;decideur_poste;decideur_linkedin\nA;Nom Exemple;Directrice marketing;https://www.linkedin.com/in/exemple\n';
+    const vide = { id: '1', entreprise: 'A', entreprise_cle: 'a', statut: 'validé', decideur_nom: null, decideur_poste: null, decideur_linkedin: null };
+    expect(planImport(csv, [{ ...vide }]).updates).toEqual([{
+      id: '1', decideur_nom: 'Nom Exemple', decideur_poste: 'Directrice marketing', decideur_linkedin: 'https://www.linkedin.com/in/exemple',
+    }]);
+    expect(planImport(csv, [{ ...vide, decideur_nom: 'Saisi à la main' }]).updates).toEqual([]);
+    expect(cleanProspect({ decideur_linkedin: 'javascript:alert(1)' }).errors).toHaveLength(1);
+  });
+
   it('réimporter le même fichier ne change rien', async () => {
     const csv = `${HEADER}\nA;x;y;8;;z\n`;
     await call('post', '/import', { csv });
