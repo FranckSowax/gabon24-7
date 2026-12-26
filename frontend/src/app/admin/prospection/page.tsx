@@ -5,6 +5,7 @@ import {
   AlertTriangle, CalendarClock, Copy, ExternalLink, Loader2, Mail, Plus, RefreshCw, Search, Target, Upload, X,
 } from 'lucide-react'
 import { adminApi } from '@/lib/admin-api'
+import ProspectEmailTools from '@/components/admin/ProspectEmailTools'
 
 interface Prospect {
   id: string
@@ -383,14 +384,15 @@ function ProspectPanel({ prospect, onClose, onSaved }: {
               </button>
               {mailto && (
                 <a href={mailto} className="inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50">
-                  <Mail className="h-4 w-4" /> Ouvrir dans ma messagerie
+                  <Mail className="h-4 w-4" /> Ouvrir sans mise en forme
                 </a>
               )}
             </div>
+            <ProspectEmailTools company={draft.entreprise} to={address} subject={draft.email_objet} text={draft.email_texte} canWrite={canWrite} />
             <p className="text-sm text-gray-600">
               {mailto ? 'Rien ne part d’ici : vous relisez et envoyez depuis votre messagerie.'
                 : draft.statut === 'ne pas contacter' ? 'Cette entreprise ne doit pas être contactée.'
-                  : 'Pour ouvrir l’e-mail dans votre messagerie, il faut une adresse, un texte et un prospect validé.'}
+                  : 'Pour préparer le brouillon, il faut une adresse, un texte et un prospect validé.'}
             </p>
           </section>
 
