@@ -54,6 +54,8 @@ ul { margin: -1.4mm 0 2.6mm; padding-left: 6mm; }
 .contact { font-size: 9.5pt; }
 .pied { margin-top: auto; padding-top: 2.5mm; border-top: .3mm solid #ccc; font: 7.5pt/1.4 Arial, sans-serif; color: #555; }
 @media screen { body { background: #e5e7eb; } .lettre { background: #fff; margin: 4mm auto; } }
+@media screen and (max-width: 820px) { .lettre { zoom: .57; } }
+@media screen and (max-width: 450px) { .lettre { zoom: .36; } }
 `
 
 const page = ({ recipient, subject, text }: Letter, logo: string, date: string) => {
