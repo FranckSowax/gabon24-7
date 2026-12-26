@@ -222,7 +222,8 @@ class RSSAggregator {
         item.title || 'Titre non disponible',
         item.content || item.contentSnippet || '',
         item.contentSnippet || item.description || '',
-        correctedSource // Passer la source pour le cache intelligent
+        correctedSource, // Passer la source pour le cache intelligent
+        item.link
       );
     }
 
@@ -247,7 +248,7 @@ class RSSAggregator {
       importance: aiEnrichment.ai_importance ? Math.max(1, Math.round(aiEnrichment.ai_importance * 10)) : null,
       is_breaking: aiEnrichment.ai_is_breaking,
       keywords: aiEnrichment.ai_keywords || [],
-      // WHY: l'enrichissement IA produit les 3 points du TL;DR ; ils n'étaient
+      // WHY: l'enrichissement IA produit les points du TL;DR ; ils n'étaient
       // pas recopiés et le bouton « Résumé » des cartes restait vide.
       tldr_points: Array.isArray(aiEnrichment.tldr_points) ? aiEnrichment.tldr_points : null
     };

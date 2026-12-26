@@ -92,6 +92,7 @@ describe('TL;DR dans les listes d\'articles', () => {
     const articles = body.articles || body.data || [];
     expect(articles.length).toBeGreaterThan(0);
     expect(articles[0].tldr_points).toEqual(TLDR);
+    expect(articles[0].summary_ai).toBe(ARTICLE.summary_ai);
   });
 
   it('un article seul renvoie son TL;DR', async () => {

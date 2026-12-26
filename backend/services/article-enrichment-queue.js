@@ -36,11 +36,13 @@ function isGenericCategory(category) {
   return GENERIC_CATEGORIES.has(_normalize(category));
 }
 
-/** TL;DR exploitable (3 points réels) ou null. */
+const MAX_TLDR_POINTS = 5;
+
+/** TL;DR exploitable (3 à 5 points réels) ou null. */
 function cleanTldr(points) {
   if (!Array.isArray(points)) return null;
   const kept = points.filter((point) => typeof point === 'string' && point.trim() && !FILLER_POINT.test(point));
-  return kept.length >= 3 ? kept.slice(0, 3) : null;
+  return kept.length >= 3 ? kept.slice(0, MAX_TLDR_POINTS) : null;
 }
 
 /**
@@ -68,7 +70,7 @@ function buildEnrichedFields(article, enrichment, now = new Date()) {
 function _defaultEnricher() {
   const ArticleAIEnrichment = require('./article-ai-enrichment');
   const service = new ArticleAIEnrichment();
-  return (article) => service.enrichWithAI(article.title || '', article.content || '', article.summary || '');
+  return (article) => service.enrichWithAI(article.title || '', article.content || '', article.summary || '', article.url || '');
 }
 
 let running = false;
@@ -95,7 +97,7 @@ async function enrichPendingArticles({
     const since = new Date(now.getTime() - sinceDays * 24 * 60 * 60 * 1000).toISOString();
     const { data: articles, error } = await supabase
       .from('articles')
-      .select('id, title, summary, content, category, enrichment_retries')
+      .select('id, title, summary, content, url, category, enrichment_retries')
       .eq('enrichment_status', 'pending')
       .gte('published_at', since)
       .order('published_at', { ascending: false })
