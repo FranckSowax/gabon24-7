@@ -269,8 +269,8 @@ export default function FinanceToolsMenu({
         <div className="flex-1 text-sm text-amber-900">
           <div className="font-bold mb-0.5">💡 Astuce</div>
           <div className="opacity-90">
-            Plus vous remplissez votre projet via ces outils, plus votre <b>Score Financement</b> augmente
-            et plus vos chances d'obtenir un financement à 5 % s'améliorent.
+            Plus vous remplissez votre projet via ces outils, plus votre <b>Score Financement</b> augmente.
+            Le financeur décide seul de son accord et de ses conditions.
           </div>
         </div>
       </div>
