@@ -535,6 +535,8 @@ export default function ArchivesGeneralesPage() {
                       onToggleFavorite={toggleFavorite}
                       isFavorite={favoriteArticles.includes(article.id)}
                       onClick={async (a) => {
+                    // Un article sponsorisé s'ouvre sur notre page, qui compte elle-même la vue.
+                    if (a.is_sponsored) return
                     // Optimistic UI: incrément immédiat
                     const bump = (v: any) => {
                       const n = Number(v ?? 0)

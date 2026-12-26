@@ -18,7 +18,7 @@
 
 import { cache } from 'react'
 import { createClient } from '@supabase/supabase-js'
-import { mapArticleRow, text, type PublicArticle } from './article-format'
+import { isSponsoredArticle, mapArticleRow, text, type PublicArticle } from './article-format'
 
 export { mapArticleRow, htmlToPlainText, type PublicArticle } from './article-format'
 
@@ -32,6 +32,7 @@ export interface ArticleLink {
   source: string
   category: string
   publishedAt: string
+  isSponsored: boolean
 }
 
 export type ArticleLookup =
@@ -78,7 +79,7 @@ export async function getLatestArticleLinks(limit = 40): Promise<ArticleLink[]> 
   try {
     const { data, error } = await supabase
       .from('articles')
-      .select('id, title, source, category, published_at')
+      .select('id, external_id, title, source, category, published_at')
       .or('is_published.is.null,is_published.eq.true')
       .order('published_at', { ascending: false })
       .limit(limit)
@@ -92,6 +93,7 @@ export async function getLatestArticleLinks(limit = 40): Promise<ArticleLink[]> 
         source: text(row.source),
         category: text(row.category),
         publishedAt: text(row.published_at),
+        isSponsored: isSponsoredArticle(row),
       }))
   } catch {
     return []

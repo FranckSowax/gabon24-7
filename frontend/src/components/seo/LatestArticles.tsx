@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import SponsoredLabel from '@/components/ui/SponsoredLabel'
 import type { ArticleLink } from '@/lib/article-seo'
 
 /**
@@ -36,6 +37,7 @@ export default function LatestArticles({ articles }: { articles: ArticleLink[] }
                 {article.title}
               </Link>
               <p className="mt-1 text-xs text-gray-500">
+                {article.isSponsored && <SponsoredLabel className="mr-1.5" />}
                 {[article.source, article.category, formatDate(article.publishedAt)].filter(Boolean).join(' · ')}
               </p>
             </li>

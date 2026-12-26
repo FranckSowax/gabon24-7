@@ -23,16 +23,43 @@ export interface PublicArticle {
   imageUrl?: string
   author?: string
   trending?: boolean
+  /** Contenu payé par un annonceur : la mention « Publicité » est obligatoire. */
+  isSponsored?: boolean
 }
 
 export function text(value: unknown): string {
   return typeof value === 'string' ? value : ''
 }
 
-/** Adresse de l'article chez l'éditeur ; à défaut, une recherche web de son titre. */
-export function articleSourceHref(article: { title: string; source?: string; url?: string | null }): string {
+/** Vrai pour un article sponsorisé (voir backend/services/sponsored-articles.js). */
+export function isSponsoredArticle(article: { is_sponsored?: unknown; external_id?: unknown }): boolean {
+  return article.is_sponsored === true || text(article.external_id).startsWith('sponsored-')
+}
+
+/**
+ * Adresse ouverte par une carte : l'article chez l'éditeur ; à défaut, une
+ * recherche web de son titre. Un article sponsorisé s'ouvre sur notre page, où
+ * il est écrit en entier avec la mention « Publicité ».
+ */
+export function articleSourceHref(article: {
+  id?: string
+  title: string
+  source?: string
+  url?: string | null
+  is_sponsored?: boolean
+}): string {
+  if (article.id && isSponsoredArticle(article)) return `/article/${article.id}`
   if (article.url && /^https?:\/\//i.test(article.url)) return article.url
   return `https://www.google.com/search?q=${encodeURIComponent(`${article.title} ${article.source || ''}`.trim())}`
+}
+
+/** Titre et lien à partager : la mention « Publicité » accompagne un article sponsorisé. */
+export function articleShareData(
+  article: { id: string; title: string; url?: string | null; is_sponsored?: boolean },
+  origin: string
+): { title: string; url: string } {
+  if (!isSponsoredArticle(article)) return { title: article.title, url: article.url || '' }
+  return { title: `Publicité : ${article.title}`, url: `${origin}/article/${article.id}` }
 }
 
 /** Retire la mention que WordPress ajoute à la fin de ses flux (« L'article … est apparu en premier sur … »). */
@@ -78,6 +105,7 @@ export function mapArticleRow(row: Record<string, unknown>): PublicArticle {
     imageUrl: text(row.image_url) || text(imageUrls[0]) || undefined,
     author: text(row.author) || undefined,
     trending: row.trending === true,
+    isSponsored: isSponsoredArticle(row),
   }
 }
 

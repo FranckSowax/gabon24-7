@@ -371,6 +371,31 @@ describe('POST /api/campaigns — campagne à la carte', () => {
       expect(article).not.toHaveProperty('whatsapp_share_count');
     });
 
+    it('article sponsorisé : garde le nom de l\'annonceur, l\'image et une adresse', async () => {
+      await post(validBody({
+        campaign_type: 'article-trending',
+        article_title: 'Titre',
+        company_name: 'Exemple SARL',
+        article_image_url: 'https://exemple.ga/image.jpg',
+        redirect_url: '',
+      }));
+
+      const article = mockState.inserted.articles[0];
+      expect(article.source).toBe('Exemple SARL');
+      expect(article.image_url).toBe('https://exemple.ga/image.jpg');
+      // `url` est obligatoire en base
+      expect(article.url).toBe(`https://gaboninsight.com/article/${article.id}`);
+    });
+
+    it('article sponsorisé : n\'écrit que des colonnes présentes en base', async () => {
+      await post(validBody({ campaign_type: 'article-trending', article_title: 'Titre' }));
+
+      // Ces deux colonnes n'existent plus : l'insertion était refusée et la
+      // campagne créée sans article.
+      expect(mockState.inserted.articles[0]).not.toHaveProperty('sentiment');
+      expect(mockState.inserted.articles[0]).not.toHaveProperty('sentiment_confidence');
+    });
+
     it('article sponsorisé : réutilise le flux « Gabon Insight » existant', async () => {
       mockState.existingFeed = { id: 'feed-existant' };
 

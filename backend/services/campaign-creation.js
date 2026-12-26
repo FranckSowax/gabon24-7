@@ -13,7 +13,9 @@
  *   if (!result.ok) return res.status(result.status).json({ success: false, error: result.error });
  */
 
+const { randomUUID } = require('crypto');
 const { z } = require('zod');
+const { SPONSORED_PREFIX } = require('./sponsored-articles');
 const {
   CAMPAIGN_TYPES,
   CAMPAIGN_DURATIONS,
@@ -33,6 +35,8 @@ const CAMPAIGN_LIMITS = {
 // 2 visuels (mobile + ordinateur).
 const FEED_POSITION_FREQUENCY = 7;
 const FEED_IMAGES_COUNT = 2;
+
+const SITE_URL = 'https://gaboninsight.com';
 
 const emptyToUndefined = (value) => (value === '' || value === null ? undefined : value);
 
@@ -161,7 +165,7 @@ async function setSponsoredArticlePublished(supabase, campaignId, published) {
     const { error } = await supabase
       .from('articles')
       .update({ is_published: published === true, updated_at: new Date().toISOString() })
-      .eq('external_id', `sponsored-${campaignId}`);
+      .eq('external_id', `${SPONSORED_PREFIX}${campaignId}`);
     if (error) {
       console.error(`❌ Article sponsorisé de la campagne ${campaignId} non mis à jour:`, error.message);
       return false;
@@ -214,26 +218,30 @@ async function _createSponsoredArticle(supabase, campaign, input, startDate) {
   const summary = input.article_summary || input.article_subtitle;
   const content = input.article_content || '';
   const now = new Date().toISOString();
+  const articleId = randomUUID();
 
   const { data: article, error: articleError } = await supabase
     .from('articles')
     .insert([{
+      id: articleId,
       feed_id: feedId,
-      external_id: `sponsored-${campaign.id}`,
+      external_id: `${SPONSORED_PREFIX}${campaign.id}`,
       title: input.article_title,
       summary: summary || 'Article sponsorisé',
       summary_ai: summary || null,
       content,
-      url: input.redirect_url || null,
+      // `url` est obligatoire en base : sans site d'annonceur, la page de l'article.
+      url: input.redirect_url || `${SITE_URL}/article/${articleId}`,
+      // Nom affiché à côté de la mention « Publicité »
+      source: input.company_name || null,
       author: input.article_author || 'Équipe Gabon Insight',
       published_at: startDate.toISOString(),
       language: 'fr',
       category: input.article_category || 'business',
       keywords: [input.company_name, input.product_service, 'sponsorisé', 'publicité', input.target_audience]
         .filter(Boolean),
-      sentiment: 'positif',
-      sentiment_confidence: 0.85,
       read_time_minutes: Math.max(1, Math.ceil((content.length || 500) / 1000 * 5)),
+      image_url: input.article_image_url || null,
       image_urls: input.article_image_url ? [input.article_image_url] : [],
       is_trending: true,
       // Pas de compteurs renseignés ici : l'article démarre à zéro, comme tout

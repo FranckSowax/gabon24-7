@@ -9,6 +9,7 @@ import { useAuth } from '@/contexts/AuthContext'
 import { useModal } from '@/contexts/ModalContext'
 import { useDailyUsage } from '@/hooks/useDailyUsage'
 import { getUserLimitations } from '@/lib/subscription'
+import SponsoredLabel from '@/components/ui/SponsoredLabel'
 import { articleSourceHref } from '@/lib/article-format'
 
 interface Article {
@@ -35,6 +36,7 @@ interface Article {
   isMinisterial?: boolean
   tldr_points?: string[] | null  // TL;DR pré-généré en 3 points
   audio_url?: string | null  // Audio TTS du résumé (cache)
+  is_sponsored?: boolean  // Contenu payé : mention « Publicité » obligatoire
 }
 
 interface ArticleCardProps {
@@ -342,7 +344,7 @@ export function ArticleCard({
       onShare(article)
     } else {
       // Partage WhatsApp par défaut
-      const text = `${article.title}\n\n${article.summary}\n\nSource: ${article.source}\nVia Gabon Insight`
+      const text = `${article.is_sponsored ? 'Publicité\n' : ''}${article.title}\n\n${article.summary}\n\nSource: ${article.source}\nVia Gabon Insight`
       const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(text)}`
       window.open(whatsappUrl, '_blank')
     }
@@ -419,6 +421,8 @@ export function ArticleCard({
                 )}
               </div>
             </div>
+            {/* Sur sa propre ligne : à côté du média, le compteur de vues la recouvrait. */}
+            {article.is_sponsored && <p className="mb-1"><SponsoredLabel /></p>}
             <h3 
               className={`font-bold mb-1 sm:mb-2 group-hover:text-orange-300 transition-colors duration-200 text-white line-clamp-2 ${
                 variant === 'featured' ? 'text-base sm:text-lg lg:text-xl' : 'text-sm sm:text-base md:text-lg'
@@ -523,6 +527,7 @@ export function ArticleCard({
         
         <div className="flex-1 min-w-0">
           <div className="flex items-center flex-wrap gap-1 sm:gap-2 mb-2">
+            {article.is_sponsored && <SponsoredLabel />}
             <span className="text-xs sm:text-sm font-medium text-gray-900 truncate">{article.source}</span>
             <span className="text-gray-400 hidden sm:inline">•</span>
             <span className="text-xs sm:text-sm text-gray-500 truncate">{article.category}</span>
