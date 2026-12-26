@@ -251,8 +251,8 @@ export default function AIActionModal({
 
                     <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 mb-4">
                       <p className="text-xs sm:text-sm text-amber-800">
-                        <strong>Attention :</strong> L'annulation consommera tout de même{' '}
-                        <strong>{creditsUsed} crédits</strong> car le traitement a déjà commencé.
+                        <strong>Attention :</strong> la génération continue en arrière-plan. Les{' '}
+                        <strong>{creditsUsed} crédits</strong> sont débités si elle aboutit.
                       </p>
                     </div>
 

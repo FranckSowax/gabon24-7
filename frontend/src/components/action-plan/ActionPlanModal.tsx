@@ -3,6 +3,7 @@
 import React, { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { X, Rocket, Loader2, CheckCircle2 } from 'lucide-react'
+import { useServicePrices } from '@/lib/service-prices'
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001'
 
@@ -30,6 +31,7 @@ export default function ActionPlanModal({
   userContext,
   onPlanCreated
 }: ActionPlanModalProps) {
+  const prices = useServicePrices()
   const [isGenerating, setIsGenerating] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState(false)
@@ -224,7 +226,7 @@ export default function ActionPlanModal({
                     ) : (
                       <>
                         <Rocket className="w-5 h-5" />
-                        Générer mon plan
+                        Générer mon plan ({prices.action_plan ?? 25} crédits)
                       </>
                     )}
                   </button>

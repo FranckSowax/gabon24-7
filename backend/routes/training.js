@@ -1,4 +1,5 @@
 const express = require('express');
+const { bill, priceOf } = require('../middleware/bill');
 const router = express.Router();
 
 // SECURITE: un :user_id d'URL doit être celui du jeton (sauf admin).
@@ -149,38 +150,12 @@ function extractJson(text) {
   return null;
 }
 
-function calculatePricing(modules = []) {
-  // 💰 PRICING FIXE - 150 crédits formation complète, 20 crédits par module
-  const PRICING = {
-    training_costs: {
-      module_unit: 20,       // 20 crédits par module individuel
-      full_training: 150     // 150 crédits pour la formation complète
-    }
-  };
-  const moduleCount = Array.isArray(modules) ? modules.length : 0;
-  const modulesIndividualPrice = moduleCount * PRICING.training_costs.module_unit;
-
-  // Prix fixe de 150 crédits pour la formation complète (économie si achat complet)
-  const fullPrice = PRICING.training_costs.full_training;
-  const savings = modulesIndividualPrice - fullPrice;
-
-  return {
-    per_module: PRICING.training_costs.module_unit,        // 20 crédits/module
-    total_modules: modulesIndividualPrice,                 // Prix si achat module par module
-    full_training: fullPrice,                              // 150 crédits (prix fixe)
-    savings: savings > 0 ? savings : 0                     // Économie possible
-  };
-}
-
 // POST /api/training/generate - Générer une formation sur mesure avec Replicate nano-gpt
-router.post('/generate', validateBody(generateTrainingSchema), async (req, res) => {
+router.post('/generate', validateBody(generateTrainingSchema), bill('custom_training'), async (req, res) => {
   try {
     const { userAnalysis = {}, article = {}, sectorResults = {}, userId = null, articleId = null, projectId = null } = req.body || {};
 
     console.log('🎓 Génération formation pour:', sectorResults?.selectedPropositions?.[0] || article?.title);
-
-    // ⚠️ CREDITS DÉSACTIVÉS PENDANT LE DÉVELOPPEMENT
-    const CREDITS_ENABLED = false;
 
     const prompt = generateTrainingPrompt(userAnalysis, article, sectorResults);
 
@@ -207,7 +182,7 @@ router.post('/generate', validateBody(generateTrainingSchema), async (req, res) 
       });
     }
 
-    if (!parsed || !parsed.modules) {
+    if (!Array.isArray(parsed?.modules) || parsed.modules.length === 0) {
       console.error('❌ Format de réponse AI invalide');
       return res.status(502).json({ 
         success: false,
@@ -216,7 +191,8 @@ router.post('/generate', validateBody(generateTrainingSchema), async (req, res) 
       });
     }
 
-    const pricing = calculatePricing(parsed.modules);
+    // Prix unique : le contenu de chaque module est inclus.
+    const pricing = { full_training: await priceOf('custom_training') };
     const moduleCount = Array.isArray(parsed.modules) ? parsed.modules.length : 0;
     const baseTitle = (Array.isArray(sectorResults?.selectedPropositions) && sectorResults.selectedPropositions[0])
       || article?.title
@@ -251,7 +227,6 @@ router.post('/generate', validateBody(generateTrainingSchema), async (req, res) 
       userId: userId || null,
       serviceName: 'training-generate',
       description: `Formation: ${baseTitle} (${moduleCount} modules)`,
-      creditsUsed: 150,
       model: trainingModel,
       metadata: { moduleCount, articleId, projectId }
     });
@@ -572,7 +547,6 @@ Take a deep breath and work on this problem step-by-step.`;
       userId: req.body?.userId || null,
       serviceName: 'training-generate-module',
       description: `Module formation: ${module.competence}`,
-      creditsUsed: 20,
       model: modelUsed,
       metadata: { trainingId: training_id, moduleId }
     });

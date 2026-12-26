@@ -5,6 +5,7 @@ import { motion } from 'framer-motion'
 import { Sparkles, Loader2, CheckCircle, AlertCircle, Rocket } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import ActionPlanSteps from './ActionPlanSteps'
+import { useServicePrices } from '@/lib/service-prices'
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001'
 
@@ -42,6 +43,7 @@ interface GeneratedStep {
 }
 
 export default function ActionPlanGenerator({ projectData }: ActionPlanGeneratorProps) {
+  const prices = useServicePrices()
   const [isGenerating, setIsGenerating] = useState(false)
   const [isGenerated, setIsGenerated] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -375,7 +377,7 @@ Génère maintenant les 5 étapes personnalisées pour ce projet.
           ) : (
             <>
               <Sparkles className="w-4 h-4 sm:w-5 sm:h-5" />
-              <span>Générer le Plan d'Action IA</span>
+              <span>Générer le Plan d'Action IA ({prices.action_plan ?? 25} crédits)</span>
             </>
           )}
         </button>

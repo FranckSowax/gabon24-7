@@ -3,6 +3,7 @@
 import React, { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { X, Sparkles, Loader2, ChevronRight, AlertCircle, Copy, ArrowLeft, ArrowRight } from 'lucide-react'
+import { useServicePrices } from '@/lib/service-prices'
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001'
 
@@ -270,6 +271,7 @@ export default function StepActionModal({
   onComplete,
   onGenerateAIResponse
 }: StepActionModalProps) {
+  const prices = useServicePrices()
   const [answers, setAnswers] = useState<{ [key: string]: string }>({})
   const [generatingId, setGeneratingId] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -568,7 +570,7 @@ Consigne: ${question.aiPrompt}
                     </>
                   ) : (
                     <>
-                      Valider et générer le document
+                      Valider et générer le document ({prices.generate_document ?? 5} crédits)
                       <ArrowRight className="w-5 h-5" />
                     </>
                   )}

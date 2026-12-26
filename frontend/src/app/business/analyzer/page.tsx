@@ -610,9 +610,7 @@ export default function BusinessAnalyzerPage() {
 
       const pricingText = training.pricing ? 
         `\n## 💰 Tarification\n\n` +
-        `- **Par module**: ${training.pricing.per_module} crédits/module\n` +
-        `- **Formation complète**: ${training.pricing.full_training} crédits\n` +
-        `- **Économie**: ${training.pricing.savings} crédits\n\n` : ''
+        `- **Formation complète**: ${training.pricing.full_training} crédits\n\n` : ''
 
       const fullContent = 
         `# ${training.title}\n\n` +
@@ -864,7 +862,7 @@ export default function BusinessAnalyzerPage() {
         // 402: Crédits insuffisants
         if (res.status === 402 || errorData.needsTopUp) {
           if (errorData.details?.required && errorData.details?.available !== undefined) {
-            alert(`💰 Crédits insuffisants\n\nReq uis: ${errorData.details.required} crédits\nDisponible: ${errorData.details.available} crédits\n\nRechargez votre compte pour continuer.`)
+            alert(`💰 Crédits insuffisants\n\nRequis: ${errorData.details.required} crédits\nDisponible: ${errorData.details.available} crédits\n\nRechargez votre compte pour continuer.`)
           }
           setShowTopUpModal(true)
           return
@@ -1824,8 +1822,6 @@ export default function BusinessAnalyzerPage() {
         onClose={() => setIsTrainingModalOpen(false)}
         training={generatedTraining}
         trainingId={generatedTrainingId}
-        userId={user?.id}
-        onNeedsTopUp={() => setShowTopUpModal(true)}
       />
 
       {/* Modal Test de Compétence */}

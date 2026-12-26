@@ -60,7 +60,7 @@ router.get('/stats', requireAdmin, async (req, res) => {
       // --- Campaigns (ads) ---
       supabase.from('campaigns').select('views, clicks, impressions, budget, status'),
       // --- AI / Credit Transactions ---
-      supabase.from('credit_transactions').select('amount, type, description, created_at').eq('type', 'consumption').gte('created_at', monthAgo),
+      supabase.from('credit_transactions').select('amount, type, description, created_at').eq('type', 'consume').gte('created_at', monthAgo),
       // --- Active subscriptions (premium users) ---
       supabase.from('veille_subscriptions').select('*', { count: 'exact', head: true }).eq('status', 'active'),
       // --- Feedbacks ---

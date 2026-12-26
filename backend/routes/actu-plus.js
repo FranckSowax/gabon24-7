@@ -5,6 +5,7 @@
 
 const express = require('express');
 const { chatCompletion, isAiConfigured } = require('../services/ai-provider');
+const { bill, priceOf } = require('../middleware/bill');
 const router = express.Router();
 const supabaseService = require('../supabase-config');
 const { trackAIUsage } = require('../utils/track-ai-usage');
@@ -313,13 +314,15 @@ function buildPrompt(serviceType, articlesText, context = '', tone = '', options
 }
 
 const SERVICE_PRICING = {
-  resume_journalistique: { label: 'Résumé journalistique', credits: 2 },
-  synthese_recherche: { label: 'Synthèse de recherche', credits: 3 },
-  fiche_actualites: { label: "Fiche d'actualités", credits: 3 }
+  resume_journalistique: { label: 'Résumé journalistique', price: 'actu_resume' },
+  synthese_recherche: { label: 'Synthèse de recherche', price: 'actu_synthese' },
+  fiche_actualites: { label: "Fiche d'actualités", price: 'actu_fiche' }
 };
 
 // POST /api/actu-plus - Générer un résumé intelligent
-router.post('/', validateBody(actuPlusSchema), async (req, res) => {
+const actuPrice = (req) => (SERVICE_PRICING[req.body.serviceType] || SERVICE_PRICING.resume_journalistique).price;
+
+router.post('/', validateBody(actuPlusSchema), bill(actuPrice), async (req, res) => {
   try {
     const {
       userId,
@@ -336,8 +339,7 @@ router.post('/', validateBody(actuPlusSchema), async (req, res) => {
     }
 
     const service = SERVICE_PRICING[serviceType] || SERVICE_PRICING.resume_journalistique;
-    const extraCredits = usePerplexity ? 1 : 0;
-    const requiredCredits = (service.credits + extraCredits) * 10;
+    const requiredCredits = await priceOf(service.price);
 
     // Récupérer les articles (avec category pour la recherche d'articles liés)
     const { data: articles, error: artErr } = await supabaseService.supabase
@@ -431,14 +433,6 @@ router.post('/', validateBody(actuPlusSchema), async (req, res) => {
       }
     }
 
-    // Vérifier crédits (TODO: implémenter credit-manager en Express)
-    let hasCredits = true;
-    let balance = null;
-
-    if (!hasCredits) {
-      return res.json({ success: false, needsTopUp: true, requiredCredits, balance });
-    }
-
     // Appel OpenAI
     if (!isAiConfigured()) {
       return res.status(500).json({ success: false, error: 'Service IA non configuré' });
@@ -462,6 +456,7 @@ router.post('/', validateBody(actuPlusSchema), async (req, res) => {
     }
 
     const text = data.choices?.[0]?.message?.content || '';
+    if (!text.trim()) return res.status(502).json({ success: false, error: 'Aucun texte généré. Réessayez.' });
     const usage = data.usage || { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 };
 
     // Enregistrer la requête
@@ -488,7 +483,6 @@ router.post('/', validateBody(actuPlusSchema), async (req, res) => {
       userId: userId || null,
       serviceName: 'actu-plus',
       description: `Actu++ ${service.label} (${articleIds.length} articles)`,
-      creditsUsed: requiredCredits,
       usage,
       metadata: { serviceType, articleCount: articleIds.length, usePerplexity }
     });

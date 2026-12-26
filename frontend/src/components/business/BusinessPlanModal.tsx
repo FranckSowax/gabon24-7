@@ -4,6 +4,7 @@ import React, { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { X, Sparkles, Loader2, ChevronRight, AlertCircle, ArrowRight } from 'lucide-react'
 import { BUSINESS_PLAN_SECTIONS, BusinessPlanQuestion } from '@/types/business-plan-questions'
+import { useServicePrices } from '@/lib/service-prices'
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001'
 
@@ -37,6 +38,7 @@ export default function BusinessPlanModal({
   onComplete,
   onGenerateAIResponse
 }: BusinessPlanModalProps) {
+  const prices = useServicePrices()
   const [answers, setAnswers] = useState<{ [key: string]: string }>({})
   const [generatingId, setGeneratingId] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -337,7 +339,7 @@ Utilise un langage professionnel, la devise FCFA, et adapte au contexte gabonais
                     </>
                   ) : (
                     <>
-                      Valider et générer cette section
+                      Valider et générer cette section ({Math.max(1, Math.round((prices.business_plan ?? 80) / 10))} crédits)
                       <ArrowRight className="w-5 h-5" />
                     </>
                   )}

@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const { createAiClient } = require('../services/ai-provider');
+const { bill } = require('../middleware/bill');
 const supabaseService = require('../supabase-config');
 const aiConfigService = require('../services/ai-config-service');
 const geminiService = require('../services/gemini-service');
@@ -76,7 +77,7 @@ if (!openai) {
  * POST /api/action-plans/generate
  * Génère un plan d'action IA en 10 points à partir d'une proposition business
  */
-router.post('/generate', validateBody(generatePlanSchema), async (req, res) => {
+router.post('/generate', validateBody(generatePlanSchema), bill('action_plan'), async (req, res) => {
   try {
     // Vérifier si OpenAI est configuré
     if (!openai) {

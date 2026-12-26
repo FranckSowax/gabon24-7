@@ -101,13 +101,13 @@ export interface CreditTransaction {
   description: string
 }
 
-// Grille unifiée "1 contenu = 1 prix" — ancre Infographie = 40 ; BP & Formation = 2× (80)
+// Valeurs de secours : le prix facturé vient du serveur (lib/service-prices.ts).
 export const CREDIT_COSTS: Record<string, number> = {
   initial_analysis: 25,
   re_analysis: 25,
-  'action-plan': 60,
-  'skill-test': 35,
-  'custom-training': 80,
+  'action-plan': 25,
+  'skill-test': 30,
+  'custom-training': 50,
   'business-plan': 80,
   // Visuels IA (Muse Image)
   'logo': 25,

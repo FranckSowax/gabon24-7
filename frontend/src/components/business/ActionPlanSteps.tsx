@@ -10,6 +10,7 @@ import {
 import { useAuth } from '@/contexts/AuthContext'
 import { supabase } from '@/lib/supabase'
 import { ACTION_PLAN_STEPS, ChecklistItem, getPersonalizedActionPlan, ActionStep } from '@/types/action-plan-checklist'
+import { useServicePrices } from '@/lib/service-prices'
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001'
 
@@ -46,6 +47,7 @@ interface StepProgress {
 
 export default function ActionPlanSteps({ projectData, generatedSteps }: ActionPlanStepsProps) {
   const { user } = useAuth()
+  const prices = useServicePrices()
   const [currentStep, setCurrentStep] = useState(1)
   const [stepsProgress, setStepsProgress] = useState<{[key: number]: StepProgress}>({})
   // Ref toujours à jour → évite les closures périmées dans les sauvegardes
@@ -452,7 +454,7 @@ Exemple de format attendu:
     }
   }
 
-  // Génération de document avec IA (coût: 5 crédits)
+  // Génération de document avec IA
   const handleGenerateDocument = async (stepNumber: number, itemId: string, documentType: string, taskDescription: string) => {
     const stepProgress = stepsProgress[stepNumber]
     if (!stepProgress?.checklistId) return
@@ -516,7 +518,7 @@ Exemple de format attendu:
 
       await saveItemToDatabase(stepNumber, itemId)
 
-      alert(`✅ Document "${data.documentName}" généré avec succès!\n\n💰 5 crédits utilisés\n📁 Disponible dans votre bibliothèque`)
+      alert(`✅ Document "${data.documentName}" généré avec succès!\n\n💰 ${data.creditsUsed ?? 5} crédits utilisés\n📁 Disponible dans votre bibliothèque`)
     } catch (error) {
       console.error('Erreur génération document:', error)
       alert(`❌ Erreur: ${error instanceof Error ? error.message : 'Erreur lors de la génération du document'}`)
@@ -1057,7 +1059,7 @@ Exemple de format attendu:
                                         <>
                                           <Sparkles className="w-5 h-5 text-[#697357]" />
                                           <span className="text-sm text-[#697357] font-medium">Générer le document avec IA</span>
-                                          <span className="text-xs text-[#8a9576] ml-1">(5 crédits)</span>
+                                          <span className="text-xs text-[#8a9576] ml-1">({prices.generate_document ?? 5} crédits)</span>
                                         </>
                                       )}
                                     </button>

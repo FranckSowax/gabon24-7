@@ -425,14 +425,16 @@ CONTRAINTE DE SORTIE (JSON UNIQUEMENT, SANS TEXTE HORS JSON):
     // Enregistrer le succès: déduction crédits + tracking OpenAI
     const quotaManager = require('../services/openai-quota-manager');
     const quotaRecord = quotaManager.recordSuccessfulRequest('analyze-opportunity');
-    const deductionResult = await aiValidation.deductCredits(userId, 'analyze-opportunity');
+    // L'analyse de secours (réponse de l'IA illisible) n'est pas facturée.
+    const deductionResult = parsed
+      ? await aiValidation.deductCredits(userId, 'analyze-opportunity')
+      : { success: false };
 
     if (deductionResult.success) {
       console.log(`💰 ${deductionResult.deducted} crédits déduits - Solde restant: ${deductionResult.newBalance}`);
       console.log(`📊 Budget OpenAI: ${quotaRecord.percentageUsed}% utilisé (coût: $${quotaRecord.cost.toFixed(4)})`);
     }
 
-    // Track AI usage (direct insert as backup for RPC-based deduction)
     await trackAIUsage({
       userId: userId || null,
       serviceName: 'analyze-opportunity',
@@ -752,7 +754,7 @@ IMPORTANT: Reponds UNIQUEMENT avec le JSON demande.`;
 });
 
 // POST /api/opportunities/generate-by-budget - Générer idées par budget
-router.post('/generate-by-budget', ownUserIfProvided, validateBody(generateByBudgetSchema), async (req, res) => {
+router.post('/generate-by-budget', requireAuth, ownUserIfProvided, validateBody(generateByBudgetSchema), async (req, res) => {
   try {
     const {
       userId,
@@ -828,7 +830,7 @@ Format: JSON array avec structure {title, description, investment, profitability
 });
 
 // POST /api/opportunities/enhance - Enrichir une opportunité
-router.post('/enhance', ownUserIfProvided, validateBody(enhanceOppSchema), async (req, res) => {
+router.post('/enhance', requireAuth, ownUserIfProvided, validateBody(enhanceOppSchema), async (req, res) => {
   try {
     let {
       userId,
@@ -917,7 +919,7 @@ router.post('/enhance', ownUserIfProvided, validateBody(enhanceOppSchema), async
 });
 
 // POST /api/opportunities/business-ideas - Générer idées d'affaires
-router.post('/business-ideas', ownUserIfProvided, validateBody(businessIdeasSchema), async (req, res) => {
+router.post('/business-ideas', requireAuth, ownUserIfProvided, validateBody(businessIdeasSchema), async (req, res) => {
   try {
     const {
       userId,

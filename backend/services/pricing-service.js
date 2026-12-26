@@ -20,17 +20,20 @@ const DEFAULT_PRICING = {
   // Business & Projets
   initial_analysis: { credits: 25, model: 'gemini-2.0-flash', category: 'business' },
   re_analysis: { credits: 25, model: 'gemini-2.0-flash', category: 'business' },
-  action_plan: { credits: 60, model: 'gemini-2.0-flash', category: 'business' },
-  skill_test: { credits: 35, model: 'gemini-2.0-flash', category: 'business' },
-  custom_training: { credits: 80, model: 'gemini-2.0-flash', category: 'business' },
+  action_plan: { credits: 25, model: 'gemini-2.0-flash', category: 'business' },
+  skill_test: { credits: 30, model: 'gemini-2.0-flash', category: 'business' },
+  custom_training: { credits: 50, model: 'gemini-2.0-flash', category: 'business' },
   business_plan: { credits: 80, model: 'gpt-4.1-mini', category: 'business' },
   motivation_letter: { credits: 15, model: 'gemini-2.0-flash', category: 'business' },
+  actu_resume: { credits: 20, model: 'z-ai/glm-5.3-flash', category: 'content' },
+  actu_synthese: { credits: 30, model: 'z-ai/glm-5.3-flash', category: 'content' },
+  actu_fiche: { credits: 30, model: 'z-ai/glm-5.3-flash', category: 'content' },
   // Visuels IA (Muse Image) — ancre infographie = 40, BP/formation = 2×
   illustration_logo: { credits: 25, model: 'meta/muse-image', category: 'business' },
   illustration_flyer: { credits: 30, model: 'meta/muse-image', category: 'business' },
   illustration_infographic: { credits: 40, model: 'meta/muse-image', category: 'business' },
   sponsored_article: { credits: 50, model: 'gemini-2.0-flash', category: 'business' },
-  generate_document: { credits: 15, model: 'gemini-2.0-flash', category: 'business' },
+  generate_document: { credits: 5, model: 'gemini-2.0-flash', category: 'business' },
 
   // Articles & Contenu
   article_premium: { credits: 1, model: null, category: 'content' },
@@ -111,8 +114,7 @@ async function loadPricingFromDB() {
   try {
     const { data, error } = await supabaseService.supabase
       .from('pricing_config')
-      .select('feature_key, feature_name, credits_cost, ai_model, is_active, category')
-      .eq('is_active', true);
+      .select('feature_key, feature_name, credits_cost, ai_model, is_active, category');
 
     if (error) {
       console.warn('⚠️ Table pricing_config non trouvée, utilisation des valeurs par défaut');

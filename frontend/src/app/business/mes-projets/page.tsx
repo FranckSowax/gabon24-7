@@ -41,6 +41,7 @@ import ProjectCardOnboarding from '@/components/business/ProjectCardOnboarding'
 import CollaborationSection from '@/components/business/CollaborationSection'
 import { BUSINESS_PLAN_SECTIONS } from '@/types/business-plan-questions'
 import { CREDIT_COSTS } from '@/types/business-tracking'
+import { useServicePrices } from '@/lib/service-prices'
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001'
 
@@ -310,6 +311,18 @@ const getActionLabel = (actionType: string | undefined | null): string => {
   return labels[actionType] || actionType.replace(/-/g, ' ').replace(/\b\w/g, l => l.toUpperCase())
 }
 
+// Clé tarifaire du serveur pour chaque action. Les « credits » ci-dessous ne
+// servent que le temps du chargement des tarifs.
+const ACTION_PRICE_KEYS: Record<string, string> = {
+  'business-plan': 'business_plan',
+  infographic: 'illustration_infographic',
+  logo: 'illustration_logo',
+  flyer: 'illustration_flyer',
+  'generate-letter': 'motivation_letter',
+  'skill-test': 'skill_test',
+  'custom-training': 'custom_training',
+}
+
 const QUICK_ACTIONS = [
   {
     id: 'business-plan',
@@ -383,7 +396,7 @@ const QUICK_ACTIONS = [
     useCase: 'Ex : vérifiez si vous maîtrisez la gestion comptable avant de lancer votre boutique.',
     icon: Award,
     color: 'from-[#697357] to-[#4d553e]',
-    credits: 35
+    credits: 30
   },
   {
     id: 'custom-training',
@@ -392,7 +405,7 @@ const QUICK_ACTIONS = [
     useCase: 'Ex : formez-vous en 7 jours sur la fiscalité PME gabonaise avant un rendez-vous avec un financeur.',
     icon: GraduationCap,
     color: 'from-[#8a9576] to-[#697357]',
-    credits: 80
+    credits: 50
   },
   {
     id: 'legal-checklist',
@@ -417,6 +430,7 @@ const QUICK_ACTIONS = [
 ]
 
 export default function MesProjetsPage() {
+  const prices = useServicePrices()
   const router = useRouter()
   const { user, loading: authLoading } = useAuth()
   
@@ -1409,7 +1423,7 @@ export default function MesProjetsPage() {
     // Ouvrir le modal
     setCurrentActionName('Test de Compétences')
     setCurrentActionIcon(<GraduationCap className="w-6 h-6 text-slate-900" />)
-    setCurrentActionCredits(CREDIT_COSTS['skill-test'] || 30)
+    setCurrentActionCredits(prices.skill_test ?? CREDIT_COSTS['skill-test'])
     setAiModalStatus('generating')
     setAiModalProgress(0)
     setAiModalMessage('Analyse de votre projet...')
@@ -1463,7 +1477,7 @@ export default function MesProjetsPage() {
           }
         }),
         timeout: 60000, // 60 secondes pour génération IA
-        retries: 1
+        retries: 0 // service facturé : jamais deux débits pour un clic
       })
       
       setAiModalProgress(60)
@@ -1526,7 +1540,7 @@ export default function MesProjetsPage() {
     // Ouvrir le modal
     setCurrentActionName('Formation Personnalisée')
     setCurrentActionIcon(<Rocket className="w-6 h-6 text-slate-900" />)
-    setCurrentActionCredits(CREDIT_COSTS['custom-training'] || 50)
+    setCurrentActionCredits(prices.custom_training ?? CREDIT_COSTS['custom-training'])
     setAiModalStatus('generating')
     setAiModalProgress(0)
     setAiModalMessage('Analyse de votre profil...')
@@ -1561,7 +1575,7 @@ export default function MesProjetsPage() {
           }
         }),
         timeout: 60000, // 60 secondes pour génération IA
-        retries: 1 // 1 retry pour génération IA
+        retries: 0 // service facturé : jamais deux débits pour un clic
       })
       
       setAiModalProgress(50)
@@ -1715,8 +1729,8 @@ export default function MesProjetsPage() {
               : 0
             aiOption = {
               label: 'Démarrer le Business Plan',
-              credits: 50,
-              description: 'Construction guidée en 10 sections : marché, équipe, finances… Vous pouvez arrêter, reprendre, revenir en arrière pour modifier (chaque modification recoûte des crédits).',
+              credits: prices.business_plan ?? CREDIT_COSTS['business-plan'],
+              description: `Construction guidée en 10 sections, débitées une par une (${Math.max(1, Math.round((prices.business_plan ?? CREDIT_COSTS['business-plan']) / 10))} crédits chacune). Vous pouvez arrêter, reprendre ou modifier ; refaire une section la débite à nouveau.`,
               progressPct: inProgress ? progressPct : (completed ? 100 : 0),
               completed,
               onStart: () => {
@@ -1734,8 +1748,8 @@ export default function MesProjetsPage() {
             const inProgress = paActions.length > 0 && !completed
             aiOption = {
               label: "Démarrer le Plan d'Action",
-              credits: 25,
-              description: 'Construction étape par étape de votre roadmap : 10 actions concrètes avec budget, échéances et KPIs. Vous pouvez reprendre où vous en êtes ou modifier (recoûte des crédits).',
+              credits: prices.action_plan ?? CREDIT_COSTS['action-plan'],
+              description: "Votre feuille de route complète, avec budget, échéances et indicateurs. L'aide à la rédaction de chaque tâche est incluse.",
               progressPct: completed ? 100 : (inProgress ? 50 : 0),
               completed,
               onStart: () => {
@@ -2616,7 +2630,7 @@ export default function MesProjetsPage() {
                       <div className="w-6 h-6 bg-gradient-to-br from-amber-400 to-orange-500 rounded-lg flex items-center justify-center">
                         <Zap className="w-3.5 h-3.5 text-slate-900" />
                       </div>
-                      <span className="text-sm font-semibold text-gray-700">{action.credits} crédits</span>
+                      <span className="text-sm font-semibold text-gray-700">{prices[ACTION_PRICE_KEYS[action.id]] ?? action.credits} crédits</span>
                     </div>
                     {usedCount > 0 && (
                       <div className="flex items-center gap-1.5 text-xs text-[#697357] bg-[#697357]/10 px-2.5 py-1 rounded-full font-medium">
@@ -4349,9 +4363,7 @@ export default function MesProjetsPage() {
 
       const pricingText = training.pricing ? 
         `\n## 💰 Tarification\n\n` +
-        `- **Par module**: ${training.pricing.per_module} crédits/module\n` +
-        `- **Formation complète**: ${training.pricing.full_training} crédits\n` +
-        `- **Économie**: ${training.pricing.savings} crédits\n\n` : ''
+        `- **Formation complète**: ${training.pricing.full_training} crédits\n\n` : ''
 
       const fullContent = 
         `# ${training.title}\n\n` +
@@ -5039,7 +5051,7 @@ export default function MesProjetsPage() {
                         className="flex-1 flex items-center justify-center gap-2 px-6 py-3 bg-gradient-to-r from-[#697357] to-[#4d553e] text-slate-900 font-semibold rounded-xl hover:from-[#4d553e] hover:to-[#3a4030] transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                       >
                         <Send className="w-5 h-5" />
-                        Régénérer
+                        Régénérer ({prices.generate_document ?? 5} crédits)
                       </button>
                     </div>
                   </div>
@@ -5212,8 +5224,6 @@ export default function MesProjetsPage() {
             onClose={() => setIsTrainingModalOpen(false)}
             training={generatedTraining}
             trainingId={generatedTrainingId}
-            userId={user?.id}
-            onNeedsTopUp={() => {}}
           />
         )}
 

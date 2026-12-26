@@ -156,7 +156,7 @@ export default function ProjectChatBot({
           setCostPerMessage(data.creditsUsed)
           setTotalCreditsUsed(prev => prev + data.creditsUsed)
         }
-        if (typeof data.balance === 'number') setRemainingCredits(data.balance)
+        if (typeof data.remainingCredits === 'number') setRemainingCredits(data.remainingCredits)
         onCreditsChange?.() // resynchronise le solde affiché ailleurs (sidebar)
         setInputMessage('')
       } else {

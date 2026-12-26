@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { X, Mail, Building2, User, MapPin, Phone, FileText, Send, Loader2, Sparkles } from 'lucide-react'
+import { useServicePrices } from '@/lib/service-prices'
 
 const LETTER_GEN_STEPS = ['Analyse du destinataire…', 'Structuration du courrier…', 'Rédaction du contenu…', 'Mise en forme…', 'Finalisation…']
 
@@ -37,6 +38,7 @@ const LETTER_PURPOSES = [
 ]
 
 export default function GenerateLetterModal({ isOpen, onClose, project, userId, onSuccess }: GenerateLetterModalProps) {
+  const prices = useServicePrices()
   const [isGenerating, setIsGenerating] = useState(false)
   const [progress, setProgress] = useState(0)
 
@@ -345,8 +347,8 @@ export default function GenerateLetterModal({ isOpen, onClose, project, userId, 
               ) : (
                 <>
                   <Send className="w-4 h-4 sm:w-5 sm:h-5" />
-                  <span className="hidden sm:inline">Générer le courrier</span>
-                  <span className="sm:hidden">Générer</span>
+                  <span className="hidden sm:inline">Générer le courrier ({prices.motivation_letter ?? 15} crédits)</span>
+                  <span className="sm:hidden">Générer ({prices.motivation_letter ?? 15} crédits)</span>
                 </>
               )}
             </button>

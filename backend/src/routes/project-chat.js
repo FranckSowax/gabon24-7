@@ -2,7 +2,7 @@ const express = require('express');
 const { createAiClient, getAiModel } = require('../../services/ai-provider');
 const supabaseService = require('../../supabase-config');
 const aiConfigService = require('../../services/ai-config-service');
-const { checkUserCredits, deductCredits } = require('../../middleware/ai-validation');
+const { bill } = require('../../middleware/bill');
 const pricingService = require('../../services/pricing-service');
 const router = express.Router();
 const { projectParam } = require('../../middleware/project-access');
@@ -41,7 +41,7 @@ if (!openai) {
 }
 
 // Envoyer un message et obtenir réponse
-router.post('/send-message', async (req, res) => {
+router.post('/send-message', bill('chat_message'), async (req, res) => {
   try {
     const { 
       conversationId, 
@@ -68,19 +68,6 @@ router.post('/send-message', async (req, res) => {
 
     const configuredModel = await aiConfigService.getModel('chat_message');
     const creditsNeeded = await pricingService.getServiceCost('chat_message');
-
-    // Vérifier crédits utilisateur avec le nouveau système
-    const creditCheck = await checkUserCredits(userId, 'chat_message');
-
-    if (!creditCheck.allowed) {
-      return res.status(402).json({
-        success: false,
-        error: creditCheck.message || 'Crédits insuffisants',
-        balance: creditCheck.details?.available || 0,
-        required: creditCheck.details?.required || creditsNeeded,
-        missing: creditCheck.details?.missing || 0
-      });
-    }
 
     // Vérifier que le projet existe
     const { data: project, error: projectError } = await supabase
@@ -182,12 +169,11 @@ INSTRUCTIONS:
         temperature: 0.7
       });
 
-      aiResponse = completion.choices[0]?.message?.content || "Désolé, je n'ai pas pu générer de réponse.";
-
-      console.log(`✅ Réponse OpenAI reçue`);
+      aiResponse = completion.choices[0]?.message?.content;
+      if (!aiResponse?.trim()) throw new Error('réponse vide');
     } catch (aiError) {
-      console.error('Erreur appel Kimi:', aiError);
-      aiResponse = "Désolé, je rencontre une difficulté technique. Pouvez-vous reformuler votre question ?";
+      console.error('❌ Conseiller IA :', aiError.message);
+      return res.status(502).json({ success: false, error: "Le conseiller IA ne répond pas pour l'instant. Réessayez dans un instant." });
     }
 
     // Sauvegarder message utilisateur
@@ -234,24 +220,10 @@ INSTRUCTIONS:
       })
       .eq('id', currentConversationId);
 
-    // Débiter crédits utilisateur avec le nouveau système
-    const deductResult = await deductCredits(
-      userId,
-      'chat_message',
-      currentConversationId,
-      { conversationId: currentConversationId, projectId }
-    );
-
-    if (!deductResult.success) {
-      console.error('⚠️ Erreur débit crédits:', deductResult.error);
-    }
-
     res.json({
       success: true,
       conversationId: currentConversationId,
-      message: assistantMessage,
-      creditsUsed: creditsNeeded,
-      balance: deductResult?.newBalance
+      message: assistantMessage
     });
 
   } catch (error) {

@@ -5,6 +5,7 @@
  */
 
 const express = require('express');
+const { bill, priceOf } = require('../middleware/bill');
 const router = express.Router();
 const geminiService = require('../services/gemini-service');
 const supabaseService = require('../supabase-config');
@@ -37,10 +38,11 @@ const saveScoreSchema = z.object({
  * POST /api/skill-test/generate
  * Génère un test de compétence personnalisé
  */
-router.post('/generate', validateBody(generateTestSchema), async (req, res) => {
+router.post('/generate', validateBody(generateTestSchema), bill('skill_test'), async (req, res) => {
   try {
     const {
       userId,
+      projectId = null,
       articleId,
       proposal,
       userContext,
@@ -170,7 +172,7 @@ Retourne UNIQUEMENT un objet JSON valide (pas de texte avant/après) avec cette 
   }
 }
 
-GÉNÈRE MAINTENANT LE TEST COMPLET (10 questions) en JSON UNIQUEMENT.`;
+GÉNÈRE MAINTENANT LE TEST COMPLET (${questionCount} questions) en JSON UNIQUEMENT.`;
 
     // Appel à Gemini 3 Pro (Reasoning + JSON)
     console.log('🤖 Appel Gemini 3 Pro pour génération test...');
@@ -188,6 +190,10 @@ GÉNÈRE MAINTENANT LE TEST COMPLET (10 questions) en JSON UNIQUEMENT.`;
         error: 'Erreur Gemini API',
         message: geminiError.message
       });
+    }
+
+    if (!Array.isArray(test?.questions) || test.questions.length < 5) {
+      return res.status(502).json({ success: false, error: 'Le test généré est incomplet. Réessayez.' });
     }
 
     console.log('✅ Test de compétence généré avec succès');
@@ -213,7 +219,7 @@ GÉNÈRE MAINTENANT LE TEST COMPLET (10 questions) en JSON UNIQUEMENT.`;
         test_data: enrichedTest,
         user_context: userContext,
         difficulty,
-        credits_used: 30
+        credits_used: await priceOf('skill_test')
       })
       .select()
       .single();
@@ -244,7 +250,6 @@ GÉNÈRE MAINTENANT LE TEST COMPLET (10 questions) en JSON UNIQUEMENT.`;
       userId: userId || null,
       serviceName: 'skill-test-generate',
       description: `Test compétence: ${proposal.titre} (${difficulty})`,
-      creditsUsed: 30,
       model: 'gemini-3-pro',
       metadata: { testId: savedTest?.id, difficulty, sector: proposal.secteur, questionCount }
     });
@@ -252,8 +257,7 @@ GÉNÈRE MAINTENANT LE TEST COMPLET (10 questions) en JSON UNIQUEMENT.`;
     res.json({
       success: true,
       test,
-      testId: savedTest?.id,
-      credits_used: 30
+      testId: savedTest?.id
     });
 
   } catch (error) {
@@ -441,7 +445,7 @@ router.delete('/:id', async (req, res) => {
  * POST /api/skill-test/:id/regenerate
  * Regénère un test sur les mêmes bases
  */
-router.post('/:id/regenerate', async (req, res) => {
+router.post('/:id/regenerate', bill('skill_test'), async (req, res) => {
   try {
     const { id } = req.params;
     const { userId } = req.query;
@@ -528,6 +532,10 @@ GÉNÈRE MAINTENANT UN NOUVEAU TEST COMPLET (10 questions) en JSON UNIQUEMENT.`;
       });
     }
 
+    if (!Array.isArray(newTest?.questions) || newTest.questions.length < 5) {
+      return res.status(502).json({ success: false, error: 'Le test généré est incomplet. Réessayez.' });
+    }
+
     // Sauvegarder le nouveau test
     const { data: savedTest, error: saveError } = await supabaseService.supabase
       .from('skill_tests')
@@ -540,7 +548,7 @@ GÉNÈRE MAINTENANT UN NOUVEAU TEST COMPLET (10 questions) en JSON UNIQUEMENT.`;
         budget: originalTest.budget,
         test_data: newTest,
         user_context: originalTest.user_context,
-        credits_used: 30
+        credits_used: await priceOf('skill_test')
       })
       .select()
       .single();
@@ -554,7 +562,6 @@ GÉNÈRE MAINTENANT UN NOUVEAU TEST COMPLET (10 questions) en JSON UNIQUEMENT.`;
       userId: userId || null,
       serviceName: 'skill-test-regenerate',
       description: `Regénération test: ${proposal.titre}`,
-      creditsUsed: 30,
       model: 'gemini-3-pro',
       metadata: { testId: savedTest.id, originalTestId: id, sector: proposal.secteur }
     });
@@ -562,8 +569,7 @@ GÉNÈRE MAINTENANT UN NOUVEAU TEST COMPLET (10 questions) en JSON UNIQUEMENT.`;
     res.json({
       success: true,
       test: newTest,
-      testId: savedTest.id,
-      credits_used: 30
+      testId: savedTest.id
     });
 
   } catch (error) {

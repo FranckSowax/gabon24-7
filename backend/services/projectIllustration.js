@@ -27,7 +27,7 @@ const NEGATIVE_COMMON =
   'no photorealistic human faces, no clutter';
 
 const IMAGES_URL = 'https://openrouter.ai/api/v1/images';
-const UNAVAILABLE = 'La génération de visuels est momentanément indisponible. Aucun crédit n\'a été débité.';
+const UNAVAILABLE = 'La génération de visuels est momentanément indisponible. Vos crédits ont été rendus.';
 
 /** Erreur dont le message peut être montré à l'utilisateur ; le détail reste dans les journaux. */
 function imageError(detail) {

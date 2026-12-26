@@ -2,6 +2,7 @@ const express = require('express');
 const supabaseService = require('../../supabase-config');
 const geminiService = require('../../services/gemini-service');
 const router = express.Router();
+const { bill } = require('../../middleware/bill');
 const { projectParam, assertProjectAccess } = require('../../middleware/project-access');
 
 // Tout :projectId d'URL doit désigner un projet accessible à l'utilisateur.
@@ -189,7 +190,7 @@ router.delete('/:documentId', async (req, res) => {
 });
 
 // Générer un document à partir d'une étape du plan d'action
-router.post('/generate-from-step', async (req, res) => {
+router.post('/generate-from-step', bill('generate_document'), async (req, res) => {
   try {
     const {
       projectId,
@@ -262,6 +263,7 @@ Le document doit être complet, professionnel et directement utilisable par l'en
       systemPrompt: systemMessage,
       temperature: 0.7
     });
+    if (!documentContent?.trim()) throw new Error('Aucun contenu généré. Réessayez.');
 
     // Sauvegarder le document dans la base de données
     const { data: document, error: insertError } = await supabase
@@ -310,7 +312,7 @@ Le document doit être complet, professionnel et directement utilisable par l'en
 });
 
 // Générer une section du business plan
-router.post('/generate-business-plan-section', async (req, res) => {
+router.post('/generate-business-plan-section', bill('business_plan', { share: 10 }), async (req, res) => {
   try {
     const {
       projectId,
@@ -381,6 +383,7 @@ Génère un contenu professionnel de qualité, prêt à être présenté.`;
       systemPrompt: systemMessage,
       temperature: 0.7
     });
+    if (!sectionContent?.trim()) throw new Error('Aucun contenu généré. Réessayez.');
 
     // Sauvegarder la section dans la base de données
     const { data: document, error: insertError } = await supabase
@@ -456,7 +459,7 @@ Génère un contenu professionnel de qualité, prêt à être présenté.`;
 });
 
 // Générer une phase du plan d'action
-router.post('/generate-action-plan-phase', async (req, res) => {
+router.post('/generate-action-plan-phase', bill('action_plan', { share: 5 }), async (req, res) => {
   try {
     const {
       projectId,
@@ -533,6 +536,7 @@ Génère un plan d'action professionnel, prêt à être exécuté au Gabon.`;
       systemPrompt: systemMessage,
       temperature: 0.7
     });
+    if (!phaseContent?.trim()) throw new Error('Aucun contenu généré. Réessayez.');
 
     // Sauvegarder la phase dans la base de données
     const { data: document, error: insertError } = await supabase
@@ -583,8 +587,10 @@ Génère un plan d'action professionnel, prêt à être exécuté au Gabon.`;
   }
 });
 
-// Générer une réponse IA générique (pour checklist plan d'action)
-router.post('/generate-ai-response', async (req, res) => {
+// Générer une réponse IA générique (pour checklist plan d'action).
+// L'aide à la rédaction est incluse ; seule la création du plan complet est facturée.
+const isActionPlan = (req) => req.body?.context === 'action_plan_generation';
+router.post('/generate-ai-response', bill('action_plan', { when: isActionPlan }), async (req, res) => {
   try {
     const { prompt } = req.body;
 
@@ -598,6 +604,15 @@ router.post('/generate-ai-response', async (req, res) => {
     console.log('🤖 Génération réponse IA pour checklist...');
 
     const systemMessage = 'Tu es un consultant en entrepreneuriat spécialisé dans le contexte gabonais. Tu génères des réponses concrètes, structurées et actionnables, adaptées aux réalités du terrain gabonais, en utilisant la devise FCFA.';
+
+    if (isActionPlan(req)) {
+      // Vérifié ici : un plan illisible est remboursé au lieu d'échouer dans le navigateur.
+      const plan = await geminiService.generateJSON(prompt, { systemPrompt: systemMessage, temperature: 0.7 });
+      const valid = Array.isArray(plan?.steps) && plan.steps.length > 0
+        && plan.steps.every((step) => Array.isArray(step?.checklist) && step.checklist.length > 0);
+      if (!valid) throw new Error("Le plan généré est incomplet. Réessayez.");
+      return res.json({ success: true, response: JSON.stringify(plan) });
+    }
 
     const response = await geminiService.generateText(prompt, {
       systemPrompt: systemMessage,

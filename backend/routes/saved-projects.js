@@ -3,6 +3,7 @@
  */
 
 const express = require('express');
+const { charge } = require('../middleware/bill');
 const router = express.Router();
 const supabaseService = require('../supabase-config');
 const { requireAuth } = require('../middleware/auth');
@@ -35,9 +36,6 @@ const updateStepsSchema = z.object({
 const illustrationSchema = z.object({
   kind: z.enum(['logo', 'flyer', 'infographic']),
 }).passthrough();
-
-// Coût en crédits par type d'illustration
-const ILLUSTRATION_CREDITS = { logo: 25, flyer: 30, infographic: 40 };
 
 // Constantes de cache
 const CACHE_TTL = {
@@ -758,11 +756,11 @@ const ILLUSTRATION_LABELS = { logo: 'Logo', flyer: 'Flyer de présentation', inf
  * Le frontend interroge GET .../illustration/:documentId jusqu'au statut 'done'.
  */
 router.post('/:projectId/illustration', requireAuth, validateBody(illustrationSchema), async (req, res) => {
+  let payment = null;
   try {
     const { projectId } = req.params;
     const userId = req.user.id;
     const { kind } = req.body;
-    const cost = ILLUSTRATION_CREDITS[kind] || 20;
 
     // 1. Projet (+ contrôle d'accès)
     const { data: project, error: pErr } = await supabaseService.supabase
@@ -771,6 +769,11 @@ router.post('/:projectId/illustration', requireAuth, validateBody(illustrationSc
     if (project.user_id && project.user_id !== userId) {
       return res.status(403).json({ success: false, error: 'Projet non autorisé' });
     }
+
+    // Débit avant la génération ; remboursé si elle échoue.
+    payment = await charge(userId, `illustration_${kind}`, { referenceId: projectId });
+    if (!payment.ok) return res.status(payment.status).json(payment.body);
+    const cost = payment.cost;
 
     // 2. Créer le document "en génération" (visible dès maintenant)
     const { data: doc, error: insErr } = await supabaseService.supabase
@@ -788,7 +791,8 @@ router.post('/:projectId/illustration', requireAuth, validateBody(illustrationSc
       .select('id').single();
     if (insErr) {
       console.error('❌ Insert project_documents (illustration) échoué:', JSON.stringify({ message: insErr.message, details: insErr.details, hint: insErr.hint, code: insErr.code }));
-      return res.status(500).json({ success: false, error: insErr.message, code: insErr.code, details: insErr.details });
+      await payment.refund();
+      return res.status(500).json({ success: false, error: "Le visuel n'a pas pu être lancé. Vos crédits ont été rendus." });
     }
     const documentId = doc.id;
 
@@ -797,6 +801,7 @@ router.post('/:projectId/illustration', requireAuth, validateBody(illustrationSc
 
     // 4. Génération en arrière-plan (ne bloque pas la réponse)
     (async () => {
+      let delivered = false;
       try {
         const { data: ctxDocs } = await supabaseService.supabase
           .from('project_documents')
@@ -827,6 +832,7 @@ router.post('/:projectId/illustration', requireAuth, validateBody(illustrationSc
             metadata: { is_image: true, kind, status: 'done', storage_path: path, bucket: 'due-diligence', image_url: imageUrl, prompt: promptJson },
           })
           .eq('id', documentId);
+        delivered = true;
 
         // Infographie → pièce du dossier (nécessite doc_type 'illustration' autorisé en base)
         if (kind === 'infographic') {
@@ -839,20 +845,6 @@ router.post('/:projectId/illustration', requireAuth, validateBody(illustrationSc
             })
             .then(() => {}, (e) => console.warn('⚠️ due_diligence illustration (contrainte doc_type ?):', e.message));
         }
-
-        // Décompte crédits : solde utilisateur (user_credits via RPC) + compteur projet
-        try {
-          const creditManager = require('../services/credit-manager-premium');
-          const r = await creditManager.consumeCredits(
-            userId,
-            `illustration-${kind}`,
-            cost,
-            `Génération ${ILLUSTRATION_LABELS[kind] || kind}`,
-            documentId,
-            { kind, project_id: projectId }
-          );
-          if (!r?.success) console.warn('⚠️ consumeCredits illustration:', r?.error);
-        } catch (e) { console.warn('⚠️ consumeCredits illustration:', e.message); }
 
         const current = project.total_credits_used || 0;
         await supabaseService.supabase
@@ -870,6 +862,7 @@ router.post('/:projectId/illustration', requireAuth, validateBody(illustrationSc
         console.log(`🎨 [illustration] ${kind} terminé → ${path}`);
       } catch (e) {
         console.error('❌ [illustration] échec génération (bg):', e.message);
+        if (!delivered) await payment.refund().catch((err) => console.error('❌ REMBOURSEMENT ÉCHOUÉ (visuel)', err.message));
         await supabaseService.supabase
           .from('project_documents')
           .update({ metadata: { is_image: true, kind, status: 'error', error: String(e.message || 'Erreur').slice(0, 300) } })

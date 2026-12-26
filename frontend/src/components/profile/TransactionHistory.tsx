@@ -29,7 +29,7 @@ function formatServiceName(serviceName?: string, description?: string): string {
 interface CreditTransaction {
   id: string
   user_id: string
-  type: string // 'purchase' | 'consumption' | 'subscription' | 'bonus' | 'refund' | 'expiry'
+  type: string // 'purchase' | 'consume' | 'subscription' | 'bonus' | 'refund' | 'expiry'
   amount: number // positive for credits in, negative for credits out
   description?: string
   service_name?: string
@@ -114,7 +114,7 @@ export default function TransactionHistory({ userId }: TransactionHistoryProps) 
       // Map credit_transactions
       if (creditResult.status === 'fulfilled' && creditResult.value.data) {
         (creditResult.value.data as CreditTransaction[]).forEach(t => {
-          const isDebit = t.amount < 0 || t.type === 'consumption'
+          const isDebit = t.amount < 0 || t.type === 'consume' || t.type === 'consumption'
           allTransactions.push({
             id: t.id,
             type: t.type,
@@ -223,7 +223,7 @@ export default function TransactionHistory({ userId }: TransactionHistoryProps) 
 
       if (data && data.length > 0) {
         const stats = data.reduce((acc: { creditsUsed: number, creditsPurchased: number, totalSpent: number }, t: any) => {
-          if (t.type === 'consumption') {
+          if (t.type === 'consume') {
             acc.creditsUsed += Math.abs(t.amount || 0)
           } else if (['purchase', 'subscription', 'bonus'].includes(t.type)) {
             acc.creditsPurchased += Math.abs(t.amount || 0)
@@ -243,7 +243,7 @@ export default function TransactionHistory({ userId }: TransactionHistoryProps) 
 
   const filteredTransactions = transactions.filter(t => {
     if (filter === 'all') return true
-    if (filter === 'credits') return ['purchase', 'consumption', 'bonus', 'refund'].includes(t.type)
+    if (filter === 'credits') return ['purchase', 'consume', 'consumption', 'bonus', 'refund'].includes(t.type)
     if (filter === 'subscriptions') return t.type === 'subscription'
     return true
   })

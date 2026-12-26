@@ -4,6 +4,7 @@ const supabaseService = require('../supabase-config');
 const geminiService = require('../services/gemini-service');
 const { trackAIUsage } = require('../utils/track-ai-usage');
 const { requireAuth } = require('../middleware/auth');
+const { bill } = require('../middleware/bill');
 
 // Utiliser le client Supabase partagé avec toutes les configurations
 const supabase = supabaseService.supabase;
@@ -28,7 +29,7 @@ router.use(requireAuth);
  * POST /api/generate-letter
  * Génère un courrier professionnel adapté au destinataire et au contexte
  */
-router.post('/', validateBody(generateLetterSchema), async (req, res) => {
+router.post('/', validateBody(generateLetterSchema), bill('motivation_letter'), async (req, res) => {
   try {
     const {
       userId,
@@ -114,6 +115,8 @@ Le ton doit être professionnel mais cordial, en utilisant les formules de polit
 Structure toujours le courrier avec : en-tête (coordonnées), objet, corps du texte, formule de politesse, signature.`,
       temperature: 0.7
     });
+
+    if (!generatedContent?.trim()) throw new Error('Aucun contenu généré');
 
     const tokensUsed = Math.ceil(generatedContent.length / 4); // Estimation approximative
 

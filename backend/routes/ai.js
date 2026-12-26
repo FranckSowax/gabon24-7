@@ -9,8 +9,7 @@ const supabaseService = require('../supabase-config');
 const { processAIRequest, deductCredits } = require('../middleware/ai-validation');
 const pricingService = require('../services/pricing-service');
 const { trackAIUsage } = require('../utils/track-ai-usage');
-
-const DOCUMENT_CREDIT_COST = 3;
+const { bill, priceOf } = require('../middleware/bill');
 
 // ==================== SCHÉMAS DE VALIDATION ====================
 
@@ -47,7 +46,7 @@ const analyzeTextSchema = z.object({
 });
 
 const regenerateDocSchema = z.object({
-  prompt: z.string().min(1, 'prompt requis').max(5000),
+  prompt: z.string().min(1, 'prompt requis').max(40000),
 });
 
 const generateDocumentSchema = z.object({
@@ -239,7 +238,7 @@ router.post('/analyze-sentiment', requireAuth, validateBody(analyzeTextSchema), 
 
 // POST /api/ai/regenerate-document - Régénérer un document
 // 🔒 SÉCURISÉ: Authentification + validation des inputs
-router.post('/regenerate-document', requireAuth, validateBody(regenerateDocSchema), async (req, res) => {
+router.post('/regenerate-document', requireAuth, validateBody(regenerateDocSchema), bill('generate_document'), async (req, res) => {
   try {
     if (!aiService.isConfigured()) {
       return res.status(503).json({
@@ -252,13 +251,13 @@ router.post('/regenerate-document', requireAuth, validateBody(regenerateDocSchem
     console.log('🔄 Demande de régénération de document...');
     const userId = req.user.id;
     const content = await aiService.regenerateDocument(prompt);
+    if (!content?.trim()) throw new Error('Aucun contenu généré');
 
     // Track AI usage
     await trackAIUsage({
       userId: userId || null,
       serviceName: 'regenerate-document',
       description: 'Régénération document IA',
-      creditsUsed: 0,
       metadata: { promptLength: prompt.length }
     });
 
@@ -278,7 +277,7 @@ router.post('/regenerate-document', requireAuth, validateBody(regenerateDocSchem
 
 // POST /api/ai/generate-document - Générer un document adapté à une tâche
 // 🔒 SÉCURISÉ: Authentification + validation des inputs + déduction de crédits
-router.post('/generate-document', requireAuth, validateBody(generateDocumentSchema), async (req, res) => {
+router.post('/generate-document', requireAuth, validateBody(generateDocumentSchema), bill('generate_document'), async (req, res) => {
   try {
     const {
       projectId,
@@ -292,25 +291,6 @@ router.post('/generate-document', requireAuth, validateBody(generateDocumentSche
     const userId = req.user.id; // jamais le compte envoyé par le navigateur
 
     console.log(`📄 Génération document "${documentType}" pour projet ${projectId}`);
-
-    // 1. Vérifier les crédits de l'utilisateur
-    const { data: userData, error: userError } = await supabaseService.supabase
-      .from('user_credits')
-      .select('credits')
-      .eq('user_id', userId)
-      .single();
-
-    if (userError && userError.code !== 'PGRST116') {
-      throw new Error('Erreur lors de la vérification des crédits');
-    }
-
-    const currentCredits = userData?.credits || 0;
-    if (currentCredits < DOCUMENT_CREDIT_COST) {
-      return res.status(402).json({
-        success: false,
-        error: `Crédits insuffisants. Vous avez ${currentCredits} crédits, il en faut ${DOCUMENT_CREDIT_COST}.`
-      });
-    }
 
     // 2. Construire le prompt pour la génération du document
     const prompt = `Tu es un expert en rédaction de documents professionnels pour les entrepreneurs au Gabon.
@@ -399,43 +379,24 @@ Génère le document complet en format Markdown avec une structure claire.`;
           document_url: urlData.signedUrl,
           task_description: taskDescription,
           step_title: stepTitle,
-          credits_used: DOCUMENT_CREDIT_COST
+          credits_used: await priceOf('generate_document')
         }
       });
-
-    // 8. Déduire les crédits
-    if (userData) {
-      await supabaseService.supabase
-        .from('user_credits')
-        .update({ credits: currentCredits - DOCUMENT_CREDIT_COST })
-        .eq('user_id', userId);
-    } else {
-      // Créer l'entrée si elle n'existe pas
-      await supabaseService.supabase
-        .from('user_credits')
-        .insert({
-          user_id: userId,
-          credits: -DOCUMENT_CREDIT_COST
-        });
-    }
 
     // 9. Track AI usage
     await trackAIUsage({
       userId,
       serviceName: 'generate-document',
       description: `Génération document: ${documentType}`,
-      creditsUsed: DOCUMENT_CREDIT_COST,
       metadata: { projectId, documentType, documentName }
     });
 
-    console.log(`✅ Document "${documentName}" généré avec succès (${DOCUMENT_CREDIT_COST} crédits)`);
+    console.log(`✅ Document "${documentName}" généré avec succès`);
 
     res.json({
       success: true,
       documentName,
-      documentUrl: urlData.signedUrl,
-      creditsUsed: DOCUMENT_CREDIT_COST,
-      remainingCredits: currentCredits - DOCUMENT_CREDIT_COST
+      documentUrl: urlData.signedUrl
     });
 
   } catch (error) {

@@ -9,6 +9,7 @@ import {
 } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { ACTION_PLAN_STEPS, ChecklistItem } from '@/types/action-plan-checklist'
+import { useServicePrices } from '@/lib/service-prices'
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001'
 
@@ -41,6 +42,7 @@ export default function ActionPlanChecklistModal({
   projectData
 }: ActionPlanChecklistModalProps) {
   // Using singleton supabase from @/lib/supabase
+  const prices = useServicePrices()
   const [checklistId, setChecklistId] = useState<string | null>(null)
   const [itemStates, setItemStates] = useState<{[key: string]: ChecklistItemState}>({})
   // Ref toujours à jour pour éviter les closures périmées dans les sauvegardes
@@ -289,7 +291,7 @@ IMPORTANT:
     }
   }
 
-  // Génération de document avec IA (coût: 5 crédits)
+  // Génération de document avec IA
   const handleGenerateDocument = async (itemId: string, documentType: string, taskDescription: string) => {
     if (!checklistId) return
 
@@ -340,7 +342,7 @@ IMPORTANT:
 
       await saveItemToDatabase(itemId, nextGen)
 
-      alert(`✅ Document "${data.documentName}" généré avec succès!\n\n💰 5 crédits utilisés\n📁 Disponible dans votre bibliothèque`)
+      alert(`✅ Document "${data.documentName}" généré avec succès!\n\n💰 ${data.creditsUsed ?? 5} crédits utilisés\n📁 Disponible dans votre bibliothèque`)
     } catch (error) {
       console.error('Erreur génération document:', error)
       alert(`❌ Erreur: ${error instanceof Error ? error.message : 'Erreur lors de la génération du document'}`)
@@ -662,7 +664,7 @@ IMPORTANT:
                                         <span className="text-sm font-medium text-[#697357]">
                                           Générer le document avec IA
                                         </span>
-                                        <span className="text-xs text-[#8a9576] ml-1">(5 crédits)</span>
+                                        <span className="text-xs text-[#8a9576] ml-1">({prices.generate_document ?? 5} crédits)</span>
                                       </>
                                     )}
                                   </button>

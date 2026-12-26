@@ -1000,8 +1000,6 @@ export default function MobileOpportunityAnalyzer({
         onClose={() => setIsTrainingModalOpen(false)}
         training={generatedTraining}
         trainingId={generatedTrainingId}
-        userId={assuredUserId || user?.id}
-        onNeedsTopUp={() => setShowTopUpModal(true)}
       />
     </div>
   );

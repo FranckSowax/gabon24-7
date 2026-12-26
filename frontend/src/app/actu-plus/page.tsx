@@ -12,30 +12,34 @@ import { Check, ChevronRight, Layers, ListChecks, Newspaper, Sparkles, Wand2, Ex
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import HowItWorksSlider from '@/components/common/HowItWorksSlider'
+import { useServicePrices } from '@/lib/service-prices'
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001'
 
 // Services disponibles (alignés avec la fonction Netlify actu-plus.js)
-const SERVICES: { key: string; label: string; description: string; credits: number; icon: any }[] = [
+const SERVICES: { key: string; label: string; description: string; price: string; credits: number; icon: any }[] = [
   {
     key: 'resume_journalistique',
     label: 'Résumé journalistique',
     description: 'Résumé prêt à publier en 2–4 paragraphes (≤300 mots). Neutralité et attribution sobre des sources.',
-    credits: 2,
+    price: 'actu_resume',
+    credits: 20,
     icon: Newspaper
   },
   {
     key: 'synthese_recherche',
     label: 'Synthèse de recherche',
     description: 'Synthèse structurée ≤600 mots: Contexte, Faits, Divergences, Enjeux, Bibliographie (sources fournies).',
-    credits: 3,
+    price: 'actu_synthese',
+    credits: 30,
     icon: Layers
   },
   {
     key: 'fiche_actualites',
     label: "Fiche d'actualités",
     description: "Fiche en 6 sections: Contexte, Faits (puces), Chronologie, Acteurs, Impacts, À suivre.",
-    credits: 3,
+    price: 'actu_fiche',
+    credits: 30,
     icon: ListChecks
   }
 ]
@@ -78,6 +82,7 @@ interface ArticleLite {
 export default function ActuPlusPage() {
   const { user, subscriptionPlan, subscriptionLoading, loading } = useAuth()
   const router = useRouter()
+  const prices = useServicePrices()
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
   const [step, setStep] = useState<'intro' | 'compose' | 'result'>('intro')
 
@@ -304,7 +309,7 @@ export default function ActuPlusPage() {
                           <s.icon className="w-6 h-6 text-white" />
                         </div>
                         <div className="font-semibold text-gray-900">{s.label}</div>
-                        <div className="text-xs text-gray-600 mt-1">{s.credits * 10} crédit{s.credits * 10 > 1 ? 's' : ''}</div>
+                        <div className="text-xs text-gray-600 mt-1">{prices[s.price] ?? s.credits} crédits</div>
                       </div>
                     </button>
                   ))}
@@ -373,7 +378,7 @@ export default function ActuPlusPage() {
                                 <s.icon className="w-5 h-5 text-orange-600" />
                                 <span className="font-semibold text-gray-900">{s.label}</span>
                               </div>
-                              <span className="text-xs font-semibold text-orange-700 bg-orange-200 px-2.5 py-1 rounded-full">{s.credits * 10} crédit{s.credits * 10 > 1 ? 's' : ''}</span>
+                              <span className="text-xs font-semibold text-orange-700 bg-orange-200 px-2.5 py-1 rounded-full">{prices[s.price] ?? s.credits} crédits</span>
                             </div>
                             <p className="text-xs sm:text-sm text-gray-600 mt-1.5 sm:mt-2 leading-relaxed">{s.description}</p>
                           </div>
@@ -551,7 +556,7 @@ export default function ActuPlusPage() {
                       <div className="text-xs sm:text-sm text-gray-600">
                         <span className="font-semibold">Coût total: </span>
                         <span className="text-orange-700 font-semibold text-base">
-                          {selectedService.credits * 10} crédit{(selectedService.credits * 10) > 1 ? 's' : ''}
+                          {prices[selectedService.price] ?? selectedService.credits} crédits
                         </span>
                       </div>
                       <button 
