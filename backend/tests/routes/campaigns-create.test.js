@@ -124,13 +124,13 @@ describe('POST /api/campaigns — campagne à la carte', () => {
 
     expect(res.status).toBe(201);
     expect(res.body.success).toBe(true);
-    expect(res.body.price).toBe(50000);
+    expect(res.body.price).toBe(150000);
     expect(mockState.inserted.campaigns).toHaveLength(1);
     expect(mockState.inserted.campaigns[0]).toMatchObject({
       user_id: USER,
       campaign_type: 'banner-home',
       name: 'Soldes de fin d\'année',
-      budget: 50000,
+      budget: 150000,
       status: 'pending',
       payment_status: 'pending',
       duration_days: 7,
@@ -155,7 +155,7 @@ describe('POST /api/campaigns — campagne à la carte', () => {
     expect(res.status).toBe(201);
     const row = mockState.inserted.campaigns[0];
     expect(row).toMatchObject({
-      budget: 50000,
+      budget: 150000,
       status: 'pending',
       user_id: USER,
       payment_status: 'pending',
@@ -167,11 +167,11 @@ describe('POST /api/campaigns — campagne à la carte', () => {
   });
 
   it.each([
-    ['banner-home', 30, false, 160000],
-    ['banner-home', 7, true, 100000],
-    ['banner-feed', 14, false, 162000],
-    ['video-home', 14, true, 1155000],
-    ['article-trending', 21, false, 675000],
+    ['banner-home', 30, false, 600000],
+    ['banner-home', 7, true, 200000],
+    ['banner-feed', 14, false, 160000],
+    ['video-home', 14, true, 1100000],
+    ['article-trending', 21, false, 900000],
   ])('%s, %i jours, création=%s : %i FCFA', async (campaign_type, duration_days, design_request, price) => {
     const res = await post(validBody({ campaign_type, duration_days, design_request }));
 
@@ -184,7 +184,7 @@ describe('POST /api/campaigns — campagne à la carte', () => {
     const res = await post(validBody({ campaign_type: 'article-trending', request_creation: true }));
 
     expect(res.status).toBe(201);
-    expect(mockState.inserted.campaigns[0].budget).toBe(400000);
+    expect(mockState.inserted.campaigns[0].budget).toBe(450000);
     expect(mockState.inserted.campaigns[0].design_request).toBe(true);
   });
 

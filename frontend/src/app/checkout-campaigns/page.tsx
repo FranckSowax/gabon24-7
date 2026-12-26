@@ -17,6 +17,7 @@ import {
   setCartItemCampaignId,
   type CartItem
 } from '@/lib/cart'
+import { MAX_ONLINE_PAYMENT } from '@/lib/campaign-pricing'
 
 export const dynamic = 'force-dynamic'
 
@@ -437,14 +438,23 @@ export default function CheckoutCampaignsPage() {
                     <span className="font-semibold">{formatPrice(total)}</span>
                   </div>
                   <div className="flex justify-between items-center text-lg font-bold">
-                    <span>Total</span>
+                    <span>Total hors taxes</span>
                     <span className="text-orange-600">{formatPrice(total)}</span>
                   </div>
                 </div>
 
+                {total > MAX_ONLINE_PAYMENT && (
+                  <p className="mb-4 rounded-lg border border-orange-200 bg-orange-50 p-3 text-sm text-gray-700">
+                    Le paiement en ligne est limité à {formatPrice(MAX_ONLINE_PAYMENT)}. Pour ce montant, écrivez à{' '}
+                    <a href="mailto:contact@gaboninsight.com?subject=R%C3%A8glement%20d%27une%20campagne" className="font-semibold text-orange-600 underline">
+                      contact@gaboninsight.com
+                    </a>.
+                  </p>
+                )}
+
                 <button
                   onClick={handlePayment}
-                  disabled={loading}
+                  disabled={loading || total > MAX_ONLINE_PAYMENT}
                   className="w-full bg-gradient-to-r from-orange-500 to-red-500 text-white py-4 rounded-lg hover:from-orange-600 hover:to-red-600 font-semibold disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 transition-all shadow-lg"
                 >
                   {loading ? (

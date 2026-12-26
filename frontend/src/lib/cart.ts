@@ -3,6 +3,8 @@
  * Stockage localStorage avec fonctions CRUD
  */
 
+import { CAMPAIGN_PRICING, getCampaignPrice } from '@/lib/campaign-pricing'
+
 export interface CartItem {
   id: string
   campaign_type: 'banner-home' | 'banner-feed' | 'video-home' | 'article-trending'
@@ -42,6 +44,17 @@ export interface CartItem {
 const CART_STORAGE_KEY = 'gabon-insight-cart'
 
 /**
+ * Prix actuel d'un article du panier. Un panier rempli avant un changement de
+ * tarif garde l'ancien montant : le serveur refuserait alors le paiement.
+ */
+function withCurrentPrice(item: CartItem): CartItem {
+  if (!CAMPAIGN_PRICING[item.campaign_type]) return item
+  const details = item.details as CartItem['details'] & { request_creation?: boolean }
+  const creation = details?.design_request === true || details?.request_creation === true
+  return { ...item, budget: getCampaignPrice(item.campaign_type, item.duration_days, creation) }
+}
+
+/**
  * Récupérer le panier depuis localStorage
  */
 export function getCart(): CartItem[] {
@@ -49,7 +62,7 @@ export function getCart(): CartItem[] {
   
   try {
     const cart = localStorage.getItem(CART_STORAGE_KEY)
-    return cart ? JSON.parse(cart) : []
+    return cart ? (JSON.parse(cart) as CartItem[]).map(withCurrentPrice) : []
   } catch (error) {
     console.error('Erreur lecture panier:', error)
     return []

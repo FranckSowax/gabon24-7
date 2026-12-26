@@ -1,9 +1,13 @@
 /**
  * Grille tarifaire des campagnes : le prix est calculé par le serveur.
- * Valeurs validées le 2026-11-14 (prix des listes déroulantes à l'achat).
+ * Prix à la semaine validés le 2026-12-26, sans remise de durée.
  */
 
+const fs = require('fs');
+const path = require('path');
+const ts = require('typescript');
 const {
+  CAMPAIGN_PRICING,
   computeCampaignPrice,
   normalizeCampaignType,
   CAMPAIGN_TYPES,
@@ -12,10 +16,10 @@ const {
 
 describe('computeCampaignPrice', () => {
   it.each([
-    ['banner-home', 7, 50000], ['banner-home', 14, 90000], ['banner-home', 21, 130000], ['banner-home', 30, 160000],
-    ['banner-feed', 7, 85000], ['banner-feed', 14, 162000], ['banner-feed', 21, 229500], ['banner-feed', 30, 306000],
-    ['video-home', 7, 450000], ['video-home', 14, 855000], ['video-home', 21, 1215000], ['video-home', 30, 1620000],
-    ['article-trending', 7, 250000], ['article-trending', 14, 475000], ['article-trending', 21, 675000], ['article-trending', 30, 900000],
+    ['banner-home', 7, 150000], ['banner-home', 14, 300000], ['banner-home', 21, 450000], ['banner-home', 30, 600000],
+    ['banner-feed', 7, 80000], ['banner-feed', 14, 160000], ['banner-feed', 21, 240000], ['banner-feed', 30, 320000],
+    ['video-home', 7, 400000], ['video-home', 14, 800000], ['video-home', 21, 1200000], ['video-home', 30, 1600000],
+    ['article-trending', 7, 300000], ['article-trending', 14, 600000], ['article-trending', 21, 900000], ['article-trending', 30, 1200000],
   ])('%s sur %i jours = %i FCFA', (campaign_type, duration_days, price) => {
     expect(computeCampaignPrice({ campaign_type, duration_days })).toEqual({ ok: true, price, base: price, creation: 0 });
   });
@@ -41,7 +45,7 @@ describe('computeCampaignPrice', () => {
   });
 
   it('accepte l\'ancienne écriture avec soulignés et une durée en texte', () => {
-    expect(computeCampaignPrice({ campaign_type: 'banner_home', duration_days: '14' }).price).toBe(90000);
+    expect(computeCampaignPrice({ campaign_type: 'banner_home', duration_days: '14' }).price).toBe(300000);
     expect(normalizeCampaignType('Video_Home')).toBe('video-home');
   });
 
@@ -60,6 +64,17 @@ describe('computeCampaignPrice', () => {
 
     expect(result.ok).toBe(false);
     expect(result.price).toBeUndefined();
+  });
+
+  it('la copie de l\'interface a exactement les mêmes prix', () => {
+    const file = path.join(__dirname, '../../../frontend/src/lib/campaign-pricing.ts');
+    const { outputText } = ts.transpileModule(fs.readFileSync(file, 'utf8'), {
+      compilerOptions: { module: ts.ModuleKind.CommonJS },
+    });
+    const copy = { exports: {} };
+    new Function('module', 'exports', outputText)(copy, copy.exports);
+
+    expect(copy.exports.CAMPAIGN_PRICING).toEqual(CAMPAIGN_PRICING);
   });
 
   it('expose les types et durées proposés', () => {

@@ -6,7 +6,7 @@ import { X, ArrowLeft, Check, Image as ImageIcon, Loader2 } from 'lucide-react'
 import Header from '@/components/layout/Header'
 import Sidebar from '@/components/layout/Sidebar'
 import { useAuth } from '@/contexts/AuthContext'
-import { getCampaignPrice } from '@/lib/campaign-pricing'
+import { formatFcfa, getCampaignPrice, getDurationOptions } from '@/lib/campaign-pricing'
 import axios from '@/lib/axios'
 import { addToCart } from '@/lib/cart'
 
@@ -153,7 +153,7 @@ export default function BannerFeedPage() {
       // Paiement obligatoire : la campagne est créée au moment du paiement,
       // depuis le panier, comme pour la vidéo et l'article sponsorisé.
       const goToCheckout = confirm(
-        `✅ Campagne ajoutée au panier!\n\nMontant: ${totalBudget.toLocaleString()} FCFA\n\nVoulez-vous procéder au paiement maintenant?`
+        `✅ Campagne ajoutée au panier!\n\nMontant: ${formatFcfa(totalBudget)} hors taxes\n\nVoulez-vous procéder au paiement maintenant?`
       )
 
       if (goToCheckout) {
@@ -200,7 +200,7 @@ export default function BannerFeedPage() {
               </div>
               <div>
                 <h1 className="text-3xl font-bold text-gray-900">Bannière Feed Articles</h1>
-                <p className="text-gray-600">3 visuels rotatifs - Offre spéciale: 85,000 FCFA/semaine</p>
+                <p className="text-gray-600">Dans le fil d'actualité - {formatFcfa(getCampaignPrice('banner-feed', 7))} HT par semaine</p>
               </div>
             </div>
           </div>
@@ -263,10 +263,9 @@ export default function BannerFeedPage() {
                     onChange={(e) => setFormData({ ...formData, durationDays: parseInt(e.target.value) })}
                     className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                   >
-                    <option value="7">1 semaine - 85,000 FCFA (au lieu de 150,000)</option>
-                    <option value="14">2 semaines - 162,000 FCFA (au lieu de 300,000)</option>
-                    <option value="21">3 semaines - 229,500 FCFA (au lieu de 450,000)</option>
-                    <option value="30">1 mois - 306,000 FCFA (au lieu de 600,000)</option>
+                    {getDurationOptions('banner-feed').map(({ days, label, price }) => (
+                      <option key={days} value={days}>{label} ({formatFcfa(price)} HT)</option>
+                    ))}
                   </select>
                 </div>
               </div>
@@ -284,7 +283,7 @@ export default function BannerFeedPage() {
                 />
                 <div className="flex-1">
                   <label htmlFor="designRequest" className="block text-sm font-semibold text-gray-900 mb-1 cursor-pointer">
-                    ✨ Créer le design pour moi (Inclus dans l'offre!)
+                    ✨ Créer le design pour moi (inclus dans le prix)
                   </label>
                   <p className="text-sm text-gray-700 mb-3">
                     Notre équipe créera 2 bannières optimisées : 📱 Mobile (800x500px) et 🖥️ Desktop (1200x400px)

@@ -8,7 +8,7 @@ import Sidebar from '@/components/layout/Sidebar'
 import { useAuth } from '@/contexts/AuthContext'
 import AvailabilityChecker from '@/components/campaigns/AvailabilityChecker'
 import { addToCart } from '@/lib/cart'
-import { getCampaignPrice } from '@/lib/campaign-pricing'
+import { CAMPAIGN_PRICING, formatFcfa, getCampaignPrice, getDurationOptions } from '@/lib/campaign-pricing'
 
 export default function VideoHomePage() {
   const router = useRouter()
@@ -151,7 +151,7 @@ export default function VideoHomePage() {
       
       // Afficher confirmation
       const goToCheckout = confirm(
-        `✅ Campagne ajoutée au panier!\n\nMontant: ${totalBudget.toLocaleString()} FCFA\n\nVoulez-vous procéder au paiement maintenant?`
+        `✅ Campagne ajoutée au panier!\n\nMontant: ${formatFcfa(totalBudget)} hors taxes\n\nVoulez-vous procéder au paiement maintenant?`
       )
 
       if (goToCheckout) {
@@ -194,7 +194,7 @@ export default function VideoHomePage() {
               </div>
               <div>
                 <h1 className="text-3xl font-bold text-gray-900">Vidéo Home</h1>
-                <p className="text-gray-600">Vidéo publicitaire pop-up au lancement - 450,000 FCFA/semaine</p>
+                <p className="text-gray-600">En plein écran à l'ouverture de l'accueil - {formatFcfa(getCampaignPrice('video-home', 7))} HT par semaine</p>
               </div>
             </div>
           </div>
@@ -271,10 +271,9 @@ export default function VideoHomePage() {
                     onChange={(e) => setFormData({ ...formData, durationDays: parseInt(e.target.value) })}
                     className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                   >
-                    <option value="7">1 semaine (450,000 FCFA)</option>
-                    <option value="14">2 semaines (855,000 FCFA)</option>
-                    <option value="21">3 semaines (1,215,000 FCFA)</option>
-                    <option value="30">1 mois (1,620,000 FCFA)</option>
+                    {getDurationOptions('video-home').map(({ days, label, price }) => (
+                      <option key={days} value={days}>{label} ({formatFcfa(price)} HT)</option>
+                    ))}
                   </select>
                 </div>
 
@@ -319,7 +318,7 @@ export default function VideoHomePage() {
                 />
                 <div className="flex-1">
                   <label htmlFor="designRequest" className="block text-sm font-semibold text-gray-900 mb-1 cursor-pointer">
-                    ✨ Créer la vidéo pour moi (+300,000 FCFA)
+                    ✨ Créer la vidéo pour moi (+{formatFcfa(CAMPAIGN_PRICING['video-home'].creation)} HT)
                   </label>
                   <p className="text-sm text-gray-700 mb-3">
                     Notre équipe créera une vidéo publicitaire professionnelle optimisée pour modal (montage, motion design, animations, voix-off)
