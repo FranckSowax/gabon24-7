@@ -2,10 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  AlertTriangle, CalendarClock, Copy, ExternalLink, Loader2, Mail, Plus, RefreshCw, Search, Target, Upload, X,
+  AlertTriangle, CalendarClock, Copy, ExternalLink, Loader2, Mail, Plus, Printer, RefreshCw, Search, Target, Upload, X,
 } from 'lucide-react'
 import { adminApi } from '@/lib/admin-api'
 import ProspectEmailTools from '@/components/admin/ProspectEmailTools'
+import ProspectLetterTools from '@/components/admin/ProspectLetterTools'
+import { LOGO_PATH } from '@/lib/prospect-email'
+import { isLetterReady, printLetters } from '@/lib/prospect-letter'
 
 interface Prospect {
   id: string
@@ -33,6 +36,10 @@ interface Prospect {
   decideur_poste: string | null
   decideur_linkedin: string | null
   decideur_note: string | null
+  courrier_destinataire: string | null
+  courrier_source: string | null
+  courrier_objet: string | null
+  courrier_texte: string | null
   historique: { date: string; de: string | null; vers: string }[]
 }
 
@@ -44,6 +51,7 @@ const FIELDS: EditableField[] = [
   'lien_contact', 'note_sur_10', 'statut', 'dernier_contact', 'prochaine_action', 'date_action', 'remarque',
   'site_web', 'medias_vus', 'emplacement', 'email_objet', 'email_texte',
   'decideur_nom', 'decideur_poste', 'decideur_linkedin', 'decideur_note',
+  'courrier_destinataire', 'courrier_source', 'courrier_objet', 'courrier_texte',
 ]
 
 const STATUS_STYLE: Record<string, string> = {
@@ -136,6 +144,19 @@ export default function ProspectionPage() {
         || a.entreprise.localeCompare(b.entreprise, 'fr'))
   }, [prospects, search, filter])
 
+  const letters = visible
+    .filter((p) => !['perdu', 'ne pas contacter'].includes(p.statut) && p.courrier_source)
+    .map((p) => ({ recipient: p.courrier_destinataire ?? '', subject: p.courrier_objet ?? '', text: p.courrier_texte ?? '' }))
+    .filter(isLetterReady)
+  const printAll = () => {
+    setError(null)
+    try {
+      printLetters(letters, { logo: window.location.origin + LOGO_PATH, title: `Courriers Gabon Insight ${today()}` })
+    } catch (e) {
+      setError((e as Error).message)
+    }
+  }
+
   const count = (status: string) => prospects.filter((p) => p.statut === status).length
   const filters = [
     { key: 'tous', label: 'Tous', total: prospects.length },
@@ -202,9 +223,16 @@ export default function ProspectionPage() {
         ))}
       </div>
 
-      <div className="relative mb-4 max-w-md">
-        <Search className="absolute left-3 top-2.5 h-4 w-4 text-gray-400" />
-        <input value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Rechercher un prospect" placeholder="Entreprise, secteur, média…" className={`${INPUT} pl-9`} />
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <div className="relative w-full max-w-md">
+          <Search className="absolute left-3 top-2.5 h-4 w-4 text-gray-400" />
+          <input value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Rechercher un prospect" placeholder="Entreprise, secteur, média…" className={`${INPUT} pl-9`} />
+        </div>
+        {letters.length > 0 && (
+          <button onClick={printAll} title="Les courriers de la liste affichée, avec une adresse vérifiable" className="inline-flex items-center gap-2 rounded-lg border bg-white px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50">
+            <Printer className="h-4 w-4" /> {letters.length === 1 ? 'Imprimer le courrier affiché' : `Imprimer les ${letters.length} courriers affichés`}
+          </button>
+        )}
       </div>
 
       <div className="overflow-hidden rounded-2xl border bg-white">
@@ -412,6 +440,21 @@ function ProspectPanel({ prospect, onClose, onSaved }: {
                 : draft.statut === 'ne pas contacter' ? 'Cette entreprise ne doit pas être contactée.'
                   : 'Pour préparer le brouillon, il faut une adresse, un texte et un prospect validé.'}
             </p>
+          </section>
+
+          <section className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-bold text-gray-900">Courrier à imprimer</h3>
+              {link(draft.courrier_source, 'Source de l’adresse')}
+            </div>
+            <ProspectLetterTools
+              company={draft.entreprise} recipient={draft.courrier_destinataire} source={draft.courrier_source}
+              subject={draft.courrier_objet} text={draft.courrier_texte}
+            />
+            {area('courrier_destinataire', 'Destinataire et adresse, une ligne par ligne imprimée', 5)}
+            {field('courrier_source', 'Lien où l’adresse est publiée')}
+            {field('courrier_objet', 'Objet du courrier')}
+            {area('courrier_texte', 'Texte du courrier', 9)}
           </section>
 
           <section className="space-y-4">
