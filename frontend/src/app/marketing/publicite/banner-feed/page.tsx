@@ -6,6 +6,7 @@ import { X, ArrowLeft, Check, Image as ImageIcon, Loader2 } from 'lucide-react'
 import Header from '@/components/layout/Header'
 import Sidebar from '@/components/layout/Sidebar'
 import { useAuth } from '@/contexts/AuthContext'
+import { useRequireAccount } from '@/hooks/useRequireAccount'
 import { formatFcfa, getCampaignPrice, getDurationOptions } from '@/lib/campaign-pricing'
 import axios from '@/lib/axios'
 import { addToCart } from '@/lib/cart'
@@ -15,6 +16,7 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001'
 export default function BannerFeedPage() {
   const router = useRouter()
   const { user } = useAuth()
+  useRequireAccount('/marketing/publicite/banner-feed')
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
   const [loading, setLoading] = useState(false)
   

@@ -6,7 +6,6 @@ import { Upload, Sparkles, TrendingUp, BarChart3, Eye, Mail, MousePointerClick, 
 import Header from '@/components/layout/Header'
 import Sidebar from '@/components/layout/Sidebar'
 import { useAuth } from '@/contexts/AuthContext'
-import { Loading } from '@/components/ui/Loading'
 import axios from '@/lib/axios'
 import { CAMPAIGN_PRICING, RESERVATION_PRICING, formatFcfa, getCampaignPrice } from '@/lib/campaign-pricing'
 
@@ -54,24 +53,14 @@ const RESERVATION_OFFERS = [
 
 export default function PublicitePage() {
   const router = useRouter()
-  const { user, subscriptionPlan, subscriptionLoading, loading: authLoading } = useAuth()
+  const { user } = useAuth()
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
   const [selectedType, setSelectedType] = useState<CampaignType | null>(null)
   const [showUploadModal, setShowUploadModal] = useState(false)
   const [campaigns, setCampaigns] = useState<Campaign[]>([])
   const [campaignsError, setCampaignsError] = useState(false)
 
-  // Protection de la page - Attendre que l'abonnement soit chargé
-  useEffect(() => {
-    if (!authLoading && !subscriptionLoading) {
-      if (!user) {
-        router.push('/auth/signin?redirect=/marketing/publicite')
-      } else if (subscriptionPlan?.slug !== 'pro') {
-        router.push('/abonnement')
-      }
-    }
-  }, [user, subscriptionPlan, authLoading, subscriptionLoading, router])
-
+  // Page ouverte à tous : le compte est demandé à l'entrée des formulaires.
   // Campagnes réelles du compte connecté
   const userId = user?.id
   useEffect(() => {
@@ -91,23 +80,6 @@ export default function PublicitePage() {
       })
     return () => { cancelled = true }
   }, [userId])
-
-  // Afficher loading pendant la vérification
-  if (authLoading || subscriptionLoading || !user) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <Loading />
-      </div>
-    )
-  }
-
-  if (subscriptionPlan?.slug !== 'pro') {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <Loading />
-      </div>
-    )
-  }
 
   const adTypes = [
     {
@@ -210,6 +182,7 @@ export default function PublicitePage() {
               <p className="text-gray-700 leading-relaxed mb-4">
                 Choisissez un format et une durée. Notre équipe vérifie chaque campagne avant sa mise en ligne.
                 Les prix sont en FCFA, hors taxes, pour une semaine.
+                {!user && ' Un compte gratuit suffit pour créer votre campagne.'}
               </p>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
                 <div className="flex items-center gap-2 text-sm text-gray-700">

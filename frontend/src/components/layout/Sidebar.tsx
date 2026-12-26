@@ -491,12 +491,16 @@ export default function Sidebar({ isMobileOpen = false, onMobileClose, searchWid
               <a
                 href="/marketing/publicite"
                 title="Publicité"
-                onClick={(e) => handleToolClick(e, '/marketing/publicite')}
+                onClick={(e) => {
+                  // Page ouverte à tous, sans abonnement
+                  e.preventDefault()
+                  router.push('/marketing/publicite')
+                  if (onMobileClose) onMobileClose()
+                }}
                 className={`flex items-center space-x-3 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 rounded-lg transition-colors group ${railLink}`}
               >
                 <span>📢</span>
                 <span className={`flex-1 ${hideOnRail}`}>Publicité</span>
-                {!isPro && <Lock className={`w-3.5 h-3.5 text-gray-400 group-hover:text-gray-600 ${hideOnRail}`} />}
               </a>
               <a
                 href="/sondages"

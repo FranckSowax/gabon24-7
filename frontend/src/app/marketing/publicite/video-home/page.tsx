@@ -5,14 +5,14 @@ import { useRouter } from 'next/navigation'
 import { X, ArrowLeft, Check, Video as VideoIcon, ShoppingCart } from 'lucide-react'
 import Header from '@/components/layout/Header'
 import Sidebar from '@/components/layout/Sidebar'
-import { useAuth } from '@/contexts/AuthContext'
+import { useRequireAccount } from '@/hooks/useRequireAccount'
 import AvailabilityChecker from '@/components/campaigns/AvailabilityChecker'
 import { addToCart } from '@/lib/cart'
 import { CAMPAIGN_PRICING, formatFcfa, getCampaignPrice, getDurationOptions } from '@/lib/campaign-pricing'
 
 export default function VideoHomePage() {
   const router = useRouter()
-  const { user } = useAuth()
+  useRequireAccount('/marketing/publicite/video-home')
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
   const [loading, setLoading] = useState(false)
   const [isAvailable, setIsAvailable] = useState(true)
