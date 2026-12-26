@@ -12,7 +12,7 @@ function AnalysisContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const articleId = searchParams?.get('aid')
-  const { user } = useAuth()
+  const { user, loading: authLoading } = useAuth()
   
   const [article, setArticle] = useState<any>(null)
   const [analysis, setAnalysis] = useState<any>(null)
@@ -20,6 +20,9 @@ function AnalysisContent() {
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
+    // Attendre la fin de la vérification de session avant toute redirection
+    if (authLoading) return
+
     if (!articleId) {
       router.push('/business/analyzer')
       return
@@ -143,7 +146,7 @@ function AnalysisContent() {
     }
 
     loadAndAnalyze()
-  }, [articleId, router, user])
+  }, [articleId, router, user, authLoading])
 
   if (error) {
     const isCreditsError = error === 'CREDITS_INSUFFISANTS'
@@ -269,11 +272,13 @@ function AnalysisContent() {
                     >
                       <div className="flex items-start justify-between mb-2">
                         <div className="font-semibold text-gray-900 flex-1">{secteur.nom}</div>
-                        <div className="ml-3 px-3 py-1 bg-orange-50 rounded-full border border-orange-200">
-                          <span className="text-orange-700 font-bold text-sm">
-                            {secteur.score_pertinence || secteur.score || secteur.pertinence || 8}/10
-                          </span>
-                        </div>
+                        {secteur.score_potentiel != null && (
+                          <div className="ml-3 px-3 py-1 bg-orange-50 rounded-full border border-orange-200">
+                            <span className="text-orange-700 font-bold text-sm">
+                              {secteur.score_potentiel}/10
+                            </span>
+                          </div>
+                        )}
                       </div>
                       {secteur.description && (
                         <div className="text-sm text-gray-600 mb-2">{secteur.description}</div>
