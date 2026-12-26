@@ -75,6 +75,33 @@ function _clip(text, max) {
   return clean.length > max ? `${clean.slice(0, max - 1).trimEnd()}…` : clean;
 }
 
+/**
+ * Titre entier quand celui du flux est coupé (« a célébré la naissanc... ») :
+ * on va jusqu'à la fin de la phrase, lue dans le résumé reçu. Si le résumé ne
+ * commence pas comme le titre, celui-ci reste tel quel.
+ * Même règle que `completeTitle` dans frontend/src/lib/article-format.ts.
+ */
+function _completeTitle(article) {
+  const title = String(article.title || '');
+  const cut = title.match(/^([\s\S]*\S)\s*(?:…|\.{3})\s*$/);
+  if (!cut) return title;
+  const comparable = (value) => value.replace(/\s/g, ' ').replace(/[’‘]/g, "'");
+  const start = cut[1].trim().replace(/\s+/g, ' ');
+  const full = String(article.summary || '').trim().replace(/\s*\n\s*|\s{2,}/g, '\n');
+  if (!comparable(full).startsWith(comparable(start))) return title;
+
+  // Trois caractères avant le point : « M. » ou « S.E. » ne terminent pas une phrase.
+  const sentenceEnd = /\n|[^\s.]{3}([.!?…]+)(?=\s|$)/g;
+  sentenceEnd.lastIndex = Math.max(0, start.length - 3);
+  let end = full.length;
+  for (let match = sentenceEnd.exec(full); match; match = sentenceEnd.exec(full)) {
+    end = match.index + (match[1] ? match[0].length : 0);
+    if (end >= start.length) break;
+    end = full.length;
+  }
+  return full.slice(0, end).replace(/([^.])\.$/, '$1');
+}
+
 function _normalize(text) {
   return String(text || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 }
@@ -115,7 +142,7 @@ function buildNotifications(articles, { maxIndividual = MAX_INDIVIDUAL } = {}) {
       const category = GENERIC_CATEGORIES.has(_normalize(article.category)) ? '' : _clip(article.category, 30);
       return {
         title: category ? `${source} · ${category}` : source,
-        body: _clip(article.title, MAX_HEADLINE),
+        body: _clip(_completeTitle(article), MAX_HEADLINE),
         url: `/article/${article.id}/`,
         image: _articleImage(article),
         tag: `article-${article.id}`,
@@ -128,7 +155,7 @@ function buildNotifications(articles, { maxIndividual = MAX_INDIVIDUAL } = {}) {
   const lead = unique.filter(_articleImage).pop() || unique[unique.length - 1];
   return [{
     title: `${unique.length} nouvelles actualités`,
-    body: `${_clip(lead.title, MAX_HEADLINE)}\n+ ${unique.length - 1} autres dans l'application`,
+    body: `${_clip(_completeTitle(lead), MAX_HEADLINE)}\n+ ${unique.length - 1} autres dans l'application`,
     url: `/article/${lead.id}/`,
     image: _articleImage(lead),
     tag: 'articles-groupe',
@@ -262,7 +289,7 @@ async function notifyNewArticles({
 
   let query = supabase
     .from('articles')
-    .select('id, title, source, media_name, category, image_url, image_urls, url, created_at')
+    .select('id, title, summary, source, media_name, category, image_url, image_urls, url, created_at')
     .eq('is_published', true)
     .gt('created_at', state.value);
   if (!config.includeFacebook) query = query.not('url', 'ilike', '%facebook.com%');
