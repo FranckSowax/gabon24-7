@@ -14,8 +14,8 @@
  * oui/non) reviendrait vide. On demande donc l'effort le plus bas et on ajoute
  * une marge fixe à `max_tokens`.
  *
- * Non concernés : la génération d'images et la recherche web, qui ne sont pas
- * des appels de texte et gardent leur fournisseur.
+ * Non concernés : la génération d'images (services/projectIllustration.js) et la
+ * recherche web, qui ne sont pas des appels de texte.
  *
  * @example
  *   const { createAiClient } = require('./services/ai-provider');

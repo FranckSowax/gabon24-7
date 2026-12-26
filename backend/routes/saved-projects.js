@@ -752,9 +752,9 @@ const ILLUSTRATION_LABELS = { logo: 'Logo', flyer: 'Flyer de présentation', inf
 
 /**
  * POST /api/saved-projects/:projectId/illustration
- * Lance la génération d'une illustration (logo / flyer / infographie) via GPT Image 2.
+ * Lance la génération d'une illustration (logo / flyer / infographie) via Muse Image (OpenRouter).
  * ASYNCHRONE : répond immédiatement avec un documentId, puis génère en arrière-plan
- * (gpt-image-2 dépasse le timeout du proxy → réponse synchrone impossible).
+ * (la génération peut dépasser le délai du proxy → réponse synchrone impossible).
  * Le frontend interroge GET .../illustration/:documentId jusqu'au statut 'done'.
  */
 router.post('/:projectId/illustration', requireAuth, validateBody(illustrationSchema), async (req, res) => {

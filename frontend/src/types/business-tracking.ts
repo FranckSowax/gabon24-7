@@ -109,7 +109,7 @@ export const CREDIT_COSTS: Record<string, number> = {
   'skill-test': 35,
   'custom-training': 80,
   'business-plan': 80,
-  // Visuels IA (gpt-image-2)
+  // Visuels IA (Muse Image)
   'logo': 25,
   'flyer': 30,
   'infographic': 40,

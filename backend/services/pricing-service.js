@@ -25,10 +25,10 @@ const DEFAULT_PRICING = {
   custom_training: { credits: 80, model: 'gemini-2.0-flash', category: 'business' },
   business_plan: { credits: 80, model: 'gpt-4.1-mini', category: 'business' },
   motivation_letter: { credits: 15, model: 'gemini-2.0-flash', category: 'business' },
-  // Visuels IA (gpt-image-2) — ancre infographie = 40, BP/formation = 2×
-  illustration_logo: { credits: 25, model: 'gpt-image-2', category: 'business' },
-  illustration_flyer: { credits: 30, model: 'gpt-image-2', category: 'business' },
-  illustration_infographic: { credits: 40, model: 'gpt-image-2', category: 'business' },
+  // Visuels IA (Muse Image) — ancre infographie = 40, BP/formation = 2×
+  illustration_logo: { credits: 25, model: 'meta/muse-image', category: 'business' },
+  illustration_flyer: { credits: 30, model: 'meta/muse-image', category: 'business' },
+  illustration_infographic: { credits: 40, model: 'meta/muse-image', category: 'business' },
   sponsored_article: { credits: 50, model: 'gemini-2.0-flash', category: 'business' },
   generate_document: { credits: 15, model: 'gemini-2.0-flash', category: 'business' },
 

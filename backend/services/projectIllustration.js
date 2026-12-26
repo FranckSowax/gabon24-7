@@ -1,5 +1,6 @@
 /**
- * Génération d'illustrations projet via OpenAI GPT Image 2 (gpt-image-2).
+ * Génération d'illustrations projet via OpenRouter, modèle Muse Image de Meta.
+ * Doc : https://openrouter.ai/docs/guides/overview/multimodal/image-generation
  * - Construit des PROMPTS JSON structurés (style 3D isométrique, thème vert,
  *   contexte Gabon, libellés FR) à partir des données du projet.
  * - Appelle l'API images, renvoie un Buffer PNG.
@@ -7,7 +8,8 @@
  * 3 types : 'logo', 'flyer', 'infographic'.
  */
 
-const IMAGE_MODEL = 'gpt-image-2';
+const DEFAULT_IMAGE_MODEL = 'meta/muse-image';
+const getImageModel = (env = process.env) => env.AI_IMAGE_MODEL || DEFAULT_IMAGE_MODEL;
 
 // Palette (réutilisée dans tous les prompts)
 const BRAND_PALETTE = {
@@ -24,12 +26,13 @@ const NEGATIVE_COMMON =
   'no neon colors, no dark/gloomy background, no clashing palette outside sage greens and gold, ' +
   'no photorealistic human faces, no clutter';
 
-function getOpenAI() {
-  const OpenAI = require('openai');
-  if (!process.env.OPENAI_API_KEY) throw new Error('OPENAI_API_KEY manquant');
-  // Génération d'image longue : timeout généreux mais SANS retry
-  // (un retry ne ferait qu'empiler des attentes de plusieurs minutes).
-  return new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 240000, maxRetries: 0 });
+const IMAGES_URL = 'https://openrouter.ai/api/v1/images';
+const UNAVAILABLE = 'La génération de visuels est momentanément indisponible. Aucun crédit n\'a été débité.';
+
+/** Erreur dont le message peut être montré à l'utilisateur ; le détail reste dans les journaux. */
+function imageError(detail) {
+  console.error(`❌ [illustration] ${detail}`);
+  return new Error(UNAVAILABLE);
 }
 
 /** Compacte les données projet utiles pour les prompts. */
@@ -131,7 +134,7 @@ function buildInfographicPrompt(project, docs) {
 }
 
 const BUILDERS = { logo: buildLogoPrompt, flyer: buildFlyerPrompt, infographic: buildInfographicPrompt };
-const SIZES = { logo: '1024x1024', flyer: '1024x1536', infographic: '1024x1536' };
+const ASPECT_RATIOS = { logo: '1:1', flyer: '4:5', infographic: '4:5' };
 
 /** Construit le prompt JSON pour un type donné. */
 function buildPrompt(kind, project, docs) {
@@ -141,32 +144,48 @@ function buildPrompt(kind, project, docs) {
 }
 
 /**
- * Génère l'image via gpt-image-2 et renvoie { buffer, promptJson, size }.
+ * Génère l'image et renvoie { buffer, promptJson, aspectRatio }.
+ * @throws {Error} message affichable tel quel si le service refuse ou ne répond pas
  */
 async function generateIllustration(kind, project, docs) {
   const promptJson = buildPrompt(kind, project, docs);
-  const size = SIZES[kind] || '1024x1024';
+  const aspectRatio = ASPECT_RATIOS[kind];
+  const model = getImageModel();
+  if (!process.env.OPENROUTER_API_KEY) throw imageError('OPENROUTER_API_KEY manquante');
 
-  // Le prompt texte = instruction + spécification JSON (gpt-image gère bien le JSON structuré)
-  const promptText =
+  const prompt =
     `Génère une image selon CETTE SPÉCIFICATION JSON. Respecte strictement le style, ` +
     `la palette vert sauge et or, le contexte Gabon, et écris TOUT le texte de l'image en FRANÇAIS, ` +
     `sans fautes.\n\n${JSON.stringify(promptJson, null, 2)}`;
 
-  const client = getOpenAI();
   const t0 = Date.now();
-  console.log(`🎨 [illustration] génération ${kind} (${size}) via ${IMAGE_MODEL}…`);
-  const resp = await client.images.generate({
-    model: IMAGE_MODEL,
-    prompt: promptText,
-    size,
-    n: 1,
-  });
-  console.log(`🎨 [illustration] ${kind} reçu en ${((Date.now() - t0) / 1000).toFixed(1)}s`);
+  console.log(`🎨 [illustration] génération ${kind} (${aspectRatio}) via ${model}…`);
 
-  const b64 = resp?.data?.[0]?.b64_json;
-  if (!b64) throw new Error('Réponse image vide (gpt-image-2)');
-  return { buffer: Buffer.from(b64, 'base64'), promptJson, size };
+  let response;
+  let body;
+  try {
+    // Sans nouvel essai : il ne ferait qu'empiler des attentes et des images facturées.
+    response = await fetch(IMAGES_URL, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
+        'Content-Type': 'application/json',
+        'HTTP-Referer': 'https://gaboninsight.com',
+        'X-Title': 'Gabon Insight',
+      },
+      body: JSON.stringify({ model, prompt, aspect_ratio: aspectRatio, output_format: 'png', n: 1 }),
+      signal: AbortSignal.timeout(240000),
+    });
+    body = await response.json().catch(() => null);
+  } catch (error) {
+    throw imageError(`${model} injoignable : ${error.message}`);
+  }
+  if (!response.ok) throw imageError(`${model} HTTP ${response.status} : ${body?.error?.message || 'sans détail'}`);
+
+  const b64 = body?.data?.[0]?.b64_json;
+  if (!b64) throw imageError(`${model} : réponse sans image`);
+  console.log(`🎨 [illustration] ${kind} reçu en ${((Date.now() - t0) / 1000).toFixed(1)}s`);
+  return { buffer: Buffer.from(b64, 'base64'), promptJson, aspectRatio };
 }
 
-module.exports = { buildPrompt, generateIllustration, IMAGE_MODEL, SIZES };
+module.exports = { buildPrompt, generateIllustration, getImageModel, ASPECT_RATIOS, UNAVAILABLE };
