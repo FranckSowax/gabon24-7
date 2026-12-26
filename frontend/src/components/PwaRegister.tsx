@@ -1,8 +1,9 @@
 'use client'
 
 import { useEffect } from 'react'
+import { listenForNotificationOpen } from '@/lib/notification-open'
 
-/** Enregistre le service worker (hors-ligne + installable). Production uniquement. */
+/** Enregistre le service worker (hors-ligne, installable) et ouvre les articles des notifications touchées. Production uniquement. */
 export default function PwaRegister() {
   useEffect(() => {
     if (process.env.NODE_ENV !== 'production') return
@@ -10,10 +11,12 @@ export default function PwaRegister() {
     const register = () => {
       navigator.serviceWorker.register('/sw.js').catch(() => { /* non bloquant */ })
     }
+    const stopListening = listenForNotificationOpen()
     if (document.readyState === 'complete') register()
-    else {
-      window.addEventListener('load', register)
-      return () => window.removeEventListener('load', register)
+    else window.addEventListener('load', register)
+    return () => {
+      window.removeEventListener('load', register)
+      stopListening()
     }
   }, [])
   return null

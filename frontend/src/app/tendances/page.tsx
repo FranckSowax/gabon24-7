@@ -109,14 +109,9 @@ export default function TendancesPage() {
   };
 
   const handleArticleClick = (article: Article) => {
-    // Incrémenter les vues
+    // Compter la vue ; l'article est ouvert par le lien de la carte (ArticleCard).
     axios.post(`${API_URL}/api/articles/${article.id}/view`)
       .catch(error => console.error('Erreur incrémentation vues:', error));
-    
-    // Ouvrir l'article
-    if (article.url) {
-      window.open(article.url, '_blank');
-    }
   };
 
   const handleSaveArticle = (articleId: string) => {
