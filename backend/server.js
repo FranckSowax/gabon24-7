@@ -831,7 +831,7 @@ app.get('/api/articles/home', async (req, res) => {
     
     const { data, error } = await supabase
       .from('articles')
-      .select('id, external_id, title, summary, category, published_at, image_url, source, url, is_premium, view_count, tldr_points')
+      .select('id, title, summary, category, published_at, image_url, source, url, is_premium, view_count, tldr_points, external_id')
       .eq('is_published', true)
       .gte('published_at', cutoffTime.toISOString())
       .order('published_at', { ascending: false })
@@ -940,7 +940,7 @@ app.get('/api/articles/week', async (req, res) => {
     
     const { data, error } = await supabase
       .from('articles')
-      .select('id, external_id, title, summary, category, published_at, image_url, source, url, is_premium, view_count, tldr_points')
+      .select('id, title, summary, category, published_at, image_url, source, url, is_premium, view_count, tldr_points, external_id')
       .eq('is_published', true)
       .gte('published_at', startWeek.toISOString())
       .lte('published_at', endRecent.toISOString())
@@ -1032,7 +1032,7 @@ app.get("/api/articles/trending", async (req, res) => {
 
     const { data: articles, error } = await supabase
       .from('articles')
-      .select('id, external_id, title, summary, category, published_at, image_url, source, url, is_premium, view_count, tldr_points')
+      .select('id, title, summary, category, published_at, image_url, source, url, is_premium, view_count, tldr_points, external_id')
       .eq('is_published', true)
       .gte('published_at', start.toISOString())
       .order("view_count", { ascending: false, nullsLast: true })
@@ -1270,7 +1270,7 @@ app.get('/api/articles', async (req, res) => {
 
     const { data, error } = await supabase
       .from('articles')
-      .select('id, external_id, title, summary, category, published_at, image_url, source, url, is_premium, view_count, tldr_points')
+      .select('id, title, summary, category, published_at, image_url, source, url, is_premium, view_count, tldr_points, external_id')
       .eq('is_published', true)
       .order('published_at', { ascending: false })
       .limit(safeLimit);
@@ -1325,7 +1325,7 @@ app.get('/api/articles/:id', async (req, res, next) => {
   try {
     const { data, error } = await supabase
       .from('articles')
-      .select('id, external_id, title, summary, category, published_at, image_url, source, url, is_premium, view_count, tldr_points')
+      .select('id, title, summary, category, published_at, image_url, source, url, is_premium, view_count, tldr_points, external_id')
       .eq('id', id)
       .single();
 
@@ -1908,7 +1908,7 @@ app.get('/api/homepage/articles', async (req, res) => {
     // Récupérer les articles des dernières 36h avec jointure RSS feeds
     const { data: articles, error } = await supabaseService.supabase
       .from('articles')
-      .select('id, external_id, title, summary, category, published_at, image_url, source, url, is_premium, view_count, tldr_points')
+      .select('id, title, summary, category, published_at, image_url, source, url, is_premium, view_count, tldr_points, external_id')
       .eq('is_published', true)
       .gte('published_at', thirtySixHoursAgo.toISOString())
       .lte('published_at', now.toISOString())
