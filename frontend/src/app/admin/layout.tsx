@@ -28,7 +28,9 @@ import {
   RotateCw,
   Loader2,
   ShieldAlert,
-  LogOut
+  LogOut,
+  Target,
+  Radar
 } from 'lucide-react';
 import NotificationBell from '@/components/admin/NotificationBell';
 import { useAuth } from '@/contexts/AuthContext';
@@ -39,7 +41,8 @@ export default function AdminLayout({
 }: {
   children: React.ReactNode
 }) {
-  const pathname = usePathname();
+  // Les adresses finissent par « / » (trailingSlash) : sans ce retrait, aucun onglet n'est surligné.
+  const pathname = usePathname()?.replace(/(.)\/$/, '$1');
   const router = useRouter();
   const { user, loading: authLoading, signOut } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -88,6 +91,8 @@ export default function AdminLayout({
     { name: 'Monitoring', href: '/admin/monitoring', icon: Activity },
     { name: 'WhatsApp', href: '/admin/whatsapp', icon: MessageSquare },
     { name: 'Publicités', href: '/admin/campaigns', icon: Megaphone },
+    { name: 'Prospection', href: '/admin/prospection', icon: Target },
+    { name: 'Veille des agents', href: '/admin/veille-agents', icon: Radar },
     { name: 'Vidéos accueil', href: '/admin/hero-videos', icon: Film, badge: 'NEW' },
     { name: 'Formations', href: '/admin/formations', icon: GraduationCap, badge: 'NEW' },
     { name: 'Sondages', href: '/admin/sondages', icon: BarChart3 },

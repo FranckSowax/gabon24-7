@@ -253,10 +253,10 @@ describe('Paiement — accès au statut', () => {
 });
 
 describe('E-Billing — paiement de campagnes', () => {
-  // Campagne "avec type" : son prix est celui de la grille serveur (50 000 FCFA
+  // Campagne "avec type" : son prix est celui de la grille serveur (150 000 FCFA
   // pour une bannière d'accueil d'une semaine), quel que soit le budget enregistré.
   const CAMPAIGN_A = {
-    id: 'c-a', user_id: 'user-1', campaign_type: 'banner-home', duration_days: 7, budget: 50000, payment_status: 'pending',
+    id: 'c-a', user_id: 'user-1', campaign_type: 'banner-home', duration_days: 7, budget: 150000, payment_status: 'pending',
   };
   // Campagne par forfait : prix fixé par le serveur dans total_amount.
   const CAMPAIGN_B = { id: 'c-b', user_id: null, total_amount: 90000, payment_status: 'pending' };
@@ -272,7 +272,7 @@ describe('E-Billing — paiement de campagnes', () => {
 
     await service.initiateCampaignPayment({ userId: 'user-1', campaignIds: ['c-a', 'c-b'] });
 
-    expect(service.initiatePayment).toHaveBeenCalledWith(expect.objectContaining({ amount: 140000, type: 'campaign' }));
+    expect(service.initiatePayment).toHaveBeenCalledWith(expect.objectContaining({ amount: 240000, type: 'campaign' }));
   });
 
   it('refuse un montant client inférieur au prix réel', async () => {
@@ -309,8 +309,8 @@ describe('E-Billing — paiement de campagnes', () => {
 
     await service.initiateCampaignPayment({ userId: 'user-1', campaignIds: ['c-a'] });
 
-    // 855 000 (vidéo, 2 semaines) + 300 000 (création de la vidéo)
-    expect(service.initiatePayment).toHaveBeenCalledWith(expect.objectContaining({ amount: 1155000 }));
+    // 800 000 (vidéo, 2 semaines) + 300 000 (création de la vidéo)
+    expect(service.initiatePayment).toHaveBeenCalledWith(expect.objectContaining({ amount: 1100000 }));
   });
 
   it('ne croit pas le budget d\'une campagne par forfait', async () => {

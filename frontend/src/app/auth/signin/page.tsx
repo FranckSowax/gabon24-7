@@ -363,7 +363,7 @@ function SignInContent() {
           {/* Sign Up Link */}
           <p className="mt-6 text-center text-gray-600">
             Pas encore de compte ?{' '}
-            <Link href="/auth/signup" className="text-orange-500 hover:text-orange-600 font-medium">
+            <Link href={`/auth/signup${searchParams?.get('redirectTo') ? `?redirectTo=${encodeURIComponent(searchParams.get('redirectTo') as string)}` : ''}`} className="text-orange-500 hover:text-orange-600 font-medium">
               Créer un compte
             </Link>
           </p>

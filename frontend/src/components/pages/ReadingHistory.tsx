@@ -546,12 +546,15 @@ export default function ReadingHistory() {
                                 <Bookmark className="w-5 h-5" fill={item.is_bookmarked ? 'currentColor' : 'none'} />
                               </button>
                               {item.article_url && (
-                                <button
-                                  onClick={() => window.open(item.article_url, '_blank')}
+                                <a
+                                  href={item.article_url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  aria-label="Lire l'article"
                                   className="p-2.5 rounded-xl bg-gray-100 text-gray-500 hover:bg-orange-100 hover:text-orange-500 transition-all"
                                 >
                                   <ExternalLink className="w-5 h-5" />
-                                </button>
+                                </a>
                               )}
                             </div>
                           </div>

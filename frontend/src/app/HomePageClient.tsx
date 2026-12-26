@@ -1002,14 +1002,7 @@ export default function HomePage() {
 
   // Gestion des actions sur les articles
   const handleArticleClick = async (article: Article) => {
-    // WHY: l'article s'ouvre tout de suite, pendant le geste de l'utilisateur.
-    // Ouvert après les appels réseau ci-dessous, Safari et l'application
-    // installée bloquaient la fenêtre en silence : la vue était comptée mais
-    // rien ne s'ouvrait.
-    const target = article.url
-      || `https://www.google.com/search?q=${encodeURIComponent(`${article.title} ${article.source}`)}`
-    window.open(target, '_blank', 'noopener,noreferrer')
-
+    // L'ouverture est faite par le lien de la carte (ArticleCard) : ici, seulement le suivi.
     try {
       // 1. Enregistrer dans l'historique de lecture directement via Supabase (si user connecté)
       if (user) {

@@ -560,8 +560,7 @@ export default function ArchivesGeneralesPage() {
                         }
                       }).catch(() => {})
                     } catch {}
-
-                    if (a.url) window.open(a.url, '_blank')
+                    // L'article est ouvert par le lien de la carte (ArticleCard).
                   }}
                 />
                   ))}

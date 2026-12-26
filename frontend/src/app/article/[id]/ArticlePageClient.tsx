@@ -116,6 +116,13 @@ export function ArticlePageClient({ initialArticle = null }: { initialArticle?: 
     }
   }, [article?.content])
 
+  // Ouvert depuis une notification, l'article est la première page : il n'y a
+  // rien derrière et « retour » ne faisait rien. On va alors à l'accueil.
+  const goBack = () => {
+    if (window.history.length > 1) router.back()
+    else router.push('/')
+  }
+
   const handleShare = () => {
     if (!article) return
     
@@ -199,7 +206,8 @@ export function ArticlePageClient({ initialArticle = null }: { initialArticle?: 
       <div className="bg-white shadow-sm sticky top-0 z-50">
         <div className="max-w-4xl mx-auto px-3 sm:px-4 lg:px-6 py-3 flex items-center justify-between">
           <button
-            onClick={() => router.back()}
+            onClick={goBack}
+            aria-label="Retour"
             className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
           >
             <ArrowLeft className="w-6 h-6 text-gray-600" />
@@ -323,13 +331,15 @@ export function ArticlePageClient({ initialArticle = null }: { initialArticle?: 
                   </button>
                   
                   {article.url && (
-                    <button
-                      onClick={() => window.open(article.url, '_blank')}
+                    <a
+                      href={article.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
                       className="flex items-center justify-center space-x-2 border border-gray-300 text-gray-700 px-4 py-2.5 sm:py-2 rounded-lg hover:bg-gray-50 transition-colors text-sm sm:text-base"
                     >
                       <span className="hidden sm:inline">Source originale</span>
                       <span className="sm:hidden">Source</span>
-                    </button>
+                    </a>
                   )}
                 </div>
 

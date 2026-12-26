@@ -12,6 +12,9 @@ const STATIC_CACHE = `${VERSION}-static`;
 const API_CACHE = `${VERSION}-api`;
 const PAGE_CACHE = `${VERSION}-pages`;
 const OFFLINE_URL = '/offline/';
+// Page à ouvrir après un clic sur une notification (lue par src/lib/notification-open.ts).
+const NAV_CACHE = 'gi-nav';
+const NAV_KEY = '/__notification-target';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -23,7 +26,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => !k.startsWith(VERSION)).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => !k.startsWith(VERSION) && k !== NAV_CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -90,12 +93,17 @@ self.addEventListener('fetch', (event) => {
 });
 
 // ---------- Notifications push ----------
-// Le serveur envoie { title, body, url, icon, image, tag }. Tout est facultatif
-// sauf le titre : un message illisible affiche quand même une notification
-// (obligatoire sur iPhone, où une notification push muette fait perdre l'abonnement).
+// Le serveur envoie { title, body, url, icon, image, tag }, plus un bloc
+// `web_push` / `notification` que les iPhone récents (iOS 18.4 et plus) traitent
+// eux-mêmes, clic compris. Tout est facultatif sauf le titre : un message
+// illisible affiche quand même une notification (obligatoire sur iPhone, où une
+// notification push muette fait perdre l'abonnement).
 self.addEventListener('push', (event) => {
+  // Notification déjà préparée par le système : la remplacer ferait repasser le
+  // clic par `notificationclick`, peu fiable sur iPhone.
+  if (event.notification) return;
   let data = {};
-  try { data = event.data ? event.data.json() : {}; } catch (e) { data = {}; }
+  try { data = (event.data && event.data.json()) || {}; } catch (e) { data = {}; }
   const title = typeof data.title === 'string' && data.title ? data.title : 'Gabon Insight';
   const options = {
     body: typeof data.body === 'string' ? data.body : 'Nouvelle actualité',
@@ -104,12 +112,26 @@ self.addEventListener('push', (event) => {
     tag: data.tag || undefined,
     data: { url: typeof data.url === 'string' ? data.url : '/' },
   };
+  // Grande image : Android et ordinateur. L'iPhone l'ignore.
   if (typeof data.image === 'string' && data.image.startsWith('https://')) options.image = data.image;
   event.waitUntil(self.registration.showNotification(title, options));
 });
 
+// Demande à une fenêtre de l'application d'ouvrir l'adresse ; vrai si elle répond.
+function askWindow(client, url) {
+  return new Promise((resolve) => {
+    const channel = new MessageChannel();
+    const timer = setTimeout(() => resolve(false), 700);
+    channel.port1.onmessage = () => { clearTimeout(timer); resolve(true); };
+    client.postMessage({ type: 'gi-open-url', url }, [channel.port2]);
+  });
+}
+
 // Clic : ouvre l'article dans l'application (fenêtre existante si possible).
 // Seules les adresses de notre site sont ouvertes.
+// WHY: sur iPhone, `client.navigate` échoue souvent et `openWindow` peut ouvrir
+// l'accueil au lieu de l'article : le clic semblait sans effet. L'adresse est
+// donc aussi mise de côté, et l'application l'ouvre elle-même à son réveil.
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   let target;
@@ -120,13 +142,17 @@ self.addEventListener('notificationclick', (event) => {
     target = new URL('/', self.location.origin);
   }
   event.waitUntil((async () => {
+    try {
+      const cache = await caches.open(NAV_CACHE);
+      await cache.put(NAV_KEY, new Response(JSON.stringify({ url: target.href, at: Date.now() })));
+    } catch (e) { /* stockage plein : les autres moyens suffisent souvent */ }
+
     const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    for (const client of windows) {
-      if ('focus' in client) {
-        await client.focus();
-        if ('navigate' in client) { try { await client.navigate(target.href); } catch (e) { /* onglet non contrôlé */ } }
-        return;
-      }
+    const client = windows.find((w) => w.focused) || windows[0];
+    if (client) {
+      try { await client.focus(); } catch (e) { /* déjà au premier plan, ou refusé */ }
+      if (await askWindow(client, target.href)) return;
+      try { if (await client.navigate(target.href)) return; } catch (e) { /* fenêtre non contrôlée */ }
     }
     await self.clients.openWindow(target.href);
   })());

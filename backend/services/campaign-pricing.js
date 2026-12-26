@@ -8,32 +8,36 @@
  * WHY: le montant payé était la somme des `budget` envoyés par le navigateur ;
  * en modifiant cette valeur on payait 1 FCFA une campagne à 450 000 FCFA.
  *
- * Grille validée le 2026-11-14 : ce sont les prix des listes déroulantes
- * affichées au client au moment de choisir sa durée. La même grille est
- * recopiée côté interface dans frontend/src/lib/campaign-pricing.ts : toute
- * modification doit être faite aux deux endroits.
+ * Prix à la semaine, hors taxes, validés le 2026-12-26. Sans remise de durée :
+ * 2 semaines = 2 × la semaine, 3 semaines = 3 ×, 1 mois (30 jours) = 4 ×.
+ * La même grille est recopiée côté interface dans
+ * frontend/src/lib/campaign-pricing.ts : toute modification doit être faite aux
+ * deux endroits (tests/services/campaign-pricing.test.js compare les deux).
  *
  * @example
  *   const { computeCampaignPrice } = require('./campaign-pricing');
  *   computeCampaignPrice({ campaign_type: 'banner-home', duration_days: 14, design_request: true });
- *   // => { ok: true, price: 140000, base: 90000, creation: 50000 }
+ *   // => { ok: true, price: 350000, base: 300000, creation: 50000 }
  */
+
+/** Prix par durée (en jours) à partir du prix d'une semaine. */
+const weekly = (price) => Object.freeze({ 7: price, 14: price * 2, 21: price * 3, 30: price * 4 });
 
 const CAMPAIGN_PRICING = Object.freeze({
   'banner-home': Object.freeze({
-    durations: Object.freeze({ 7: 50000, 14: 90000, 21: 130000, 30: 160000 }),
+    durations: weekly(150000),
     creation: 50000, // création du design par l'équipe
   }),
   'banner-feed': Object.freeze({
-    durations: Object.freeze({ 7: 85000, 14: 162000, 21: 229500, 30: 306000 }),
+    durations: weekly(80000),
     creation: 0, // demande de design sans supplément
   }),
   'video-home': Object.freeze({
-    durations: Object.freeze({ 7: 450000, 14: 855000, 21: 1215000, 30: 1620000 }),
+    durations: weekly(400000),
     creation: 300000, // création de la vidéo par l'équipe
   }),
   'article-trending': Object.freeze({
-    durations: Object.freeze({ 7: 250000, 14: 475000, 21: 675000, 30: 900000 }),
+    durations: weekly(300000),
     creation: 150000, // rédaction de l'article par l'équipe
   }),
 });

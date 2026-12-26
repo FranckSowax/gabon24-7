@@ -137,7 +137,9 @@ export default function RecapVideoModule({ variant }: RecapVideoModuleProps) {
             if (videoWidth > 0 && videoHeight > 0) setRatio(videoWidth / videoHeight)
           }}
           onPlay={() => { setPlaying(true); trackView() }}
-          className="absolute inset-0 h-full w-full object-cover"
+          // `object-contain` et non `object-cover` : ce réglage reste actif en plein
+          // écran, où `cover` couperait le haut et le bas d'une vidéo verticale.
+          className="absolute inset-0 h-full w-full object-contain"
         />
         {!playing && (
           <button

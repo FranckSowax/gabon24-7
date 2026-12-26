@@ -9,6 +9,7 @@ import { useAuth } from '@/contexts/AuthContext'
 import { useModal } from '@/contexts/ModalContext'
 import { useDailyUsage } from '@/hooks/useDailyUsage'
 import { getUserLimitations } from '@/lib/subscription'
+import { articleSourceHref } from '@/lib/article-format'
 
 interface Article {
   id: string
@@ -71,18 +72,21 @@ export function ArticleCard({
   // Hook de gestion de l'usage quotidien
   const { increment, checkAccess } = useDailyUsage(user?.id, dailyLimit)
 
-  // Gestion unifiée du clic sur l'article
-  const handleCardClick = (e: React.MouseEvent) => {
-    e.preventDefault()
-    e.stopPropagation()
-
-    // Action finale - accessible à tous sans restriction
-    if (onClick) {
-      onClick(article)
-    } else if (article.url) {
-      window.open(article.url, '_blank')
-    }
-  }
+  // WHY: un vrai lien, et non window.open(). Dans l'application installée
+  // (iPhone surtout), une fenêtre ouverte par script peut être bloquée sans
+  // message : le clic ne faisait alors rien. Le lien couvre toute la carte ;
+  // avant, seuls l'image et le titre réagissaient, pas le résumé.
+  // `onClick` ne sert qu'au suivi (vues, historique).
+  const articleLink = (
+    <a
+      href={articleSourceHref(article)}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={article.title}
+      onClick={() => onClick?.(article)}
+      className="absolute inset-0 rounded-[inherit] touch-manipulation transition-colors active:bg-orange-500/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-orange-500"
+    />
+  )
 
   // Support both imageUrl, image_url and image_urls[0]
   let imageSrcRaw = article.imageUrl || (article as any).image_url || ((article as any).image_urls && (article as any).image_urls[0])
@@ -350,8 +354,9 @@ export function ArticleCard({
         article.isMinisterial ? 'bg-green-50 border-green-200' : 
         isGovernmentSource ? 'bg-green-50 border-green-200' : 'bg-white border-gray-200'
       }`}>
+        {articleLink}
         {article.trending && (
-          <div className="absolute top-2 sm:top-4 left-2 sm:left-4 z-10">
+          <div className="pointer-events-none absolute top-2 sm:top-4 left-2 sm:left-4 z-10">
             <span className="bg-orange-500 text-white px-2 sm:px-3 py-1 rounded-full text-xs sm:text-sm font-medium flex items-center">
               🔥 <span className="hidden sm:inline ml-1">Tendance</span>
             </span>
@@ -359,8 +364,7 @@ export function ArticleCard({
         )}
         
         <div 
-          className="h-48 sm:h-60 md:h-72 bg-gradient-to-br from-green-400 to-blue-500 relative overflow-hidden cursor-pointer"
-          onClick={handleCardClick}
+          className="h-48 sm:h-60 md:h-72 bg-gradient-to-br from-green-400 to-blue-500 relative overflow-hidden pointer-events-none"
         >
           {proxiedImageSrc ? (
             <img 
@@ -416,31 +420,9 @@ export function ArticleCard({
               </div>
             </div>
             <h3 
-              className={`font-bold mb-1 sm:mb-2 cursor-pointer hover:text-orange-300 active:text-orange-400 transition-all duration-200 select-none text-white line-clamp-2 touch-manipulation ${
+              className={`font-bold mb-1 sm:mb-2 group-hover:text-orange-300 transition-colors duration-200 text-white line-clamp-2 ${
                 variant === 'featured' ? 'text-base sm:text-lg lg:text-xl' : 'text-sm sm:text-base md:text-lg'
               }`}
-              style={{ 
-                WebkitTapHighlightColor: 'rgba(251, 146, 60, 0.3)',
-                userSelect: 'none',
-                WebkitUserSelect: 'none',
-                touchAction: 'manipulation',
-                pointerEvents: 'auto',
-                position: 'relative',
-                zIndex: 10
-              }}
-              onClick={handleCardClick}
-              onTouchStart={(e) => {
-                e.currentTarget.style.transform = 'scale(0.98)'
-                e.currentTarget.style.backgroundColor = 'rgba(251, 146, 60, 0.2)'
-              }}
-              onTouchEnd={(e) => {
-                e.currentTarget.style.transform = 'scale(1)'
-                e.currentTarget.style.backgroundColor = 'transparent'
-              }}
-              onTouchCancel={(e) => {
-                e.currentTarget.style.transform = 'scale(1)'
-                e.currentTarget.style.backgroundColor = 'transparent'
-              }}
             >
               {article.title}
             </h3>
@@ -456,7 +438,7 @@ export function ArticleCard({
                 {`${Number(article.views ?? article.view_count ?? 0)} ${Number(article.views ?? article.view_count ?? 0) > 1 ? 'vues' : 'vue'}`}
               </span>
             </div>
-            <div className="flex items-center space-x-1 sm:space-x-2">
+            <div className="relative flex items-center space-x-1 sm:space-x-2">
               {/* Bouton TL;DR */}
               <TLDRButton
                 articleId={article.id}
@@ -489,7 +471,7 @@ export function ArticleCard({
           </div>
           {/* Même pastille que dans le fil, en bas à droite de la carte. */}
           <div className="mt-3 flex justify-end">
-            <OpportunityButton articleId={article.id} />
+            <OpportunityButton articleId={article.id} className="relative" />
           </div>
         </div>
       </div>
@@ -497,15 +479,15 @@ export function ArticleCard({
   }
 
   return (
-    <div className={`group p-3 sm:p-4 lg:p-6 rounded-lg shadow hover:shadow-md transition-shadow border ${
+    <div className={`group relative p-3 sm:p-4 lg:p-6 rounded-lg shadow hover:shadow-md transition-shadow border ${
       article.isMinisterial ? 'bg-green-50 border-green-200' : 
       isGovernmentSource ? 'bg-green-50 border-green-200' : 'bg-white border-gray-200'
     }`}>
+      {articleLink}
       <div className="flex items-start gap-3 sm:gap-4">
         {/* Image principale de l'article */}
         <div
-          className="w-16 h-16 sm:w-20 sm:h-20 flex-shrink-0 cursor-pointer relative overflow-hidden rounded-lg"
-          onClick={handleCardClick}
+          className="w-16 h-16 sm:w-20 sm:h-20 flex-shrink-0 relative overflow-hidden rounded-lg pointer-events-none"
         >
           {proxiedImageSrc ? (
             <img
@@ -555,30 +537,7 @@ export function ArticleCard({
           </div>
           
           <h3 
-            className="text-sm sm:text-base lg:text-lg font-semibold text-gray-900 mb-2 hover:text-orange-600 active:text-orange-700 cursor-pointer line-clamp-2 transition-all duration-200 leading-tight break-words select-none touch-manipulation"
-            style={{ 
-              WebkitTapHighlightColor: 'rgba(251, 146, 60, 0.3)',
-              userSelect: 'none',
-              WebkitUserSelect: 'none',
-              minHeight: '1.2em',
-              touchAction: 'manipulation',
-              pointerEvents: 'auto',
-              position: 'relative',
-              zIndex: 10
-            }}
-            onClick={handleCardClick}
-            onTouchStart={(e) => {
-              e.currentTarget.style.transform = 'scale(0.98)'
-              e.currentTarget.style.backgroundColor = 'rgba(251, 146, 60, 0.1)'
-            }}
-            onTouchEnd={(e) => {
-              e.currentTarget.style.transform = 'scale(1)'
-              e.currentTarget.style.backgroundColor = 'transparent'
-            }}
-            onTouchCancel={(e) => {
-              e.currentTarget.style.transform = 'scale(1)'
-              e.currentTarget.style.backgroundColor = 'transparent'
-            }}
+            className="text-sm sm:text-base lg:text-lg font-semibold text-gray-900 mb-2 group-hover:text-orange-600 line-clamp-2 transition-colors duration-200 leading-tight break-words"
           >
             {article.title}
           </h3>
@@ -605,11 +564,11 @@ export function ArticleCard({
                 </>
               )}
             </div>
-            <OpportunityButton articleId={article.id} />
+            <OpportunityButton articleId={article.id} className="relative" />
           </div>
         </div>
         
-        <div className="flex-shrink-0 flex flex-col space-y-2">
+        <div className="relative flex-shrink-0 flex flex-col space-y-2">
           {/* Bouton TL;DR */}
           <TLDRButton
             articleId={article.id}

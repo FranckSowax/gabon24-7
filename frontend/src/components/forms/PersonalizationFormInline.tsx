@@ -94,13 +94,13 @@ export default function PersonalizationFormInline({ budgetOptions, onSubmit, isL
     <form onSubmit={handleSubmit} className="space-y-6">
       {/* Progress */}
       <div>
-        <div className="bg-gray-800 rounded-full h-2">
+        <div className="bg-gray-200 rounded-full h-2">
           <div
             className="bg-gradient-to-r from-[#8a9576] to-[#697357] h-2 rounded-full transition-all"
             style={{ width: `${(step / totalSteps) * 100}%` }}
           />
         </div>
-        <p className="text-gray-400 text-xs mt-2">Étape {step} sur {totalSteps}</p>
+        <p className="text-gray-500 text-xs mt-2">Étape {step} sur {totalSteps}</p>
       </div>
 
       {/* Step 1: Situation & Expérience */}
@@ -117,7 +117,7 @@ export default function PersonalizationFormInline({ budgetOptions, onSubmit, isL
                   type="button"
                   onClick={() => setForm(prev => ({ ...prev, situation: value }))}
                   className={`p-3 rounded-lg border transition-all text-left ${
-                    form.situation === value ? 'bg-blue-500/20 border-blue-500 text-blue-400' : 'bg-gray-800 border-gray-700 text-gray-300 hover:bg-gray-700'
+                    form.situation === value ? 'bg-blue-50 border-blue-500 text-blue-700' : 'bg-white border-gray-200 text-gray-700 hover:bg-gray-50'
                   }`}
                 >
                   {value.replace('_',' ')}
@@ -141,7 +141,7 @@ export default function PersonalizationFormInline({ budgetOptions, onSubmit, isL
                   type="button"
                   onClick={() => setForm(prev => ({ ...prev, experience_entrepreneuriale: opt.value }))}
                   className={`w-full p-3 rounded-lg border transition-all text-left ${
-                    form.experience_entrepreneuriale === opt.value ? 'bg-blue-500/20 border-blue-500 text-blue-400' : 'bg-gray-800 border-gray-700 text-gray-300 hover:bg-gray-700'
+                    form.experience_entrepreneuriale === opt.value ? 'bg-blue-50 border-blue-500 text-blue-700' : 'bg-white border-gray-200 text-gray-700 hover:bg-gray-50'
                   }`}
                 >
                   {opt.label}
@@ -166,7 +166,7 @@ export default function PersonalizationFormInline({ budgetOptions, onSubmit, isL
                   type="button"
                   onClick={() => toggleCompetence(c)}
                   className={`p-3 rounded-lg border transition-all text-left text-sm ${
-                    form.competences.includes(c) ? 'bg-green-500/20 border-green-500 text-green-400' : 'bg-gray-800 border-gray-700 text-gray-300 hover:bg-gray-700'
+                    form.competences.includes(c) ? 'bg-green-50 border-green-500 text-green-700' : 'bg-white border-gray-200 text-gray-700 hover:bg-gray-50'
                   }`}
                 >
                   {c}
@@ -174,7 +174,7 @@ export default function PersonalizationFormInline({ budgetOptions, onSubmit, isL
                 </button>
               ))}
             </div>
-            <p className="text-gray-400 text-sm mt-2">{form.competences.length} compétence(s) sélectionnée(s)</p>
+            <p className="text-gray-500 text-sm mt-2">{form.competences.length} compétence(s) sélectionnée(s)</p>
           </div>
         </motion.div>
       )}
@@ -198,7 +198,7 @@ export default function PersonalizationFormInline({ budgetOptions, onSubmit, isL
                   type="button"
                   onClick={() => setForm(prev => ({ ...prev, disponibilite: opt.value }))}
                   className={`w-full p-3 rounded-lg border transition-all text-left ${
-                    form.disponibilite === opt.value ? 'bg-blue-500/20 border-blue-500 text-blue-400' : 'bg-gray-800 border-gray-700 text-gray-300 hover:bg-gray-700'
+                    form.disponibilite === opt.value ? 'bg-blue-50 border-blue-500 text-blue-700' : 'bg-white border-gray-200 text-gray-700 hover:bg-gray-50'
                   }`}
                 >
                   {opt.label}
@@ -218,7 +218,7 @@ export default function PersonalizationFormInline({ budgetOptions, onSubmit, isL
                   type="button"
                   onClick={() => setForm(prev => ({ ...prev, objectif_delai: d }))}
                   className={`p-3 rounded-lg border transition-all text-center ${
-                    form.objectif_delai === d ? 'bg-blue-500/20 border-blue-500 text-blue-400' : 'bg-gray-800 border-gray-700 text-gray-300 hover:bg-gray-700'
+                    form.objectif_delai === d ? 'bg-blue-50 border-blue-500 text-blue-700' : 'bg-white border-gray-200 text-gray-700 hover:bg-gray-50'
                   }`}
                 >
                   {d.replace('_',' ')}
@@ -244,18 +244,18 @@ export default function PersonalizationFormInline({ budgetOptions, onSubmit, isL
                   <div
                     key={level.id}
                     onClick={() => setForm(prev => ({ ...prev, budget_principal: level.id }))}
-                    className={`p-4 rounded-xl border cursor-pointer transition-all ${selected ? 'bg-gradient-to-r from-[#697357]/20 to-[#8a9576]/20 border-[#697357]' : 'bg-white/5 border-white/10 hover:bg-white/10'}`}
+                    className={`p-4 rounded-xl border cursor-pointer transition-all ${selected ? 'bg-gradient-to-r from-[#697357]/20 to-[#8a9576]/20 border-[#697357]' : 'bg-white border-gray-200 hover:bg-gray-50'}`}
                   >
                     <div className="flex items-center gap-4">
                       <div className={`p-3 bg-gradient-to-r ${level.color || 'from-slate-600 to-slate-700'} rounded-lg`}>
                         {Icon ? <Icon className="w-6 h-6 text-white" /> : <DollarSign className="w-6 h-6 text-white" />}
                       </div>
                       <div className="flex-1">
-                        <h5 className="font-semibold text-white mb-1">{level.name}</h5>
-                        <p className="text-gray-300 text-sm mb-1">{level.range}</p>
-                        {level.description && <p className="text-gray-400 text-xs">{level.description}</p>}
+                        <h5 className="font-semibold text-gray-900 mb-1">{level.name}</h5>
+                        <p className="text-gray-600 text-sm mb-1">{level.range}</p>
+                        {level.description && <p className="text-gray-500 text-xs">{level.description}</p>}
                       </div>
-                      <ArrowRight className="w-5 h-5 text-gray-400" />
+                      <ArrowRight className="w-5 h-5 text-gray-500" />
                     </div>
                   </div>
                 )
@@ -264,12 +264,12 @@ export default function PersonalizationFormInline({ budgetOptions, onSubmit, isL
           </div>
 
           <div>
-            <label className="block text-white font-medium mb-3">Contraintes particulières (optionnel)</label>
+            <label className="block text-gray-900 font-medium mb-3">Contraintes particulières (optionnel)</label>
             <textarea
               value={form.contraintes}
               onChange={(e) => setForm(prev => ({ ...prev, contraintes: e.target.value }))}
               placeholder="Ex: Pas de stock, uniquement digital, besoin d'horaires flexibles..."
-              className="w-full p-3 bg-gray-800 border border-gray-700 rounded-lg text-white focus:border-blue-500 focus:outline-none resize-none"
+              className="w-full p-3 bg-white border border-gray-300 rounded-lg text-gray-900 focus:border-blue-500 focus:outline-none resize-none"
               rows={3}
             />
           </div>
@@ -278,12 +278,12 @@ export default function PersonalizationFormInline({ budgetOptions, onSubmit, isL
 
       {/* Bouton sauvegarde profil (step 4 uniquement) */}
       {step === 4 && userId && onSaveProfile && canNext() && (
-        <div className="bg-blue-500/10 border border-blue-500/30 rounded-xl p-4">
+        <div className="bg-blue-50 border border-blue-200 rounded-xl p-4">
           <div className="flex items-start gap-3">
             <div className="text-2xl">💾</div>
             <div className="flex-1">
-              <h5 className="text-white font-semibold mb-1">Sauvegarder ce profil ?</h5>
-              <p className="text-gray-300 text-sm mb-3">Réutilisez ce contexte plus tard pour gagner du temps</p>
+              <h5 className="text-gray-900 font-semibold mb-1">Sauvegarder ce profil ?</h5>
+              <p className="text-gray-600 text-sm mb-3">Réutilisez ce contexte plus tard pour gagner du temps</p>
               <button
                 type="button"
                 onClick={handleSaveProfile}
@@ -303,7 +303,7 @@ export default function PersonalizationFormInline({ budgetOptions, onSubmit, isL
           type="button"
           onClick={() => setStep(prev => Math.max(1, prev - 1))}
           disabled={step === 1}
-          className="px-4 py-2 text-gray-400 hover:text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          className="px-4 py-2 text-gray-500 hover:text-gray-900 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
         >
           Précédent
         </button>

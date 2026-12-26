@@ -7,12 +7,14 @@
  */
 
 import { Flame } from 'lucide-react'
+import { articleSourceHref } from '@/lib/article-format'
 
 interface TrendingArticle {
   id: string
   title: string
   category?: string
   source?: string
+  url?: string | null
   image_url?: string | null
   imageUrl?: string | null
   view_count?: number | string
@@ -21,6 +23,7 @@ interface TrendingArticle {
 
 interface TrendingGalleryProps {
   articles: TrendingArticle[]
+  /** Suivi du clic ; l'ouverture est faite par le lien lui-même. */
   onArticleClick: (article: TrendingArticle) => void
   /** En dessous de ce nombre d'articles, la galerie ne s'affiche pas. */
   minItems?: number
@@ -52,10 +55,12 @@ export default function TrendingGallery({ articles, onArticleClick, minItems = 3
           const views = Number(article.view_count ?? article.viewCount ?? 0)
           return (
             <li key={article.id} className="snap-start flex-shrink-0 w-56 sm:w-60">
-              <button
-                type="button"
+              <a
+                href={articleSourceHref(article)}
+                target="_blank"
+                rel="noopener noreferrer"
                 onClick={() => onArticleClick(article)}
-                className="group w-full text-left rounded-xl overflow-hidden border border-gray-200 bg-white shadow-sm hover:shadow-md transition-shadow focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-500"
+                className="group block w-full text-left rounded-xl overflow-hidden border border-gray-200 bg-white shadow-sm hover:shadow-md transition-shadow focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-500"
               >
                 <div className="relative h-32 bg-gray-100">
                   {image ? (
@@ -91,7 +96,7 @@ export default function TrendingGallery({ articles, onArticleClick, minItems = 3
                     {views >= 10 && <span> · {views.toLocaleString('fr-FR')} lectures</span>}
                   </p>
                 </div>
-              </button>
+              </a>
             </li>
           )
         })}

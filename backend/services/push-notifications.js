@@ -28,11 +28,15 @@ const webpush = require('web-push');
 
 const CURSOR_KEY = 'articles_cursor';
 const MAX_INDIVIDUAL = 3;
+// Le plus long titre vu en une semaine fait 256 caractères.
+const MAX_HEADLINE = 300;
 const MAX_ARTICLES_PER_RUN = 60;
 const SEND_CONCURRENCY = 20;
 const SUBSCRIPTION_PAGE_SIZE = 1000;
 const NOTIFICATION_TTL_SECONDS = 4 * 60 * 60;
 const DEFAULT_SITE_URL = 'https://gaboninsight.com';
+// Marqueur du format « Declarative Web Push » (RFC 8030), lu par iOS 18.4 et plus.
+const DECLARATIVE_WEB_PUSH = 8030;
 const GENERIC_CATEGORIES = new Set(['', 'actualites', 'actualite', 'general']);
 
 // Services de notification des navigateurs. Le serveur n'envoie qu'à ces hôtes :
@@ -75,14 +79,25 @@ function _normalize(text) {
   return String(text || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 }
 
-function _httpsOrNull(url) {
-  return typeof url === 'string' && url.startsWith('https://') ? url : null;
+/** Adresse d'image en https. Un lien http est tenté en https : les navigateurs refusent le reste. */
+function _httpsImage(url) {
+  if (typeof url !== 'string') return null;
+  const secure = url.trim().replace(/^http:\/\//i, 'https://');
+  return secure.startsWith('https://') ? secure : null;
+}
+
+function _articleImage(article) {
+  return _httpsImage(article.image_url) || _httpsImage((article.image_urls || [])[0]);
 }
 
 /**
  * Transforme les nouveaux articles en notifications : une par article jusqu'à
  * `maxIndividual`, une seule notification groupée au-delà. Les titres en double
  * ne comptent qu'une fois.
+ *
+ * WHY (titre de l'article dans le corps) : les téléphones coupent le titre d'une
+ * notification après une ligne ou deux, mais laissent plusieurs lignes au corps.
+ * Le média va donc en titre, et le titre de l'article, entier, dans le corps.
  */
 function buildNotifications(articles, { maxIndividual = MAX_INDIVIDUAL } = {}) {
   const seen = new Set();
@@ -99,22 +114,45 @@ function buildNotifications(articles, { maxIndividual = MAX_INDIVIDUAL } = {}) {
       const source = _clip(article.media_name || article.source || 'Gabon Insight', 40);
       const category = GENERIC_CATEGORIES.has(_normalize(article.category)) ? '' : _clip(article.category, 30);
       return {
-        title: _clip(article.title, 110),
-        body: category ? `${source} · ${category}` : source,
+        title: category ? `${source} · ${category}` : source,
+        body: _clip(article.title, MAX_HEADLINE),
         url: `/article/${article.id}/`,
-        image: _httpsOrNull(article.image_url) || _httpsOrNull((article.image_urls || [])[0]),
+        image: _articleImage(article),
         tag: `article-${article.id}`,
       };
     });
   }
 
+  // Un seul titre, entier, et le clic ouvre cet article. Trois titres coupés
+  // étaient illisibles, et le clic menait à l'accueil sans rien montrer.
+  const lead = unique.filter(_articleImage).pop() || unique[unique.length - 1];
   return [{
     title: `${unique.length} nouvelles actualités`,
-    body: unique.slice(0, 3).map((article) => _clip(article.title, 70)).join(' • '),
-    url: '/?source=push',
-    image: null,
+    body: `${_clip(lead.title, MAX_HEADLINE)}\n+ ${unique.length - 1} autres dans l'application`,
+    url: `/article/${lead.id}/`,
+    image: _articleImage(lead),
     tag: 'articles-groupe',
   }];
+}
+
+/**
+ * Message envoyé au navigateur. Les champs simples sont lus par notre service
+ * worker (Android, ordinateur, anciens iPhone). Le bloc `notification` est lu
+ * directement par iOS 18.4 et plus, qui ouvre lui-même `navigate` au clic, sans
+ * passer par le service worker. `navigate` doit être une adresse complète.
+ */
+function toPayload(notification) {
+  return JSON.stringify({
+    ...notification,
+    web_push: DECLARATIVE_WEB_PUSH,
+    notification: {
+      title: notification.title,
+      body: notification.body,
+      lang: 'fr',
+      tag: notification.tag,
+      navigate: new URL(notification.url, DEFAULT_SITE_URL).href,
+    },
+  });
 }
 
 /** Enregistre (ou met à jour) l'abonnement d'un navigateur. */
@@ -161,7 +199,7 @@ async function sendToAll({ supabase, notifications, config = getPushConfig(), se
     urgency: 'normal',
     vapidDetails: { subject: config.subject, publicKey: config.publicKey, privateKey: config.privateKey },
   };
-  const payloads = notifications.map((notification) => JSON.stringify(notification));
+  const payloads = notifications.map(toPayload);
 
   for (let from = 0; ; from += SUBSCRIPTION_PAGE_SIZE) {
     const { data, error } = await supabase
@@ -254,6 +292,7 @@ module.exports = {
   getPushConfig,
   isAllowedEndpoint,
   buildNotifications,
+  toPayload,
   saveSubscription,
   removeSubscription,
   sendToAll,

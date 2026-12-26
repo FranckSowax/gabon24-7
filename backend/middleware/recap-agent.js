@@ -3,8 +3,9 @@
  *
  * WHY: l'agent utilisait un compte administrateur, qui donne tous les droits du
  * back-office (campagnes, utilisateurs, fichiers) pour une seule tâche : déposer
- * une vidéo par jour. Il a désormais une clé à lui, valable uniquement sur la
- * route de dépôt du récap. Si elle fuit, on la change sans toucher au reste.
+ * une vidéo par jour. Il a désormais une clé à lui, valable uniquement sur les
+ * routes de dépôt : le récap, puis les rapports et prospects des agents
+ * (routes/agent-suivi.js). Si elle fuit, on la change sans toucher au reste.
  *
  * La clé est lue dans la variable d'environnement RECAP_AGENT_KEY et envoyée par
  * l'agent dans l'en-tête `X-Agent-Key`. Tant que la variable n'est pas définie,
