@@ -7,7 +7,7 @@ import DOMPurify from 'dompurify'
 import { supabase } from '@/lib/supabase'
 import ScrollToTop from '@/components/ui/ScrollToTop'
 import { articleTrackingService } from '@/lib/article-tracking'
-import { htmlToPlainText, mapArticleRow, type PublicArticle } from '@/lib/article-format'
+import { htmlToPlainText, isSummaryRepeated, mapArticleRow, type PublicArticle } from '@/lib/article-format'
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001'
 
@@ -299,10 +299,12 @@ export function ArticlePageClient({ initialArticle = null }: { initialArticle?: 
               {article.title}
             </h1>
 
-            {/* Résumé */}
-            <div className="bg-orange-50 border-l-4 border-orange-500 p-3 sm:p-4 mb-4 sm:mb-6">
-              <p className="text-gray-700 font-medium">{article.summary}</p>
-            </div>
+            {/* Résumé, seulement s'il apporte autre chose que le début de l'article */}
+            {!isSummaryRepeated(article.summary, article.content) && (
+              <div className="bg-orange-50 border-l-4 border-orange-500 p-3 sm:p-4 mb-4 sm:mb-6">
+                <p className="text-gray-700 font-medium">{article.summary}</p>
+              </div>
+            )}
 
             {/* Contenu */}
             <div className="prose prose-sm sm:prose-base lg:prose-lg max-w-none">
