@@ -187,7 +187,7 @@ export default function FinanceSimulator({
       {/* Sliders */}
       <div className="space-y-4 mb-4">
         <SliderRow
-          label="Montant à emprunter"
+          label="Coût du projet"
           value={montant}
           min={500_000}
           max={100_000_000}

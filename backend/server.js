@@ -4834,12 +4834,14 @@ app.post('/api/generate-article-image', requireAuth, async (req, res) => {
 // Générer un document cadre de projet avec IA
 app.post('/api/projects/generate-framework', requireAuth, async (req, res) => {
   try {
-    const { userId, userEmail, formData } = req.body;
+    const { formData } = req.body;
+    const userId = req.user.id;
+    const userEmail = req.user.email;
 
     if (!userId || !formData) {
       return res.status(400).json({
         success: false,
-        error: 'userId et formData sont requis'
+        error: 'formData est requis'
       });
     }
 

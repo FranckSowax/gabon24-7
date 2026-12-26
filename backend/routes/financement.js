@@ -260,7 +260,7 @@ function buildAdvice(b) {
   if (b.secteur < 10) tips.push({ axis: 'Secteur', tip: 'Précise le secteur de ton projet (agriculture, commerce, tourisme…).' });
   if (b.remboursement < 15) tips.push({ axis: 'Remboursement', tip: 'Augmente ton apport personnel (idéalement 20-30 %) pour rassurer un financeur.' });
   if (b.completude < 15) tips.push({ axis: 'Dossier', tip: 'Complète les sections marché, audience cible et indicateurs de succès.' });
-  if (tips.length === 0) tips.push({ axis: 'Excellent', tip: 'Ton dossier est prêt à être confié à Gabon Insight !' });
+  if (tips.length === 0) tips.push({ axis: 'Excellent', tip: 'Ton dossier est complet : relis-le avant de le remettre.' });
   return tips;
 }
 
@@ -365,6 +365,16 @@ function projectProfile(project) {
   p.short_term_goals = form.short_term_goals || list(project.proposition_actions_immediates);
   p.target_audience = p.target_audience || project.acteurs_impactes;
   return p;
+}
+
+/** Sans actions sur le projet, le dossier reprend les étapes de son plan d'action. */
+async function withActionPlan(project) {
+  if (project.proposition_actions_immediates?.length) return project;
+  const { data } = await supabase.from('action_plan_checklists')
+    .select('step_number, step_title, step_objective').eq('project_id', project.id).order('step_number', { ascending: true });
+  const steps = (data || []).filter(s => s.step_title)
+    .map(s => (s.step_objective ? `${s.step_title} : ${s.step_objective}` : s.step_title));
+  return steps.length ? { ...project, proposition_actions_immediates: steps } : project;
 }
 
 /** Projet du porteur, ou null s'il n'existe pas ou ne lui appartient pas. */
@@ -973,7 +983,7 @@ router.post('/generate-dossier', requireAuth, validateBody(dossierSchema), async
 
     const pdf = await generateFinanceDossier({
       submission: { id: null, status: 'draft', montant_demande: simulation?.montant_demande || null, created_at: new Date().toISOString() },
-      project: projectProfile(project),
+      project: await withActionPlan(projectProfile(project)),
       simulation,
       score,
       userInfo: { email: req.user.email },
@@ -1716,4 +1726,4 @@ router.patch('/admin/commissions/:id', requireAdmin, async (req, res) => {
   }
 });
 
-module.exports = Object.assign(router, { projectProfile, scoreProject, commissionRate });
+module.exports = Object.assign(router, { projectProfile, scoreProject, withActionPlan, commissionRate });

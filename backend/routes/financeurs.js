@@ -13,7 +13,7 @@ const { validateBody } = require('../middleware/validation');
 const { generateFinanceDossier } = require('../services/financePdfService');
 const { SITE, escapeHtml, sendMail, notifyAdmins, notifyApplicant } = require('../services/financing-notify.service');
 const { requireReferralsOpen } = require('../services/financing-referrals');
-const { projectProfile, scoreProject } = require('./financement');
+const { projectProfile, scoreProject, withActionPlan } = require('./financement');
 
 const router = express.Router();
 
@@ -311,7 +311,7 @@ router.get('/financeur/:token/dossier.pdf', requireReferralsOpen, byToken, async
     if (!submission.saved_projects) return res.status(404).json({ success: false, error: 'Projet supprimé' });
     const score = await scoreProject(submission.saved_projects, submission.financing_simulations, submission.user_id);
     const pdf = await generateFinanceDossier({
-      submission, project: projectProfile(submission.saved_projects), simulation: submission.financing_simulations,
+      submission, project: await withActionPlan(projectProfile(submission.saved_projects)), simulation: submission.financing_simulations,
       score: { ...score, score: submission.score ?? score.score }, userInfo: null,
     });
     res.setHeader('Content-Type', 'application/pdf');

@@ -58,7 +58,7 @@ async function generateFinanceDossier({ submission, project, simulation, score, 
       doc.on('end', () => resolve(Buffer.concat(chunks)));
       doc.on('error', reject);
 
-      drawCoverPage(doc, { submission, project, score });
+      drawCoverPage(doc, { submission, project, score, simulation });
       doc.addPage();
       drawProjectSection(doc, { project });
       drawProjectProfileSection(doc, { project });
@@ -81,7 +81,7 @@ async function generateFinanceDossier({ submission, project, simulation, score, 
 // PAGES
 // =====================================================================
 
-function drawCoverPage(doc, { submission, project, score }) {
+function drawCoverPage(doc, { submission, project, score, simulation }) {
   const W = doc.page.width;
   const M = doc.page.margins.left;
 
@@ -110,7 +110,9 @@ function drawCoverPage(doc, { submission, project, score }) {
     .text(`Secteur : ${safeText(project?.secteur_selectionne, 'Non précisé')}`, M + 20, boxY + 70);
 
   const kvY = boxY + 100;
-  drawKv(doc, M + 20, kvY, 'Montant demandé', fmtXaf(submission?.montant_demande));
+  // Ce que le financeur prêterait : le coût du projet moins l'apport.
+  const credit = simulation?.montant_demande ? simulation.montant_demande - (simulation.apport_personnel || 0) : submission?.montant_demande;
+  drawKv(doc, M + 20, kvY, 'Crédit demandé', fmtXaf(credit));
   drawKv(doc, M + 200, kvY, 'Score Financement', score?.score !== undefined && score?.score !== null ? `${score.score}/100` : '—');
   drawKv(doc, M + 360, kvY, 'Référence', safeText(submission?.reference || submission?.id?.slice(0, 8).toUpperCase(), 'À venir'));
 
@@ -123,7 +125,7 @@ function drawCoverPage(doc, { submission, project, score }) {
 function drawProjectSection(doc, { project }) {
   drawSectionTitle(doc, 'PRÉSENTATION DU PROJET');
 
-  if (project?.problematique_centrale) {
+  if (project?.problematique_centrale && project.problematique_centrale !== 'À définir') {
     drawSubsection(doc, 'Problématique adressée');
     drawParagraph(doc, project.problematique_centrale);
   }
@@ -138,15 +140,17 @@ function drawProjectSection(doc, { project }) {
     drawParagraph(doc, project.acteurs_impactes);
   }
 
-  drawSubsection(doc, 'Indicateurs clés');
+  // Le formulaire enregistre des valeurs d'attente : elles n'ont rien à faire dans un dossier.
+  const fromForm = project?.article_source === 'Formulaire IA';
   const indicators = [
     ['Investissement estimé', project?.proposition_investissement],
     ['Rentabilité projetée', project?.proposition_rentabilite],
     ['Revenus mensuels estimés', project?.proposition_revenus_mensuels],
-    ["Score de faisabilité (IA)", project?.proposition_score_faisabilite ? `${project.proposition_score_faisabilite}/100` : null],
+    ["Score de faisabilité (IA)", !fromForm && project?.proposition_score_faisabilite ? `${project.proposition_score_faisabilite}/100` : null],
     ['Urgence (1-10)', project?.urgence_score],
-  ].filter(([_, v]) => v !== null && v !== undefined && v !== '');
+  ].filter(([_, v]) => v !== null && v !== undefined && v !== '' && !/^À (calculer|estimer|définir)$/.test(v));
 
+  if (indicators.length) drawSubsection(doc, 'Indicateurs clés');
   indicators.forEach(([label, value]) => {
     doc.fillColor(COLORS.muted).font('Helvetica').fontSize(9).text(`${label} : `, { continued: true });
     doc.fillColor(COLORS.text).font('Helvetica-Bold').text(safeText(String(value)));
@@ -182,6 +186,10 @@ function drawProjectProfileSection(doc, { project }) {
     ['Risques identifiés', ['risks']],
   ];
 
+  // Codes du formulaire → texte lisible
+  const READABLE = { solo: '1 personne', '2-5': '2 à 5 personnes', '6-10': '6 à 10 personnes', '11+': '11 personnes ou plus',
+    '1-3-mois': '1 à 3 mois', '3-6-mois': '3 à 6 mois', '6-12-mois': '6 à 12 mois', '12+-mois': 'Plus de 12 mois' };
+
   const rows = [];
   for (const [label, keys] of FIELDS) {
     for (const k of keys) {
@@ -189,7 +197,7 @@ function drawProjectProfileSection(doc, { project }) {
       if (v !== null && v !== undefined && v !== '' && (!Array.isArray(v) || v.length > 0)) {
         const display = Array.isArray(v)
           ? v.map(x => typeof x === 'string' ? x : (x?.titre || x?.label || x?.name || JSON.stringify(x))).join(', ')
-          : String(v);
+          : READABLE[v] || String(v);
         // Déjà imprimé dans la présentation : on ne le répète pas.
         const shown = [project.proposition_description, project.problematique_centrale, project.acteurs_impactes, project.proposition_investissement].filter(Boolean);
         if (!shown.some((x) => display.includes(x))) rows.push([label, display]);
@@ -248,9 +256,9 @@ function drawSimulationSection(doc, { simulation, submission }) {
 
   drawSubsection(doc, 'Détail de la simulation');
   const items = [
-    ['Montant demandé', fmtXaf(simulation?.montant_demande || submission?.montant_demande)],
+    ['Coût du projet', fmtXaf(simulation?.montant_demande || submission?.montant_demande)],
     ['Apport personnel', `${fmtXaf(simulation?.apport_personnel)} (${Math.round(simulation?.apport_pct ?? 0)} %)`],
-    ['Capital emprunté (après apport)', fmtXaf((simulation?.montant_demande || 0) - (simulation?.apport_personnel || 0))],
+    ['Crédit demandé (coût moins apport)', fmtXaf((simulation?.montant_demande || 0) - (simulation?.apport_personnel || 0))],
     ['Durée du prêt', simulation?.duree_mois ? `${simulation.duree_mois} mois (${(simulation.duree_mois / 12).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} ans)` : '—'],
     ['Taux annuel (hypothèse du porteur)', simulation?.taux_annuel ? `${simulation.taux_annuel} %` : '—'],
     ['Mensualité', fmtXaf(simulation?.mensualite)],
@@ -281,7 +289,7 @@ function drawSimulationSection(doc, { simulation, submission }) {
 function drawActionPlanSection(doc, { project }) {
   drawSectionTitle(doc, "PLAN D'ACTION & ANALYSE");
 
-  if (project?.proposition_actions_immediates) {
+  if (project?.proposition_actions_immediates?.length) {
     drawSubsection(doc, 'Actions immédiates prévues');
     const actions = Array.isArray(project.proposition_actions_immediates)
       ? project.proposition_actions_immediates

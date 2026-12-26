@@ -216,3 +216,11 @@ test('présentation fermée par défaut : ni dépôt, ni lien ; simulation et re
     process.env.FINANCING_REFERRALS_OPEN = 'true';
   }
 });
+
+test('dossier sans actions : reprend les étapes du plan d\'action, garde celles du projet sinon', async () => {
+  const { withActionPlan } = require('../../routes/financement');
+  mockDb.action_plan_checklists = [{ project_id: PROJET, step_number: 1, step_title: 'Installer le local', step_objective: 'Bail signé' }];
+  expect((await withActionPlan({ id: PROJET, proposition_actions_immediates: [] })).proposition_actions_immediates)
+    .toEqual(['Installer le local : Bail signé']);
+  expect((await withActionPlan({ id: PROJET, proposition_actions_immediates: ['Louer'] })).proposition_actions_immediates).toEqual(['Louer']);
+});

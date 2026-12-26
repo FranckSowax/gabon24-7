@@ -87,7 +87,8 @@ const CSS = `
   .cover h1 { color:#fff; font-size: 38px; line-height: 1.2; margin: 18px 0; border: none; }
   .cover .meta { margin-top: 28px; font-size: 14px; opacity: .92; }
   .cover .meta div { margin: 4px 0; }
-  .cover .badge { display:inline-block; margin-top: 26px; padding: 8px 16px; border:1px solid rgba(255,255,255,.4);
+  .cover strong { color:#fff; }
+  .cover .badge { align-self:flex-start; display:inline-block; margin-top: 26px; padding: 8px 16px; border:1px solid rgba(255,255,255,.4);
                   border-radius: 999px; font-size: 12px; letter-spacing: 1px; }
   .toc { page-break-after: always; }
   .toc h2 { border:none; }

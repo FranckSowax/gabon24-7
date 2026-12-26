@@ -183,8 +183,8 @@ export default function DossierFinancementPage() {
                     <h2 className="font-bold mb-1">1. Votre besoin</h2>
                     <p className="text-sm text-slate-600 mb-3">
                       {simulation
-                        ? `Enregistré : ${formatFcfa(simulation.montant_demande)} sur ${simulation.duree_mois} mois, avec ${Math.round(simulation.apport_pct)} % d'apport.`
-                        : 'Réglez le montant et la durée, puis enregistrez : ces chiffres iront dans votre dossier.'}
+                        ? `Enregistré : projet de ${formatFcfa(simulation.montant_demande)}, crédit sur ${simulation.duree_mois} mois, avec ${Math.round(simulation.apport_pct)} % d'apport.`
+                        : 'Réglez le coût du projet, l\'apport et la durée, puis enregistrez : ces chiffres iront dans votre dossier.'}
                     </p>
                     <FinanceSimulator
                       projectId={projectId}
