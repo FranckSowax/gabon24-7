@@ -12,8 +12,9 @@ const TEXT_FIELDS = [
   'entreprise', 'secteur', 'ville', 'offre', 'signal', 'contact_professionnel',
   'prochaine_action', 'remarque', 'medias_vus', 'emplacement', 'email_objet', 'email_texte',
   'decideur_nom', 'decideur_poste', 'decideur_note',
+  'courrier_destinataire', 'courrier_objet', 'courrier_texte',
 ];
-const URL_FIELDS = ['lien_signal', 'lien_contact', 'site_web', 'decideur_linkedin'];
+const URL_FIELDS = ['lien_signal', 'lien_contact', 'site_web', 'decideur_linkedin', 'courrier_source'];
 const DATE_FIELDS = ['date_signal', 'dernier_contact', 'date_action'];
 const FIELDS = [...TEXT_FIELDS, ...URL_FIELDS, ...DATE_FIELDS, 'note_sur_10', 'statut'];
 
@@ -21,6 +22,8 @@ const MAX_TEXT = 10000;
 
 /** Avant l'envoi seulement : ensuite, la fiche garde le texte réellement envoyé. */
 const STATUTS_AVANT_ENVOI = ['à valider', 'validé', 'e-mail prêt'];
+/** Textes qu'un dépôt peut corriger, s'il connaît la version à remplacer. */
+const TEXTES_REMPLACABLES = { email_texte: "texte de l'e-mail", courrier_texte: 'texte du courrier' };
 const sameText = (a, b) => String(a ?? '').replace(/\r\n?/g, '\n').trim() === String(b ?? '').replace(/\r\n?/g, '\n').trim();
 
 /** Clé de rapprochement : « Société Générale » et « societe generale » sont la même entreprise. */
@@ -140,9 +143,9 @@ function parseCsv(text) {
 /**
  * Prépare l'import. Une entreprise déjà suivie n'est que complétée : ses champs
  * remplis (et son statut) ne sont jamais remplacés par ceux du fichier.
- * Seule exception, le texte de l'e-mail : la colonne `email_texte_avant` porte la
- * version à remplacer. Si la fiche contient autre chose (texte corrigé à la
- * main) ou si l'e-mail est déjà parti, rien ne change et une alerte le dit.
+ * Seule exception, le texte de l'e-mail et du courrier : la colonne
+ * `email_texte_avant` ou `courrier_texte_avant` porte la version à remplacer. Si la fiche contient autre chose (texte corrigé à la
+ * main) ou si l'entreprise est déjà contactée, rien ne change et une alerte le dit.
  * @param {string[]} [ignored] colonnes du fichier à ne pas prendre en compte
  * @returns {{ inserts: object[], updates: object[], unchanged: number, warnings: string[] }}
  */
@@ -187,14 +190,15 @@ function planImport(csv, existing, ignored = []) {
     if (current.decideur_nom && !sameText(current.decideur_nom, values.decideur_nom)) {
       ['decideur_poste', 'decideur_linkedin', 'decideur_note'].forEach((field) => delete missing[field]);
     }
-    if (input.email_texte_avant?.trim() && values.email_texte && !missing.email_texte
-      && !sameText(current.email_texte, values.email_texte)) {
-      if (STATUTS_AVANT_ENVOI.includes(current.statut) && sameText(current.email_texte, input.email_texte_avant)) {
-        missing.email_texte = values.email_texte;
+    Object.entries(TEXTES_REMPLACABLES).forEach(([field, name]) => {
+      const before = input[`${field}_avant`];
+      if (!before?.trim() || !values[field] || missing[field] || sameText(current[field], values[field])) return;
+      if (STATUTS_AVANT_ENVOI.includes(current.statut) && sameText(current[field], before)) {
+        missing[field] = values[field];
       } else {
-        warnings.push(`${label} : texte de l'e-mail gardé, il a été corrigé dans la fiche ou l'e-mail est déjà parti.`);
+        warnings.push(`${label} : ${name} gardé, il a été corrigé dans la fiche ou l'entreprise est déjà contactée.`);
       }
-    }
+    });
     if (Object.keys(missing).length === 0) return;
     Object.assign(current, missing);
     if (known.has(key)) updates.set(key, { ...updates.get(key), ...missing, id: current.id });
