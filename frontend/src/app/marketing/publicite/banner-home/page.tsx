@@ -7,6 +7,7 @@ import Header from '@/components/layout/Header'
 import Sidebar from '@/components/layout/Sidebar'
 import { useAuth } from '@/contexts/AuthContext'
 import { addToCart } from '@/lib/cart'
+import { CAMPAIGN_PRICING, formatFcfa, getCampaignPrice, getDurationOptions } from '@/lib/campaign-pricing'
 
 export default function BannerHomePage() {
   const router = useRouter()
@@ -67,20 +68,8 @@ export default function BannerHomePage() {
   }
 
   const calculateBudget = () => {
-    // Prix de base selon la durée
-    let baseBudget = 0
-    switch(formData.durationDays) {
-      case 7: baseBudget = 50000; break
-      case 14: baseBudget = 90000; break
-      case 21: baseBudget = 130000; break
-      case 30: baseBudget = 160000; break
-      default: baseBudget = 50000
-    }
-    
-    // Ajouter le coût de création design si demandé
-    const designCost = formData.designRequest ? 50000 : 0
-    
-    return baseBudget + designCost
+    // Grille commune avec le serveur (qui recalcule le prix de son côté)
+    return getCampaignPrice('banner-home', formData.durationDays, formData.designRequest)
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -176,7 +165,7 @@ export default function BannerHomePage() {
       // Paiement obligatoire : la campagne est créée au moment du paiement,
       // depuis le panier, comme pour la vidéo et l'article sponsorisé.
       const goToCheckout = confirm(
-        `✅ Campagne ajoutée au panier!\n\nMontant: ${totalBudget.toLocaleString()} FCFA\n\nVoulez-vous procéder au paiement maintenant?`
+        `✅ Campagne ajoutée au panier!\n\nMontant: ${formatFcfa(totalBudget)} hors taxes\n\nVoulez-vous procéder au paiement maintenant?`
       )
 
       if (goToCheckout) {
@@ -220,7 +209,7 @@ export default function BannerHomePage() {
               </div>
               <div>
                 <h1 className="text-3xl font-bold text-gray-900">Bannière Page d'Accueil</h1>
-                <p className="text-gray-600">Position premium en haut de la page - 100,000 FCFA/semaine</p>
+                <p className="text-gray-600">En haut de la page d'accueil - {formatFcfa(getCampaignPrice('banner-home', 7))} HT par semaine</p>
               </div>
             </div>
           </div>
@@ -312,10 +301,9 @@ export default function BannerHomePage() {
                     onChange={(e) => setFormData({ ...formData, durationDays: parseInt(e.target.value) })}
                     className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent"
                   >
-                    <option value="7">1 semaine (50,000 FCFA)</option>
-                    <option value="14">2 semaines (90,000 FCFA)</option>
-                    <option value="21">3 semaines (130,000 FCFA)</option>
-                    <option value="30">1 mois (160,000 FCFA)</option>
+                    {getDurationOptions('banner-home').map(({ days, label, price }) => (
+                      <option key={days} value={days}>{label} ({formatFcfa(price)} HT)</option>
+                    ))}
                   </select>
                 </div>
               </div>
@@ -333,7 +321,7 @@ export default function BannerHomePage() {
                 />
                 <div className="flex-1">
                   <label htmlFor="designRequest" className="block text-sm font-semibold text-gray-900 mb-1 cursor-pointer">
-                    ✨ Créer le design pour moi (+50,000 FCFA)
+                    ✨ Créer le design pour moi (+{formatFcfa(CAMPAIGN_PRICING['banner-home'].creation)} HT)
                   </label>
                   <p className="text-sm text-gray-700 mb-3">
                     Notre équipe de designers créera des bannières professionnelles optimisées pour desktop et mobile

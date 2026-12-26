@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import axios from '@/lib/axios'
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001'
@@ -26,6 +26,9 @@ export default function CampaignBanner() {
   const [campaign, setCampaign] = useState<Campaign | null>(null)
   const [loading, setLoading] = useState(true)
   const [isMobile, setIsMobile] = useState(false)
+  // Une vue par campagne et par page ouverte : l'actualisation toutes les
+  // 5 minutes ne doit pas en compter de nouvelles.
+  const viewedCampaignId = useRef<string | null>(null)
 
   const fetchActiveCampaign = async () => {
     try {
@@ -34,7 +37,7 @@ export default function CampaignBanner() {
         params: { campaign_type: 'banner-home' }
       })
       
-      if (response.data.success && response.data.campaign) {
+      if (response.data.campaign) {
         // Vérifier si la date de démarrage est atteinte
         const startDate = new Date(response.data.campaign.start_date)
         const now = new Date()
@@ -44,7 +47,10 @@ export default function CampaignBanner() {
           console.log(`✅ Campagne active trouvée: ${response.data.campaign.name}`)
           
           // Track view automatiquement
-          trackView(response.data.campaign.id)
+          if (viewedCampaignId.current !== response.data.campaign.id) {
+            viewedCampaignId.current = response.data.campaign.id
+            trackView(response.data.campaign.id)
+          }
         } else {
           console.log('⏰ Campagne pas encore démarrée')
           setCampaign(null)
@@ -64,7 +70,7 @@ export default function CampaignBanner() {
   const trackView = async (campaignId: string) => {
     try {
       await axios.post(`${API_URL}/api/campaigns/${campaignId}/track`, {
-        action: 'view'
+        event: 'view'
       })
     } catch (error) {
       console.error('❌ Erreur tracking vue:', error)
@@ -74,7 +80,7 @@ export default function CampaignBanner() {
   const trackClick = async (campaignId: string) => {
     try {
       await axios.post(`${API_URL}/api/campaigns/${campaignId}/track`, {
-        action: 'click'
+        event: 'click'
       })
       console.log('👆 Clic campagne enregistré')
     } catch (error) {

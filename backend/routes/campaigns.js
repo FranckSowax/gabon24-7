@@ -81,12 +81,16 @@ router.get('/my-campaigns', requireAuth, async (req, res) => {
 router.get('/active', async (req, res) => {
   try {
     const { campaign_type } = req.query;
+    const now = new Date().toISOString();
 
     let query = supabase
       .from('campaigns')
       .select('*')
       .eq('status', 'active')
-      .gte('end_date', new Date().toISOString());
+      // Une campagne validée mais pas encore commencée ne doit pas masquer
+      // celle qui est en cours.
+      .lte('start_date', now)
+      .gte('end_date', now);
 
     if (campaign_type) {
       query = query.eq('campaign_type', campaign_type);

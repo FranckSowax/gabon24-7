@@ -9,6 +9,7 @@ import {
   Video, FileText, Layout
 } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
+import { CAMPAIGN_PRICING, formatFcfa, getCampaignPrice, type PricedCampaignType } from '@/lib/campaign-pricing'
 import FeedBannerModal from '@/components/admin/FeedBannerModal'
 import ImageUploader from '@/components/ui/ImageUploader'
 
@@ -606,7 +607,7 @@ export default function CampagnesValidationPage() {
                       </div>
                       <div className="flex-1">
                         <div className="font-semibold text-gray-900 group-hover:text-orange-600">Bannière Accueil</div>
-                        <div className="text-xs text-gray-500">100,000 FCFA/semaine</div>
+                        <div className="text-xs text-gray-500">{formatFcfa(getCampaignPrice('banner-home', 7))} HT/semaine</div>
                       </div>
                     </button>
 
@@ -619,7 +620,7 @@ export default function CampagnesValidationPage() {
                       </div>
                       <div className="flex-1">
                         <div className="font-semibold text-gray-900 group-hover:text-orange-600">Bannière Feed</div>
-                        <div className="text-xs text-gray-500">85,000 FCFA/semaine</div>
+                        <div className="text-xs text-gray-500">{formatFcfa(getCampaignPrice('banner-feed', 7))} HT/semaine</div>
                       </div>
                     </button>
 
@@ -632,7 +633,7 @@ export default function CampagnesValidationPage() {
                       </div>
                       <div className="flex-1">
                         <div className="font-semibold text-gray-900 group-hover:text-orange-600">Vidéo Pop-up</div>
-                        <div className="text-xs text-gray-500">450,000 FCFA/semaine</div>
+                        <div className="text-xs text-gray-500">{formatFcfa(getCampaignPrice('video-home', 7))} HT/semaine</div>
                       </div>
                     </button>
 
@@ -645,7 +646,7 @@ export default function CampagnesValidationPage() {
                       </div>
                       <div className="flex-1">
                         <div className="font-semibold text-gray-900 group-hover:text-orange-600">Article Sponsorisé</div>
-                        <div className="text-xs text-gray-500">150,000 FCFA/semaine</div>
+                        <div className="text-xs text-gray-500">{formatFcfa(getCampaignPrice('article-trending', 7))} HT/semaine</div>
                       </div>
                     </button>
                   </div>
@@ -1372,7 +1373,7 @@ export default function CampagnesValidationPage() {
               {/* Demande création design */}
               {selectedCampaign.design_request && (
                 <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-                  <h3 className="font-semibold text-blue-900 mb-2">✨ Création design demandée (+50,000 FCFA)</h3>
+                  <h3 className="font-semibold text-blue-900 mb-2">✨ Création demandée (+{formatFcfa(CAMPAIGN_PRICING[selectedCampaign.campaign_type as PricedCampaignType]?.creation ?? 0)})</h3>
                   {selectedCampaign.design_request_notes && (
                     <div>
                       <label className="block text-sm font-semibold text-blue-800 mb-1">Notes du client:</label>

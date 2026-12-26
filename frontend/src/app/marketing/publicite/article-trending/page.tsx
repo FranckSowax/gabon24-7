@@ -7,7 +7,7 @@ import Header from '@/components/layout/Header'
 import Sidebar from '@/components/layout/Sidebar'
 import { useAuth } from '@/contexts/AuthContext'
 import { addToCart } from '@/lib/cart'
-import { getCampaignPrice } from '@/lib/campaign-pricing'
+import { CAMPAIGN_PRICING, formatFcfa, getCampaignPrice, getDurationOptions } from '@/lib/campaign-pricing'
 import AvailabilityChecker from '@/components/campaigns/AvailabilityChecker'
 
 export default function ArticleTrendingPage() {
@@ -274,8 +274,6 @@ Pour ${formData.targetAudience}, c'est une occasion unique de bénéficier d'une
     try {
       // Calculer le budget
       // Grille commune avec le serveur (qui recalcule le prix de son côté).
-      // L'ancien calcul n'appliquait pas les remises affichées dans la liste.
-      const creationCost = formData.requestCreation ? 150000 : 0 // +150,000 FCFA si demande création
       const totalBudget = getCampaignPrice('article-trending', formData.durationDays, formData.requestCreation)
 
       // Image de couverture : le panier ne peut garder qu'une adresse publique.
@@ -330,7 +328,7 @@ Pour ${formData.targetAudience}, c'est une occasion unique de bénéficier d'une
       
       // Afficher confirmation
       const goToCheckout = confirm(
-        `✅ Article sponsorisé ajouté au panier!\n\nMontant: ${totalBudget.toLocaleString()} FCFA${creationCost > 0 ? ' (incluant création par l\'équipe)' : ''}\n\nVoulez-vous procéder au paiement maintenant?`
+        `✅ Article sponsorisé ajouté au panier!\n\nMontant: ${formatFcfa(totalBudget)} hors taxes${formData.requestCreation ? ' (incluant création par l\'équipe)' : ''}\n\nVoulez-vous procéder au paiement maintenant?`
       )
 
       if (goToCheckout) {
@@ -374,7 +372,7 @@ Pour ${formData.targetAudience}, c'est une occasion unique de bénéficier d'une
               </div>
               <div>
                 <h1 className="text-3xl font-bold text-gray-900">Article Sponsorisé Tendances</h1>
-                <p className="text-gray-600">Article natif source "Gabon Insight" - 250,000 FCFA/semaine</p>
+                <p className="text-gray-600">Article natif source "Gabon Insight" - {formatFcfa(getCampaignPrice('article-trending', 7))} HT par semaine</p>
               </div>
             </div>
 
@@ -383,12 +381,11 @@ Pour ${formData.targetAudience}, c'est une occasion unique de bénéficier d'une
               <h2 className="text-xl font-semibold text-gray-900 mb-3">🎯 Offre Commerciale</h2>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <h3 className="font-semibold text-orange-600 mb-2">Prix de base:</h3>
+                  <h3 className="font-semibold text-orange-600 mb-2">Prix hors taxes :</h3>
                   <ul className="space-y-1 text-sm text-gray-700">
-                    <li>• <strong>1 semaine:</strong> 250,000 FCFA</li>
-                    <li>• <strong>2 semaines:</strong> 475,000 FCFA (5% réduction)</li>
-                    <li>• <strong>3 semaines:</strong> 675,000 FCFA (10% réduction)</li>
-                    <li>• <strong>1 mois:</strong> 900,000 FCFA (10% réduction)</li>
+                    {getDurationOptions('article-trending').map(({ days, label, price }) => (
+                      <li key={days}>• <strong>{label} :</strong> {formatFcfa(price)}</li>
+                    ))}
                   </ul>
                 </div>
                 <div>
@@ -397,7 +394,6 @@ Pour ${formData.targetAudience}, c'est une occasion unique de bénéficier d'une
                     <li>✅ Source média: <strong>Gabon Insight</strong></li>
                     <li>✅ Position <strong>TOP Tendances</strong></li>
                     <li>✅ Affichage dans le <strong>feed home</strong></li>
-                    <li>✅ Vues boostées (5000+ vues garanties)</li>
                     <li>✅ Page article dédiée</li>
                     <li>✅ Badge "Article Sponsorisé"</li>
                   </ul>
@@ -405,7 +401,7 @@ Pour ${formData.targetAudience}, c'est une occasion unique de bénéficier d'une
               </div>
               <div className="mt-4 p-4 bg-blue-50 border border-blue-200 rounded-lg">
                 <p className="text-sm text-blue-800">
-                  <strong>+150,000 FCFA:</strong> Option création complète par notre équipe éditoriale (rédaction professionnelle + image + optimisation SEO)
+                  <strong>+{formatFcfa(CAMPAIGN_PRICING['article-trending'].creation)} HT :</strong> Option création complète par notre équipe éditoriale (rédaction professionnelle + image + optimisation SEO)
                 </p>
               </div>
             </div>
@@ -447,7 +443,7 @@ Pour ${formData.targetAudience}, c'est une occasion unique de bénéficier d'une
                   <h3 className="font-bold text-gray-900">Équipe crée pour moi</h3>
                 </div>
                 <p className="text-sm text-gray-600">
-                  Donnez-nous un brief, nous créons un article professionnel complet. <strong>+150,000 FCFA</strong>
+                  Donnez-nous un brief, nous créons un article professionnel complet. <strong>+{formatFcfa(CAMPAIGN_PRICING['article-trending'].creation)} HT</strong>
                 </p>
               </button>
             </div>
@@ -533,10 +529,9 @@ Pour ${formData.targetAudience}, c'est une occasion unique de bénéficier d'une
                       onChange={(e) => setFormData({ ...formData, durationDays: parseInt(e.target.value) })}
                       className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent"
                     >
-                      <option value="7">1 semaine (250,000 FCFA)</option>
-                      <option value="14">2 semaines (475,000 FCFA)</option>
-                      <option value="21">3 semaines (675,000 FCFA)</option>
-                      <option value="30">1 mois (900,000 FCFA)</option>
+                      {getDurationOptions('article-trending').map(({ days, label, price }) => (
+                        <option key={days} value={days}>{label} ({formatFcfa(price)} HT)</option>
+                      ))}
                     </select>
                   </div>
 
