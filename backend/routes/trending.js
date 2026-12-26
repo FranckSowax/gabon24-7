@@ -12,6 +12,8 @@ const router = express.Router();
 const supabaseService = require('../supabase-config');
 const crypto = require('crypto');
 
+const { flagSponsoredArticles } = require('../services/sponsored-articles');
+
 const { supabase } = supabaseService;
 
 // Helper pour formater le nombre de vues
@@ -127,7 +129,7 @@ router.get('/:period/:metric', async (req, res) => {
         // Fallback: requete directe
         const { data, error: queryError } = await supabase
           .from('articles')
-          .select('id, title, summary, ai_summary, category, published_at, image_url, image_urls, source, url, view_count, share_count')
+          .select('id, external_id, title, summary, ai_summary, category, published_at, image_url, image_urls, source, url, view_count, share_count')
           .eq('is_published', true)
           .gte('published_at', startDate.toISOString())
           .order('view_count', { ascending: false, nullsFirst: false })
@@ -153,7 +155,7 @@ router.get('/:period/:metric', async (req, res) => {
         // Fallback: requete directe
         const { data, error: queryError } = await supabase
           .from('articles')
-          .select('id, title, summary, ai_summary, category, published_at, image_url, image_urls, source, url, view_count, share_count')
+          .select('id, external_id, title, summary, ai_summary, category, published_at, image_url, image_urls, source, url, view_count, share_count')
           .eq('is_published', true)
           .gte('published_at', startDate.toISOString())
           .order('share_count', { ascending: false, nullsFirst: false })
@@ -166,6 +168,9 @@ router.get('/:period/:metric', async (req, res) => {
         articles = data || [];
       }
     }
+
+    // Les fonctions SQL ne renvoient pas `external_id` : repérage séparé.
+    articles = await flagSponsoredArticles(supabase, articles);
 
     // Transformer les articles pour le frontend
     const transformedArticles = articles.map((article, index) => ({
@@ -183,7 +188,8 @@ router.get('/:period/:metric', async (req, res) => {
       share_count: article.share_count || article.period_shares || 0,
       shareCount: formatViewCount(article.share_count || article.period_shares || 0),
       rank: index + 1,
-      trending: true
+      trending: true,
+      is_sponsored: article.is_sponsored
     }));
 
     console.log(`✅ ${transformedArticles.length} articles tendances (${period}/${metric}) recuperes`);

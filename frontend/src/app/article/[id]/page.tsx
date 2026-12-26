@@ -27,7 +27,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   }
 
   const { article } = result
-  const title = article.title
+  // La mention suit l'article quand il est partagé (aperçu Facebook, WhatsApp…).
+  const title = article.isSponsored ? `Publicité : ${article.title}` : article.title
   const description = article.summary.substring(0, 160)
   const imageUrl = article.imageUrl || SITE_LOGO_URL
 
@@ -76,7 +77,8 @@ export default async function ArticlePage({ params }: Props) {
   const jsonLd = article
     ? {
         '@context': 'https://schema.org',
-        '@type': 'NewsArticle',
+        // Un contenu payé n'est pas déclaré comme une actualité aux moteurs de recherche.
+        '@type': article.isSponsored ? 'AdvertiserContentArticle' : 'NewsArticle',
         headline: article.title.substring(0, 110),
         description: article.summary || undefined,
         datePublished: article.publishedAt || undefined,

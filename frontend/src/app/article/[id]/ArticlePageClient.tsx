@@ -5,6 +5,7 @@ import { useParams, useRouter } from 'next/navigation'
 import { ArrowLeft, Share2, Bookmark, Clock, Eye, Calendar } from 'lucide-react'
 import DOMPurify from 'dompurify'
 import { supabase } from '@/lib/supabase'
+import SponsoredLabel from '@/components/ui/SponsoredLabel'
 import ScrollToTop from '@/components/ui/ScrollToTop'
 import { articleTrackingService } from '@/lib/article-tracking'
 import { htmlToPlainText, isSummaryRepeated, mapArticleRow, type PublicArticle } from '@/lib/article-format'
@@ -126,7 +127,7 @@ export function ArticlePageClient({ initialArticle = null }: { initialArticle?: 
   const handleShare = () => {
     if (!article) return
     
-    const text = `${article.title}\n\n${article.summary}\n\nSource: ${article.source}\nVia Gabon Insight`
+    const text = `${article.isSponsored ? 'Publicité\n' : ''}${article.title}\n\n${article.summary}\n\nSource: ${article.source}\nVia Gabon Insight`
     const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(text)}`
     window.open(whatsappUrl, '_blank')
   }
@@ -238,6 +239,14 @@ export function ArticlePageClient({ initialArticle = null }: { initialArticle?: 
       {/* Contenu principal */}
       <div className="max-w-4xl mx-auto px-3 sm:px-4 lg:px-6 py-4 sm:py-6 lg:py-8">
         <article className="bg-white rounded-xl shadow-sm overflow-hidden">
+          {/* Contenu payé : signalé avant l'image et le titre */}
+          {article.isSponsored && (
+            <div role="note" className="bg-amber-50 border-b border-amber-200 px-4 sm:px-6 lg:px-8 py-3 text-sm text-gray-800">
+              <SponsoredLabel className="mr-2" />
+              {article.source ? `Article proposé par ${article.source}` : 'Article proposé par un annonceur'}
+            </div>
+          )}
+
           {/* Image de l'article */}
           {(() => {
             const shouldProxyImage = (url?: string) => {
@@ -336,11 +345,11 @@ export function ArticlePageClient({ initialArticle = null }: { initialArticle?: 
                     <a
                       href={article.url}
                       target="_blank"
-                      rel="noopener noreferrer"
+                      rel={article.isSponsored ? 'sponsored noopener noreferrer' : 'noopener noreferrer'}
                       className="flex items-center justify-center space-x-2 border border-gray-300 text-gray-700 px-4 py-2.5 sm:py-2 rounded-lg hover:bg-gray-50 transition-colors text-sm sm:text-base"
                     >
-                      <span className="hidden sm:inline">Source originale</span>
-                      <span className="sm:hidden">Source</span>
+                      <span className="hidden sm:inline">{article.isSponsored ? "Site de l'annonceur" : 'Source originale'}</span>
+                      <span className="sm:hidden">{article.isSponsored ? 'Annonceur' : 'Source'}</span>
                     </a>
                   )}
                 </div>
