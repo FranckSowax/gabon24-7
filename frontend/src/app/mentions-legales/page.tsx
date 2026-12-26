@@ -12,7 +12,7 @@ export default function MentionsLegales() {
   return (
     <LegalPage title="Mentions légales">
       <Section title="1. Éditeur du site">
-        <p>Le site gaboninsight.com est édité par :</p>
+        <p>Gabon Insight est une solution développée par la société Studia Academy, éditrice du site gaboninsight.com :</p>
         <ul>
           <li>Dénomination : <Info field="name" label="nom de la société" /></li>
           <li>Forme juridique : <Info field="legalForm" label="forme juridique et capital" /></li>

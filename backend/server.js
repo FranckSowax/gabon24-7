@@ -277,6 +277,7 @@ app.use('/api/opportunities', aiLimiter);                  // IA: analyse d'oppo
 app.use('/api/financement/mentor-chat', aiLimiter);        // IA: conseiller financement
 app.use('/api/skill-test', aiLimiter);                     // IA: tests de compétences
 app.use('/api/training', aiLimiter);                       // IA: génération de formations
+app.use('/api/word-documents/cv', aiLimiter);               // IA: rédaction de CV
 app.use('/api/generate-letter', aiLimiter);               // IA: génération de courriers
 app.use('/api/tldr', aiLimiter);                           // IA: résumés TL;DR
 app.use('/api/auth', authLimiter);                         // Auth: 10/15min par IP
@@ -5208,6 +5209,7 @@ app.use('/api/project-collaboration', projectCollaborationRouter);
 // Routes pour la génération de courriers IA
 const generateLetterRouter = require('./routes/generate-letter');
 app.use('/api/generate-letter', generateLetterRouter);
+app.use('/api/word-documents', require('./routes/word-documents'));
 
 // Routes pour les notifications admin et système
 const adminNotificationsRouter = require('./routes/admin-notifications');

@@ -7,9 +7,9 @@ export const COMPANY: Record<
   'name' | 'legalForm' | 'address' | 'registration' | 'taxId' | 'phone' | 'publicationDirector' | 'taxNotice',
   string | null
 > = {
-  name: null, // Dénomination sociale
+  name: 'Studia Academy',
   legalForm: null, // SARL, SA, entreprise individuelle… et capital s'il y en a un
-  address: null, // Adresse du siège
+  address: 'Haut de Guégué, Libreville, Gabon',
   registration: null, // Numéro RCCM
   taxId: null, // NIF
   phone: null,
@@ -19,7 +19,7 @@ export const COMPANY: Record<
 
 export const CONTACT_EMAIL = 'contact@gaboninsight.com'
 
-export const LEGAL_LAST_UPDATE = '25 décembre 2026'
+export const LEGAL_LAST_UPDATE = '26 décembre 2026'
 
 export const isCompanyComplete = Object.values(COMPANY).every(Boolean)
 

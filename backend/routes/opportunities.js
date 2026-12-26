@@ -133,11 +133,7 @@ function generateFallbackAnalysis(article = { title: '', summary: '', source: ''
   return {
     analyse_contextuelle: {
       problematique_centrale: article.summary || `Opportunités identifiées dans le contexte de: ${title}`,
-      tendances_macro: ['Digitalisation', 'Urbanisation', 'Jeunesse'],
-      analyse_swot: {
-        forces: ['Demande locale', 'Potentiel de différenciation'],
-        faiblesses: ['Accès financement', 'Infrastructure']
-      }
+      tendances_macro: ['Digitalisation', 'Urbanisation', 'Jeunesse']
     },
     secteurs_opportunites
   };
@@ -345,11 +341,7 @@ CONTRAINTE DE SORTIE (JSON UNIQUEMENT, SANS TEXTE HORS JSON):
 {
   "analyse_contextuelle": {
     "problematique_centrale": string, // 1 phrase claire du problème/opportunité
-    "tendances_macro": string[],
-    "analyse_swot": {
-      "forces": string[],
-      "faiblesses": string[]
-    }
+    "tendances_macro": string[]
   },
   "secteurs_opportunites": [
     { "nom": string, "description": string, "score_potentiel": number },
@@ -375,11 +367,6 @@ CONTRAINTE DE SORTIE (JSON UNIQUEMENT, SANS TEXTE HORS JSON):
       if (!parsed.analyse_contextuelle.problematique_centrale) {
         console.warn('⚠️ problematique_centrale manquante dans la réponse IA, ajout par défaut');
         parsed.analyse_contextuelle.problematique_centrale = articleSummary || articleTitle || "Analyse des opportunités d'affaires au Gabon";
-      }
-
-      // S'assurer que analyse_swot existe
-      if (!parsed.analyse_contextuelle.analyse_swot) {
-        parsed.analyse_contextuelle.analyse_swot = { forces: [], faiblesses: [] };
       }
     } else {
       console.warn('⚠️ Parsing IA échoué, utilisation du fallback');

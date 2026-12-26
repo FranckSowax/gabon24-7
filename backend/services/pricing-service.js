@@ -25,6 +25,8 @@ const DEFAULT_PRICING = {
   custom_training: { credits: 50, model: 'gemini-2.0-flash', category: 'business' },
   business_plan: { credits: 80, model: 'gpt-4.1-mini', category: 'business' },
   motivation_letter: { credits: 15, model: 'gemini-2.0-flash', category: 'business' },
+  letterhead: { credits: 10, model: null, category: 'business', name: 'Papier à en-tête' },
+  cv: { credits: 25, model: 'z-ai/glm-5.3-flash', category: 'business', name: 'CV moderne' },
   actu_resume: { credits: 20, model: 'z-ai/glm-5.3-flash', category: 'content' },
   actu_synthese: { credits: 30, model: 'z-ai/glm-5.3-flash', category: 'content' },
   actu_fiche: { credits: 30, model: 'z-ai/glm-5.3-flash', category: 'content' },
@@ -259,6 +261,7 @@ async function getAllPricing() {
     if (!pricingCache.has(key)) {
       result.push({
         feature_key: key,
+        name: config.name,
         credits: config.credits,
         model: config.model,
         category: config.category,

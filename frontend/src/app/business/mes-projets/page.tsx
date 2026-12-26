@@ -35,6 +35,8 @@ import ProjectCollaboration from '@/components/ProjectCollaboration'
 import AIActionModal from '@/components/business/AIActionModal'
 import SkillTestModal from '@/components/business/SkillTestModal'
 import GenerateLetterModal from '@/components/business/GenerateLetterModal'
+import LetterheadModal from '@/components/business/LetterheadModal'
+import CvModal from '@/components/business/CvModal'
 import ProjectDashboard from '@/components/business/ProjectDashboard'
 import ProjectSidebar from '@/components/business/ProjectSidebar'
 import ProjectCardOnboarding from '@/components/business/ProjectCardOnboarding'
@@ -306,7 +308,9 @@ const getActionLabel = (actionType: string | undefined | null): string => {
     'faisabilite': 'Étude de Faisabilité',
     'business-plan-section': 'Section Business Plan',
     'conversation-ai': 'Conversation Gabon Insight',
-    'framework': 'Document Cadre'
+    'framework': 'Document Cadre',
+    'letterhead': 'Papier à en-tête',
+    'cv': 'CV'
   }
   return labels[actionType] || actionType.replace(/-/g, ' ').replace(/\b\w/g, l => l.toUpperCase())
 }
@@ -321,6 +325,8 @@ const ACTION_PRICE_KEYS: Record<string, string> = {
   'generate-letter': 'motivation_letter',
   'skill-test': 'skill_test',
   'custom-training': 'custom_training',
+  letterhead: 'letterhead',
+  cv: 'cv',
 }
 
 const QUICK_ACTIONS = [
@@ -370,6 +376,26 @@ const QUICK_ACTIONS = [
     credits: 15
   },
   {
+    id: 'letterhead',
+    title: 'Papier à en-tête',
+    description: 'Modèle de courrier vierge au format Word, avec votre logo, votre en-tête et votre pied de page.',
+    useCase: 'Ex : ouvrez le modèle dans Word et écrivez tous vos courriers à l\'image de votre entreprise.',
+    icon: FileText,
+    color: 'from-[#697357] to-[#4d553e]',
+    credits: 10,
+    cover: 'generate-letter'
+  },
+  {
+    id: 'cv',
+    title: 'CV moderne',
+    description: 'Répondez à quelques questions : votre CV est rédigé et mis en page. Modifiable à volonté, en Word et en PDF.',
+    useCase: 'Ex : préparez votre CV de porteur de projet, ou celui d\'un futur collaborateur.',
+    icon: Users,
+    color: 'from-[#8a9576] to-[#697357]',
+    credits: 25,
+    cover: 'skill-test'
+  },
+  {
     id: 'pitch-deck',
     title: 'Pitch investisseur',
     description: 'Présentation percutante en 10 slides pour convaincre une banque ou des investisseurs.',
@@ -377,16 +403,6 @@ const QUICK_ACTIONS = [
     icon: TrendingUp,
     color: 'from-[#697357] to-[#4d553e]',
     credits: 30,
-    comingSoon: true
-  },
-  {
-    id: 'swot-analysis',
-    title: 'Analyse SWOT',
-    description: 'Identifiez forces, faiblesses, opportunités et menaces pour anticiper les risques.',
-    useCase: "Ex : repérez les 3 menaces principales sur votre marché et préparez vos contre-mesures.",
-    icon: Target,
-    color: 'from-[#8a9576] to-[#697357]',
-    credits: 20,
     comingSoon: true
   },
   {
@@ -539,6 +555,14 @@ export default function MesProjetsPage() {
   const [skillTestModalOpen, setSkillTestModalOpen] = useState(false)
   // États pour GenerateLetterModal
   const [generateLetterModalOpen, setGenerateLetterModalOpen] = useState(false)
+  // Papier à en-tête ou CV ouvert (sans id : création)
+  const [wordDocument, setWordDocument] = useState<{ type: 'letterhead' | 'cv'; id?: string } | null>(null)
+
+  // Ces deux documents ont leur propre éditeur ; les autres s'ouvrent dans la fenêtre générale.
+  const openDocument = (doc: any) => {
+    if (doc.document_type === 'letterhead' || doc.document_type === 'cv') setWordDocument({ type: doc.document_type, id: doc.id })
+    else setSelectedDocument(doc)
+  }
   // État pour filtre bibliothèque
   const [bibliothequeFilter, setBibliothequeFilter] = useState<string>('all')
   // État pour tabs contexte & bibliothèque
@@ -2542,7 +2566,8 @@ export default function MesProjetsPage() {
             const illusDocs = isIllustrationCard ? projDocs.filter((d: any) => d.document_type === illusType) : []
             const illusCount = illusDocs.filter((d: any) => (d.metadata?.status ?? 'done') !== 'error').length
             const illusGenerating = illusDocs.some((d: any) => d.metadata?.status === 'generating')
-            const usedCount = actionCount || illusCount
+            const wordCount = ['letterhead', 'cv'].includes(action.id) ? projDocs.filter((d: any) => d.document_type === action.id).length : 0
+            const usedCount = actionCount || illusCount || wordCount
 
             return (
               <motion.div
@@ -2555,7 +2580,7 @@ export default function MesProjetsPage() {
                 {/* Cover vidéo 21:9 avec titre en overlay  */}
                 <div className={`relative -mx-6 -mt-6 mb-5 aspect-[21/9] overflow-hidden rounded-t-2xl bg-gradient-to-br from-[#697357] to-[#4d553e] ${(action as any).comingSoon ? 'grayscale-[35%]' : ''}`}>
                   <video
-                    src={`/covers/${action.id}.mp4`}
+                    src={`/covers/${(action as any).cover ?? action.id}.mp4`}
                     autoPlay
                     loop
                     muted
@@ -2653,6 +2678,8 @@ export default function MesProjetsPage() {
                         handleGenerateSkillTest(selectedProject)
                       } else if (action.id === 'custom-training') {
                         handleGenerateTraining(selectedProject)
+                      } else if (action.id === 'letterhead' || action.id === 'cv') {
+                        setWordDocument({ type: action.id })
                       }
                     }}
                     disabled={(action as any).comingSoon || illustrationLoading === action.id}
@@ -2747,7 +2774,7 @@ export default function MesProjetsPage() {
                                 d => d.id === action.action_reference_id
                               )
                               if (doc) {
-                                setTimeout(() => setSelectedDocument(doc), 100)
+                                setTimeout(() => openDocument(doc), 100)
                               }
                             }
                           } else {
@@ -3126,7 +3153,7 @@ export default function MesProjetsPage() {
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: idx * 0.05 }}
                   className="bg-white shadow-sm rounded-xl p-6 border border-slate-200 hover:border-orange-500/30 transition-all cursor-pointer"
-                  onClick={() => setSelectedDocument(doc as any)}
+                  onClick={() => openDocument(doc)}
                 >
                   <div className="flex items-start gap-4 mb-4">
                     <div className={`w-12 h-12 rounded-lg bg-gradient-to-r ${colorClass} flex items-center justify-center flex-shrink-0`}>
@@ -3703,7 +3730,7 @@ export default function MesProjetsPage() {
                       <div
                         key={doc.id}
                         className="p-4 bg-white/85 rounded-lg border border-slate-200 hover:bg-white/90 transition-colors cursor-pointer"
-                        onClick={() => setSelectedDocument(doc)}
+                        onClick={() => openDocument(doc)}
                       >
                         <div className="flex items-start justify-between mb-2">
                           <h3 className="text-slate-900 font-medium line-clamp-2 flex-1">
@@ -5465,6 +5492,27 @@ export default function MesProjetsPage() {
             date: s.created_at,
             difficulty: s.difficulty
           })) || []}
+        />
+      )}
+
+      {/* Papier à en-tête et CV */}
+      {selectedProject && wordDocument?.type === 'letterhead' && (
+        <LetterheadModal
+          projectId={selectedProject.id}
+          documentId={wordDocument.id}
+          logos={(projectDocuments[selectedProject.id] || [])
+            .filter((d: any) => d.document_type === 'logo' && d.metadata?.status === 'done')
+            .map((d: any) => ({ id: d.id, title: d.title, url: d.metadata?.image_url || null }))}
+          onClose={() => setWordDocument(null)}
+          onSaved={() => { hookFetchDocuments(selectedProject.id); refreshCredits() }}
+        />
+      )}
+      {selectedProject && wordDocument?.type === 'cv' && (
+        <CvModal
+          projectId={selectedProject.id}
+          documentId={wordDocument.id}
+          onClose={() => setWordDocument(null)}
+          onSaved={() => { hookFetchDocuments(selectedProject.id); refreshCredits() }}
         />
       )}
 

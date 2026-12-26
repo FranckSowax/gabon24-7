@@ -28,7 +28,7 @@ const MODULES: Module[] = [
     bullets: [
       'Business Plan en 10 sections (étude de marché, finances, etc.)',
       "Plan d'action 10 étapes avec budget et KPIs",
-      'Test de compétences, formation sur mesure, courriers, SWOT',
+      'Test de compétences, formation sur mesure, courriers, papier à en-tête, CV',
     ],
     example: "Ex : générez en 2 min le business plan complet de votre élevage avicole.",
     cta: 'Lancer une génération IA',

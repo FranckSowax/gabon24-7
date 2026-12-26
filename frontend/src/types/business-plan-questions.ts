@@ -157,7 +157,7 @@ export const BUSINESS_PLAN_SECTIONS: BusinessPlanSection[] = [
         id: 'swot_competitors',
         question: 'Quels sont leurs points forts/faibles ?',
         placeholder: 'Ex: Force: notoriété. Faible: prix élevés, service client',
-        aiPrompt: 'Analyse SWOT des concurrents typiques dans ce secteur au Gabon'
+        aiPrompt: 'Décris les points forts et les points faibles des concurrents typiques dans ce secteur au Gabon'
       },
       {
         id: 'competitor_pricing',
