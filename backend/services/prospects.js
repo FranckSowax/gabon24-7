@@ -135,9 +135,10 @@ function parseCsv(text) {
 /**
  * Prépare l'import. Une entreprise déjà suivie n'est que complétée : ses champs
  * remplis (et son statut) ne sont jamais remplacés par ceux du fichier.
+ * @param {string[]} [ignored] colonnes du fichier à ne pas prendre en compte
  * @returns {{ inserts: object[], updates: object[], unchanged: number, warnings: string[] }}
  */
-function planImport(csv, existing) {
+function planImport(csv, existing, ignored = []) {
   const [header, ...lines] = parseCsv(csv);
   const columns = (header || []).map((name) => name.trim().toLowerCase());
   if (!columns.includes('entreprise')) {
@@ -157,7 +158,9 @@ function planImport(csv, existing) {
       return;
     }
     const input = {};
-    columns.forEach((column, position) => { input[column] = cells[position] ?? ''; });
+    columns.forEach((column, position) => {
+      if (!ignored.includes(column)) input[column] = cells[position] ?? '';
+    });
     const { values, errors } = cleanProspect(input);
     errors.forEach((error) => warnings.push(`${label} : ${error}`));
     if (!values.entreprise_cle) return;
@@ -186,5 +189,5 @@ function planImport(csv, existing) {
 }
 
 module.exports = {
-  STATUTS, FIELDS, companyKey, todayInLibreville, cleanProspect, withStatusChange, parseCsv, planImport,
+  STATUTS, FIELDS, companyKey, isRealDate, todayInLibreville, cleanProspect, withStatusChange, parseCsv, planImport,
 };

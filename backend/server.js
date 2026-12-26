@@ -4256,6 +4256,10 @@ console.log('🎫 Routes admin abonnements chargées');
 // Routes Admin Prospection (suivi des annonceurs à démarcher)
 app.use('/api/admin/prospects', require('./routes/admin-prospects'));
 
+// Rapports et veilles des agents : suivi dans l'admin, dépôt par les agents
+app.use('/api/admin/agent-reports', require('./routes/admin-agent-reports'));
+app.use('/api/agents/suivi', require('./routes/agent-suivi'));
+
 // Routes Game (Jeu Battle Royale "Il n'en restera qu'1")
 const gameRoutes = require('./routes/game');
 app.use('/api/game', gameRoutes);
