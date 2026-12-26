@@ -61,6 +61,9 @@ function SignUpContent() {
   
   const router = useRouter();
   const searchParams = useSearchParams();
+  // Adresse interne uniquement (jamais //site-externe ni /\site-externe)
+  const requestedPage = searchParams?.get('redirectTo') || '/';
+  const returnTo = /^\/(?![/\\])/.test(requestedPage) ? requestedPage : '/';
 
   const {
     register,
@@ -180,7 +183,7 @@ function SignUpContent() {
         }
 
         // 4. Connexion directe — pas de vérification email
-        router.push('/');
+        router.push(returnTo);
       }
     } catch (error: any) {
       console.error('Sign up error:', error);
@@ -202,6 +205,10 @@ function SignUpContent() {
   };
 
   const handleGoogleSignUp = async () => {
+    // Page à rouvrir une fois le compte créé (lue par /auth/callback)
+    if (returnTo !== '/') {
+      try { localStorage.setItem('postLoginRedirect', returnTo) } catch {}
+    }
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {

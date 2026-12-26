@@ -5,14 +5,14 @@ import { useRouter } from 'next/navigation'
 import { ArrowLeft, Check, Sparkles, FileText, Image as ImageIcon, X, Upload } from 'lucide-react'
 import Header from '@/components/layout/Header'
 import Sidebar from '@/components/layout/Sidebar'
-import { useAuth } from '@/contexts/AuthContext'
+import { useRequireAccount } from '@/hooks/useRequireAccount'
 import { addToCart } from '@/lib/cart'
 import { CAMPAIGN_PRICING, formatFcfa, getCampaignPrice, getDurationOptions } from '@/lib/campaign-pricing'
 import AvailabilityChecker from '@/components/campaigns/AvailabilityChecker'
 
 export default function ArticleTrendingPage() {
   const router = useRouter()
-  const { user } = useAuth()
+  useRequireAccount('/marketing/publicite/article-trending')
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
   const [loading, setLoading] = useState(false)
   

@@ -5,13 +5,13 @@ import { useRouter } from 'next/navigation'
 import { Upload, X, ArrowLeft, Check, Image as ImageIcon } from 'lucide-react'
 import Header from '@/components/layout/Header'
 import Sidebar from '@/components/layout/Sidebar'
-import { useAuth } from '@/contexts/AuthContext'
+import { useRequireAccount } from '@/hooks/useRequireAccount'
 import { addToCart } from '@/lib/cart'
 import { CAMPAIGN_PRICING, formatFcfa, getCampaignPrice, getDurationOptions } from '@/lib/campaign-pricing'
 
 export default function BannerHomePage() {
   const router = useRouter()
-  const { user } = useAuth()
+  useRequireAccount('/marketing/publicite/banner-home')
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
   const [loading, setLoading] = useState(false)
   
