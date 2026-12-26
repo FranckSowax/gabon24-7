@@ -6,7 +6,7 @@
  * un statut choisi par l'administrateur ni n'envoie de message. Une fiche de
  * prospect existante n'est que complétée ; un nouveau prospect arrive « à valider ».
  * Le texte d'un e-mail pas encore envoyé peut être mis à jour, si personne ne l'a
- * corrigé dans la fiche depuis le dépôt (colonne `email_texte_avant`).
+ * corrigé dans la fiche depuis le dépôt (colonnes `email_texte_avant` et `courrier_texte_avant`).
  */
 
 const express = require('express');
