@@ -9,7 +9,7 @@ import FinanceBackdrop from '@/components/financement/FinanceBackdrop'
 import FinanceScoreBadge from '@/components/financement/FinanceScoreBadge'
 import FinanceMentorChat from '@/components/financement/FinanceMentorChat'
 import FinanceSimulator from '@/components/financement/FinanceSimulator'
-import { API, financeApi, formatFcfa, REFERRAL_STATUS, type ReferralStatus } from '@/lib/financement'
+import { API, financeApi, formatFcfa, REFERRAL_STATUS, REFERRALS_OPEN, type ReferralStatus } from '@/lib/financement'
 
 type Status = 'draft' | 'submitted' | 'in_review' | 'accepted' | 'rejected'
 interface Submission {
@@ -115,7 +115,8 @@ export default function DossierFinancementPage() {
     act(() => financeApi(`/my-submissions/${submission.id}/withdraw`, { method: 'POST' }))
   }
 
-  const entrusted = !!submission && ['submitted', 'in_review', 'accepted'].includes(submission.status)
+  // Fermé : un dossier confié auparavant reste visible, mais n'empêche plus de modifier et télécharger.
+  const entrusted = REFERRALS_OPEN && !!submission && ['submitted', 'in_review', 'accepted'].includes(submission.status)
   const meta = submission && STATUS[submission.status]
 
   return (
@@ -136,8 +137,9 @@ export default function DossierFinancementPage() {
                 <p className="text-sm font-semibold text-[#697357]">Gabon Insight Project</p>
                 <h1 className="text-2xl sm:text-3xl font-bold">Votre dossier de financement</h1>
                 <p className="text-sm text-slate-600 mt-1 max-w-xl">
-                  Vérifiez-le, puis confiez-le à Gabon Insight. Nous le présentons aux banques, microfinances et
-                  investisseurs adaptés à votre projet.
+                  {REFERRALS_OPEN
+                    ? 'Vérifiez-le, puis confiez-le à Gabon Insight. Nous le présentons aux banques, microfinances et investisseurs adaptés à votre projet.'
+                    : 'Enregistrez vos chiffres, vérifiez le document, puis téléchargez-le pour le remettre à la banque, à la microfinance ou à l\'investisseur de votre choix.'}
                 </p>
               </div>
               {score && <FinanceScoreBadge score={score.score} color={score.color} size="lg" breakdown={score.breakdown} showBreakdown />}
@@ -145,10 +147,10 @@ export default function DossierFinancementPage() {
 
             {error && <p role="alert" className="mb-5 px-4 py-3 rounded-xl border bg-rose-50 border-rose-200 text-rose-800 text-sm">{error}</p>}
 
-            {submission && meta && (
+            {submission && meta && (REFERRALS_OPEN || submission.consent_at) && (
               <section className={`mb-5 border rounded-2xl p-5 text-sm ${meta.tone}`}>
                 <h2 className="font-bold text-base flex items-center gap-2"><CheckCircle2 className="w-5 h-5 text-[#697357]" /> {meta.title}</h2>
-                <p className="text-slate-700 mt-1">{meta.text}</p>
+                <p className="text-slate-700 mt-1">{REFERRALS_OPEN ? meta.text : 'La présentation aux financeurs est suspendue : votre dossier n\'est transmis à personne.'}</p>
                 {submission.admin_notes && <p className="mt-2 text-slate-800"><b>Message de Gabon Insight :</b> {submission.admin_notes}</p>}
                 <p className="text-slate-500 mt-2">
                   Référence {submission.reference || submission.id.slice(0, 8).toUpperCase()}
@@ -218,7 +220,33 @@ export default function DossierFinancementPage() {
                 </section>
               </div>
 
-              {!entrusted && loaded && (
+              {!REFERRALS_OPEN && loaded && (
+                <section className="bg-white border-2 border-[#8a9576] rounded-2xl p-5 h-fit lg:sticky lg:top-24">
+                  <h2 className="font-bold mb-3">3. Télécharger et remettre</h2>
+                  <ul className="space-y-2 text-sm mb-4">
+                    <Check ok={!!simulation} label="Simulation enregistrée" />
+                    <Check ok={(score?.score || 0) >= 70} label="Score Financement de 70 ou plus (conseillé)" />
+                  </ul>
+                  {pdfUrl && simulation ? (
+                    <a href={pdfUrl} download={`dossier-financement-${projectId.slice(0, 8)}.pdf`}
+                      className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-xl font-bold text-white bg-[#697357] hover:bg-[#4d553e]">
+                      <Download className="w-4 h-4" /> Télécharger mon dossier
+                    </a>
+                  ) : (
+                    <p className="text-sm text-slate-700 bg-slate-50 border border-slate-200 rounded-xl p-3">
+                      {simulation ? 'Le PDF se prépare.' : 'Enregistrez d\'abord votre simulation : elle fixe le montant demandé.'}
+                    </p>
+                  )}
+                  <p className="text-sm text-slate-600 mt-4">
+                    Joignez les pièces que le financeur demande : souvent une pièce d&apos;identité, le RCCM, un RIB et des devis.
+                  </p>
+                  <p className="text-xs text-slate-500 mt-3">
+                    Vous remettez le dossier vous-même. Gabon Insight ne le transmet à personne et ne garantit pas un financement.
+                  </p>
+                </section>
+              )}
+
+              {REFERRALS_OPEN && !entrusted && loaded && (
                 <section className="bg-white border-2 border-[#8a9576] rounded-2xl p-5 h-fit lg:sticky lg:top-24">
                   <h2 className="font-bold mb-3">3. Confier mon dossier</h2>
                   <ul className="space-y-2 text-sm mb-4">

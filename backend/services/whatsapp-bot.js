@@ -509,8 +509,8 @@ Votre Score Financement complet : ${FRONT}/business/mes-projets`;
   }
 
   if (t === '4' || t.includes('dossier') || t.includes('financ')) {
-    return `📝 *Déposer un dossier de financement*
-Générez votre business plan + plan d'action et confiez votre dossier à Gabon Insight :
+    return `📝 *Préparer un dossier de financement*
+Générez votre business plan, votre plan d'action et votre dossier complet :
 👉 ${FRONT}/business/mes-projets
 (Tapez *menu* pour les options.)`;
   }

@@ -12,6 +12,7 @@ const { requireAdmin } = require('../middleware/auth');
 const { validateBody } = require('../middleware/validation');
 const { generateFinanceDossier } = require('../services/financePdfService');
 const { SITE, escapeHtml, sendMail, notifyAdmins, notifyApplicant } = require('../services/financing-notify.service');
+const { requireReferralsOpen } = require('../services/financing-referrals');
 const { projectProfile, scoreProject } = require('./financement');
 
 const router = express.Router();
@@ -176,7 +177,7 @@ const mailPartner = ({ partner, project, submission, url, message }) => {
   });
 };
 
-router.post('/admin/submissions/:id/referrals', requireAdmin, validateBody(referralSchema), async (req, res) => {
+router.post('/admin/submissions/:id/referrals', requireAdmin, requireReferralsOpen, validateBody(referralSchema), async (req, res) => {
   try {
     const { partner_id, send_email = false, message } = req.body;
     const [submission, partnerRes] = await Promise.all([
@@ -216,7 +217,7 @@ router.post('/admin/submissions/:id/referrals', requireAdmin, validateBody(refer
 });
 
 // Le lien n'est jamais relisible (seule son empreinte est gardée) : on en crée un nouveau.
-router.post('/admin/referrals/:id/link', requireAdmin, async (req, res) => {
+router.post('/admin/referrals/:id/link', requireAdmin, requireReferralsOpen, async (req, res) => {
   try {
     const { data: ref, error: refErr } = await supabase.from('financing_referrals')
       .select('id, financing_submissions(consent_at)').eq('id', req.params.id).maybeSingle();
@@ -262,7 +263,7 @@ async function byToken(req, res, next) {
   } catch (e) { fail(res, 'lien financeur', e); }
 }
 
-router.get('/financeur/:token', byToken, async (req, res) => {
+router.get('/financeur/:token', requireReferralsOpen, byToken, async (req, res) => {
   try {
     const { referral, submission } = req;
     const project = submission.saved_projects || {};
@@ -304,7 +305,7 @@ router.get('/financeur/:token', byToken, async (req, res) => {
   } catch (e) { fail(res, 'dossier financeur', e); }
 });
 
-router.get('/financeur/:token/dossier.pdf', byToken, async (req, res) => {
+router.get('/financeur/:token/dossier.pdf', requireReferralsOpen, byToken, async (req, res) => {
   try {
     const { submission } = req;
     if (!submission.saved_projects) return res.status(404).json({ success: false, error: 'Projet supprimé' });
@@ -319,7 +320,7 @@ router.get('/financeur/:token/dossier.pdf', byToken, async (req, res) => {
   } catch (e) { fail(res, 'PDF financeur', e); }
 });
 
-router.post('/financeur/:token/reponse', byToken, validateBody(answerSchema), async (req, res) => {
+router.post('/financeur/:token/reponse', requireReferralsOpen, byToken, validateBody(answerSchema), async (req, res) => {
   try {
     const { referral, submission } = req;
     if (referral.status === 'accepted') return res.status(409).json({ success: false, error: 'Un accord est déjà enregistré pour ce dossier.' });

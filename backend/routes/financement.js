@@ -12,6 +12,7 @@ const supabaseService = require('../supabase-config');
 const { requireAuth, optionalAuth, requireAdmin } = require('../middleware/auth');
 const { generateFinanceDossier } = require('../services/financePdfService');
 const { notifyAdmins, notifyApplicant } = require('../services/financing-notify.service');
+const { referralsOpen, requireReferralsOpen } = require('../services/financing-referrals');
 
 const supabase = supabaseService.supabase;
 
@@ -23,7 +24,7 @@ async function notifyApplicantOfDecision({ submission, status }) {
   const note = submission?.admin_notes ? `\n\nMessage de Gabon Insight : ${submission.admin_notes}` : '';
   const texts = {
     in_review: ['Votre dossier est en cours d\'examen',
-      `Gabon Insight étudie votre dossier et le présente aux financeurs adaptés.${note}`, 'info'],
+      `Gabon Insight étudie votre dossier${referralsOpen() ? ' et le présente aux financeurs adaptés' : ''}.${note}`, 'info'],
     accepted: ['🎉 Un financeur a donné son accord',
       `Un financeur a donné son accord de principe pour votre projet. Gabon Insight vous contacte pour la suite.${note}`, 'success'],
     rejected: ['Votre dossier est à compléter',
@@ -1132,7 +1133,7 @@ router.post('/import-business-plan', requireAuth, async (req, res) => {
 // =====================================================================
 // POST /api/financement/submit-full — le porteur confie son dossier à Gabon Insight
 // =====================================================================
-router.post('/submit-full', requireAuth, validateBody(submitFullSchema), async (req, res) => {
+router.post('/submit-full', requireAuth, requireReferralsOpen, validateBody(submitFullSchema), async (req, res) => {
   try {
     const { project_id } = req.body;
     const project = await loadOwnProject(project_id, req.user.id);
@@ -1197,8 +1198,10 @@ router.post('/mentor-chat', requireAuth, validateBody(mentorChatSchema), async (
 
     const systemPrompt = `Tu es le Conseiller financement virtuel de l'application Gabon Insight.
 Tu aides un entrepreneur gabonais à préparer un dossier de financement solide.
-Gabon Insight relit les dossiers puis les présente aux financeurs de son portefeuille
-(banques, microfinances, fonds). C'est toujours le financeur qui décide et fixe ses conditions.
+${referralsOpen()
+    ? 'Gabon Insight relit les dossiers puis les présente aux financeurs de son portefeuille (banques, microfinances, fonds).'
+    : 'L\'utilisateur télécharge son dossier et le remet lui-même au financeur de son choix. Gabon Insight ne transmet aucun dossier et ne met pas en relation.'}
+C'est toujours le financeur qui décide et fixe ses conditions.
 
 Ton rôle :
 - Donner des conseils concrets pour rendre un projet "bancable" (viabilité financière, secteur prioritaire, capacité de remboursement, complétude du dossier)

@@ -7,6 +7,7 @@ import {
   ShieldCheck, Eye, Building2, Sparkles, Zap, ArrowRight,
   FolderOpen, X, BookOpen
 } from 'lucide-react'
+import { REFERRALS_OPEN } from '@/lib/financement'
 
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001'
 
@@ -558,8 +559,9 @@ export default function FinanceDocSection({
               Supabase, conformément à la <strong>Loi n°001/2011</strong> du 25 septembre 2011 relative
               à la protection des données à caractère personnel en République Gabonaise, sous la
               supervision de l'<strong>ADPVPD</strong> (Autorité de Protection des Données à caractère
-              Personnel). Vos pièces ne sont partagées avec un financeur qu'après votre <strong>validation
-              explicite</strong> sur la page « Dossier de financement ». Vous pouvez les supprimer à
+              Personnel). {REFERRALS_OPEN
+                ? <>Vos pièces ne sont partagées avec un financeur qu'après votre <strong>validation explicite</strong> sur la page « Dossier de financement ».</>
+                : 'Gabon Insight ne transmet vos pièces à aucun financeur.'} Vous pouvez les supprimer à
               tout moment.
             </p>
           </div>

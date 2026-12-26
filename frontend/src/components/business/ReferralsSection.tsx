@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { Copy, Link2, Loader2, Send } from 'lucide-react'
-import { financeApi, PARTNER_TYPES, REFERRAL_STATUS, type ReferralStatus } from '@/lib/financement'
+import { financeApi, PARTNER_TYPES, REFERRAL_STATUS, REFERRALS_OPEN, type ReferralStatus } from '@/lib/financement'
 
 interface Referral {
   id: string
@@ -84,6 +84,12 @@ export default function ReferralsSection({ submissionId }: { submissionId: strin
       {error && <p role="alert" className="mb-3 text-sm text-rose-700">{error}</p>}
       {!data && !error && <Loader2 className="w-4 h-4 animate-spin text-slate-400" />}
 
+      {!REFERRALS_OPEN && (
+        <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-3 mb-3">
+          Présentation fermée en attendant l&apos;avis du juriste. Aucun lien ne peut être créé ni ouvert.
+        </p>
+      )}
+
       {data && !data.consent && (
         <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-3">
           Le porteur n&apos;a pas donné (ou a retiré) son accord. Ce dossier ne peut pas être présenté.
@@ -115,7 +121,7 @@ export default function ReferralsSection({ submissionId }: { submissionId: strin
                     >
                       {EDITABLE.map(s => <option key={s} value={s} className="bg-white text-slate-900">{REFERRAL_STATUS[s].label}</option>)}
                     </select>
-                    {data.consent && (
+                    {REFERRALS_OPEN && data.consent && (
                       <button type="button" disabled={busy} onClick={() => renewLink(r.id)} className="inline-flex items-center gap-1 text-xs text-[#4d553e] underline">
                         <Link2 className="w-3 h-3" /> {r.link_active ? 'Nouveau lien' : 'Lien expiré : en créer un'}
                       </button>
@@ -129,7 +135,7 @@ export default function ReferralsSection({ submissionId }: { submissionId: strin
         </ul>
       )}
 
-      {data?.consent && (available.length ? (
+      {REFERRALS_OPEN && data?.consent && (available.length ? (
         <div className="space-y-3">
           <select
             aria-label="Choisir un financeur"

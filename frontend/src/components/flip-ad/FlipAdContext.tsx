@@ -25,7 +25,7 @@ const DEFAULT_CONFIG: FlipAdConfig = {
   durationMs: 4000,
   imageUrl: '/icons/icon-192.png',
   title: 'Gabon Insight Project',
-  subtitle: 'Préparez votre dossier, nous le présentons à nos financeurs.',
+  subtitle: 'Préparez un dossier de financement complet, étape par étape.',
   ctaLabel: 'Découvrir →',
   backgroundCss: 'linear-gradient(135deg, #697357 0%, #4d553e 50%, #3a4030 100%)',
   redirectMode: 'after_flip',

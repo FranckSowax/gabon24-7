@@ -6,8 +6,9 @@ import { motion } from 'framer-motion'
 import { useRouter } from 'next/navigation'
 import {
   Building2, Sparkles, CheckCircle2, FileText, ArrowRight,
-  Loader2, Award, TrendingUp, Send, Upload, Calendar, BookOpen, Target, Lock
+  Loader2, Award, TrendingUp, Send, Download, Upload, Calendar, BookOpen, Target, Lock
 } from 'lucide-react'
+import { REFERRALS_OPEN } from '@/lib/financement'
 
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001'
 const BRAND_LOGO = '/icons/icon-192.png'
@@ -150,7 +151,9 @@ export default function FinanceSection({
                 Votre parcours vers le financement
               </h1>
               <p className="text-sm sm:text-base opacity-85 mt-1">
-                Suivez les étapes, puis confiez-nous votre dossier : nous le relisons et le présentons aux financeurs adaptés.
+                {REFERRALS_OPEN
+                  ? 'Suivez les étapes, puis confiez-nous votre dossier : nous le relisons et le présentons aux financeurs adaptés.'
+                  : 'Suivez les étapes, puis téléchargez un dossier complet à remettre au financeur de votre choix.'}
               </p>
             </div>
           </div>
@@ -279,9 +282,9 @@ export default function FinanceSection({
             onClick={handleSubmitDossier}
             className="w-full flex flex-col items-center gap-1 p-5 rounded-2xl bg-gradient-to-br from-[#697357] to-[#4d553e] hover:from-[#4d553e] hover:to-[#3a4030] text-white font-bold shadow-lg shadow-[#697357]/30 transition-all"
           >
-            <Send className="w-5 h-5" />
-            <span className="text-base">Confier mon dossier</span>
-            <span className="text-[10px] font-normal opacity-80">Aperçu du PDF, puis envoi à Gabon Insight</span>
+            {REFERRALS_OPEN ? <Send className="w-5 h-5" /> : <Download className="w-5 h-5" />}
+            <span className="text-base">{REFERRALS_OPEN ? 'Confier mon dossier' : 'Voir et télécharger mon dossier'}</span>
+            <span className="text-[10px] font-normal opacity-80">{REFERRALS_OPEN ? 'Aperçu du PDF, puis envoi à Gabon Insight' : 'Simulation, aperçu et PDF'}</span>
           </motion.button>
 
           <div className="rounded-2xl bg-amber-50 border border-amber-200 p-4">
@@ -290,10 +293,17 @@ export default function FinanceSection({
               Comment ça se passe
             </h3>
             <ol className="text-[11px] text-amber-900 space-y-1.5 list-decimal pl-4">
-              <li>Vous confiez votre dossier à Gabon Insight.</li>
-              <li>Nous le relisons et vous disons quoi compléter.</li>
-              <li>Nous le présentons aux banques, microfinances ou investisseurs adaptés.</li>
-              <li>Vous suivez leurs réponses ici.</li>
+              {(REFERRALS_OPEN ? [
+                'Vous confiez votre dossier à Gabon Insight.',
+                'Nous le relisons et vous disons quoi compléter.',
+                'Nous le présentons aux banques, microfinances ou investisseurs adaptés.',
+                'Vous suivez leurs réponses ici.',
+              ] : [
+                'Vous complétez les éléments de la liste.',
+                'Vous enregistrez votre simulation de crédit.',
+                'Vous téléchargez le dossier en PDF.',
+                'Vous le remettez vous-même au financeur de votre choix.',
+              ]).map(step => <li key={step}>{step}</li>)}
             </ol>
           </div>
         </div>
@@ -339,7 +349,9 @@ export default function FinanceSection({
 
       <div className="text-center text-xs text-slate-500 px-4 max-w-2xl mx-auto leading-relaxed">
         <Building2 className="inline w-3.5 h-3.5 mr-1 text-[#697357]" />
-        Votre dossier n'est transmis à un financeur qu'avec votre accord, et vous voyez à qui il a été présenté. Le financeur décide seul de son accord et de ses conditions.
+        {REFERRALS_OPEN
+          ? "Votre dossier n'est transmis à un financeur qu'avec votre accord, et vous voyez à qui il a été présenté."
+          : 'Gabon Insight ne transmet votre dossier à personne : vous le remettez vous-même.'} Le financeur décide seul de son accord et de ses conditions.
       </div>
     </div>
   )
@@ -390,12 +402,12 @@ function EncouragementBanner({ completionPct, score }: { completionPct: number; 
   let icon = <Sparkles className="w-5 h-5" />
 
   if (completionPct === 100 && (score ?? 0) >= 75) {
-    title = '🎉 Votre dossier est prêt à être soumis !'
-    body = 'Tous les éléments sont là, et votre Score Financement est excellent. Cliquez sur « Confier mon dossier ».'
+    title = '🎉 Votre dossier est prêt !'
+    body = 'Tous les éléments sont là, et votre Score Financement est excellent. ' + (REFERRALS_OPEN ? 'Cliquez sur « Confier mon dossier ».' : 'Vous pouvez le télécharger.')
     icon = <Award className="w-5 h-5" />
   } else if (completionPct >= 50) {
     title = 'Vous êtes sur la bonne voie 👏'
-    body = `Encore quelques étapes et votre dossier sera prêt à être relu par Gabon Insight.`
+    body = `Encore quelques étapes et votre dossier sera prêt.`
   } else {
     title = 'Construisons ensemble votre dossier'
     body = `Commençons par le business plan : c'est le document central qu'un financeur étudie en priorité.`

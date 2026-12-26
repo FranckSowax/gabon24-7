@@ -6,6 +6,7 @@ import {
   ArrowLeft, ChevronRight, X, Trash2, RefreshCw, Sparkles, Building2, Home,
   LayoutDashboard, ArrowUpRight
 } from 'lucide-react'
+import { REFERRALS_OPEN } from '@/lib/financement'
 
 const BRAND_LOGO = '/icons/icon-192.png'
 
@@ -244,7 +245,7 @@ export default function ProjectSidebar({
             className="w-full flex items-center justify-center gap-2 p-3.5 rounded-xl bg-gradient-to-r from-[#697357] to-[#4d553e] hover:from-[#4d553e] hover:to-[#3a4030] text-white font-bold text-sm shadow-lg shadow-[#697357]/30 transition-all"
           >
             <Building2 className="w-4 h-4" />
-            <span>Confier mon dossier</span>
+            <span>{REFERRALS_OPEN ? 'Confier mon dossier' : 'Mon dossier de financement'}</span>
             <Sparkles className="w-4 h-4 opacity-70" />
           </motion.a>
         )}

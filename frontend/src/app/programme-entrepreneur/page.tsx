@@ -2,27 +2,38 @@
 
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
-import { ArrowRight, Building2, FileCheck, GraduationCap, Sparkles, TrendingUp } from 'lucide-react'
-import { financeApi, PARTNER_TYPES } from '@/lib/financement'
+import { ArrowRight, Building2, Download, FileCheck, GraduationCap, Sparkles, TrendingUp } from 'lucide-react'
+import { financeApi, PARTNER_TYPES, REFERRALS_OPEN } from '@/lib/financement'
 
 const STEPS = [
   { icon: GraduationCap, title: 'Vous vous formez', desc: 'Des modules courts en gestion, business plan et recherche de financement.' },
   { icon: Sparkles, title: 'Vous montez votre projet', desc: "Business plan, plan d'action et simulation de crédit, avec l'aide de l'IA." },
-  { icon: FileCheck, title: 'Vous nous confiez le dossier', desc: 'Gabon Insight le relit et vous dit quoi compléter.' },
-  { icon: Building2, title: 'Nous le présentons', desc: 'Aux banques, microfinances et investisseurs dont les critères correspondent.' },
-  { icon: TrendingUp, title: 'Vous suivez les réponses', desc: 'Vous voyez à qui le dossier est présenté et où il en est. Le financeur décide.' },
+  ...(REFERRALS_OPEN ? [
+    { icon: FileCheck, title: 'Vous nous confiez le dossier', desc: 'Gabon Insight le relit et vous dit quoi compléter.' },
+    { icon: Building2, title: 'Nous le présentons', desc: 'Aux banques, microfinances et investisseurs dont les critères correspondent.' },
+    { icon: TrendingUp, title: 'Vous suivez les réponses', desc: 'Vous voyez à qui le dossier est présenté et où il en est. Le financeur décide.' },
+  ] : [
+    { icon: FileCheck, title: 'Vous vérifiez le dossier', desc: 'Le Score Financement montre ce qu\'il reste à renforcer.' },
+    { icon: Download, title: 'Vous le téléchargez', desc: 'Un PDF complet : projet, chiffres, simulation et plan d\'action.' },
+    { icon: Building2, title: 'Vous le remettez', desc: 'À la banque, à la microfinance ou à l\'investisseur de votre choix. Le financeur décide.' },
+  ]),
 ]
 
 const FAQ = [
-  { q: 'Gabon Insight prête-t-il de l\'argent ?', a: 'Non. Nous préparons votre dossier et le présentons à des financeurs. L\'accord, le taux et les garanties dépendent d\'eux.' },
+  { q: 'Gabon Insight prête-t-il de l\'argent ?', a: REFERRALS_OPEN
+    ? 'Non. Nous préparons votre dossier et le présentons à des financeurs. L\'accord, le taux et les garanties dépendent d\'eux.'
+    : 'Non. Nos outils vous aident à préparer votre dossier. L\'accord, le taux et les garanties dépendent du financeur que vous choisissez.' },
   { q: 'Mon financement est-il garanti ?', a: 'Non. Un dossier clair augmente vos chances, mais chaque financeur reste libre de sa décision.' },
-  { q: 'Qui voit mon dossier ?', a: 'L\'équipe Gabon Insight, puis les financeurs à qui nous le présentons avec votre accord. Vous pouvez le retirer à tout moment.' },
+  { q: 'Qui voit mon dossier ?', a: REFERRALS_OPEN
+    ? 'L\'équipe Gabon Insight, puis les financeurs à qui nous le présentons avec votre accord. Vous pouvez le retirer à tout moment.'
+    : 'Les personnes à qui vous le remettez. Gabon Insight ne le transmet à aucun financeur.' },
 ]
 
 export default function ProgrammeEntrepreneurPage() {
   // Seuls les financeurs qui ont accepté d'être cités sont renvoyés ; la section reste masquée sinon.
   const [partners, setPartners] = useState<{ name: string; type: string }[]>([])
   useEffect(() => {
+    if (!REFERRALS_OPEN) return
     financeApi<{ partners: { name: string; type: string }[] }>('/partners').then(r => setPartners(r.partners)).catch(() => {})
   }, [])
 
@@ -36,11 +47,14 @@ export default function ProgrammeEntrepreneurPage() {
         <div className="relative max-w-5xl mx-auto px-4 sm:px-6 py-16 sm:py-24 text-center">
           <p className="font-bold text-white/90 mb-4">Gabon Insight Project</p>
           <h1 className="text-3xl sm:text-5xl font-black leading-tight max-w-3xl mx-auto">
-            Un dossier solide, présenté aux <span className="text-amber-300">bons financeurs</span>
+            {REFERRALS_OPEN
+              ? <>Un dossier solide, présenté aux <span className="text-amber-300">bons financeurs</span></>
+              : <>Un dossier solide pour <span className="text-amber-300">convaincre un financeur</span></>}
           </h1>
           <p className="mt-4 text-white/85 text-lg max-w-2xl mx-auto">
-            Vous préparez votre projet avec nos outils. Gabon Insight relit votre dossier et le présente aux banques,
-            microfinances et investisseurs de son portefeuille.
+            {REFERRALS_OPEN
+              ? 'Vous préparez votre projet avec nos outils. Gabon Insight relit votre dossier et le présente aux banques, microfinances et investisseurs de son portefeuille.'
+              : 'Formez-vous, montez votre projet et téléchargez un dossier complet, prêt à remettre à une banque, une microfinance ou un investisseur.'}
           </p>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
             <Link href="/formations?src=programme-entrepreneur"

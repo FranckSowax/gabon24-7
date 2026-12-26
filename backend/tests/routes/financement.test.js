@@ -73,6 +73,7 @@ const get = (url, id) => (id ? as(request(app).get(`/api/financement${url}`), id
 beforeAll(() => {
   jest.spyOn(console, 'error').mockImplementation(() => {});
   delete process.env.SENDGRID_API_KEY;
+  process.env.FINANCING_REFERRALS_OPEN = 'true';
   app = express();
   app.use(express.json());
   app.use('/api/financement', require('../../routes/financement'));
@@ -191,4 +192,27 @@ test('on ne peut pas rattacher la pièce d\'un autre à son dossier', async () =
   const doc = (file_url) => post('/due-diligence', PORTEUR, { project_id: PROJET, doc_type: 'rccm', file_url, file_name: 'a.pdf' });
   expect((await doc(`${AUTRE}/cni.pdf`)).status).toBe(403);
   expect((await doc(`${PORTEUR}/../${AUTRE}/cni.pdf`)).status).toBe(403);
+});
+
+test('présentation fermée par défaut : ni dépôt, ni lien ; simulation et retrait restent possibles', async () => {
+  const { sub, token } = await presenter();
+  const refId = mockDb.financing_referrals[0].id;
+  delete process.env.FINANCING_REFERRALS_OPEN;
+  try {
+    for (const r of [
+      await post('/submit-full', PORTEUR, { project_id: PROJET, consent: true }),
+      await post(`/admin/submissions/${sub.id}/referrals`, ADMIN, { partner_id: BANQUE }),
+      await post(`/admin/referrals/${refId}/link`, ADMIN),
+      await get(`/financeur/${token}`),
+      await get(`/financeur/${token}/dossier.pdf`),
+      await request(app).post(`/api/financement/financeur/${token}/reponse`).send({ answer: 'interested' }),
+    ]) {
+      expect(r.status).toBe(403);
+      expect(r.body.code).toBe('referrals_closed');
+    }
+    expect((await simulate()).status).toBe(200);
+    expect((await post(`/my-submissions/${sub.id}/withdraw`, PORTEUR)).status).toBe(200);
+  } finally {
+    process.env.FINANCING_REFERRALS_OPEN = 'true';
+  }
 });

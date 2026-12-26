@@ -7,6 +7,7 @@ import Sidebar from '@/components/layout/Sidebar'
 import Header from '@/components/layout/Header'
 import FinanceBackdrop from '@/components/financement/FinanceBackdrop'
 import { BRAND_LOGO, financeClasses } from '@/components/financement/FinanceTheme'
+import { REFERRALS_OPEN } from '@/lib/financement'
 
 type StartOption = {
   id: number
@@ -165,8 +166,9 @@ export default function FinanceProjectPage() {
                 transition={{ delay: 0.7 }}
                 className="text-center mt-10 text-xs sm:text-sm text-slate-600"
               >
-                Tu prépares ton dossier, Gabon Insight le relit puis le présente aux banques, microfinances et
-                investisseurs de son portefeuille.{' '}
+                {REFERRALS_OPEN
+                  ? 'Tu prépares ton dossier, Gabon Insight le relit puis le présente aux banques, microfinances et investisseurs de son portefeuille.'
+                  : 'Tu prépares un dossier complet, puis tu le remets à la banque, à la microfinance ou à l\'investisseur de ton choix.'}{' '}
                 <a href="/programme-entrepreneur" className="font-semibold text-[#697357] underline">Comment ça marche</a>
               </motion.div>
 

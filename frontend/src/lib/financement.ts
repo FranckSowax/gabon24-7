@@ -1,5 +1,11 @@
 export const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001'
 
+/**
+ * Présentation des dossiers aux financeurs, fermée tant que l'avis juridique n'est pas rendu.
+ * Le serveur a son propre verrou (FINANCING_REFERRALS_OPEN).
+ */
+export const REFERRALS_OPEN = process.env.NEXT_PUBLIC_FINANCING_REFERRALS_OPEN === 'true'
+
 /** Appel authentifié ; lève une erreur lisible si le serveur refuse. */
 export async function financeApi<T = any>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
   const { supabase } = await import('@/lib/auth')

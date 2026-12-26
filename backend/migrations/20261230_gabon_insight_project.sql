@@ -249,7 +249,7 @@ UPDATE public.financing_templates
  WHERE competitive_advantages::text LIKE '%CATR%';
 
 UPDATE public.flip_ad_config
-   SET title = 'Gabon Insight Project', subtitle = 'Préparez votre dossier, nous le présentons à nos financeurs.',
+   SET title = 'Gabon Insight Project', subtitle = 'Préparez un dossier de financement complet, étape par étape.',
        image_url = '/icons/icon-512.png', redirect_url = '/programme-entrepreneur', updated_at = now()
  WHERE title ILIKE '%bceg%';
 

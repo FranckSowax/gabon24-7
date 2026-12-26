@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { ContactLink, Info, LegalLink, LegalPage, Section } from '@/components/legal/LegalPage'
 import { isCompanyComplete } from '@/lib/company'
+import { REFERRALS_OPEN } from '@/lib/financement'
 
 export const metadata: Metadata = {
   title: "Conditions d'utilisation | Gabon Insight",
@@ -62,9 +63,11 @@ export default function ConditionsUtilisation() {
           financement.
         </p>
         <p>
-          Avec Gabon Insight Project, vous pouvez nous autoriser à présenter votre dossier à des financeurs. Gabon Insight
-          ne prête pas d&apos;argent et ne garantit ni réponse, ni accord, ni taux : chaque financeur décide seul. Vous
-          répondez de l&apos;exactitude des informations du dossier et pouvez retirer votre accord à tout moment.
+          {REFERRALS_OPEN
+            ? 'Avec Gabon Insight Project, vous pouvez nous autoriser à présenter votre dossier à des financeurs, et retirer cet accord à tout moment.'
+            : 'Gabon Insight Project vous aide à préparer un dossier de financement. Vous le remettez vous-même au financeur de votre choix : Gabon Insight ne le transmet pas et ne met pas en relation.'}{' '}
+          Gabon Insight ne prête pas d&apos;argent et ne garantit ni réponse, ni accord, ni taux : chaque financeur décide
+          seul. Vous répondez de l&apos;exactitude des informations du dossier.
         </p>
       </Section>
       <Section title="7. Vos contenus">

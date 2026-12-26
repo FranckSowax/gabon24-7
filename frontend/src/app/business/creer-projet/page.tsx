@@ -14,6 +14,7 @@ import Header from '@/components/layout/Header'
 import FinanceBackdrop from '@/components/financement/FinanceBackdrop'
 import AIGenerationModal from '@/components/business/AIGenerationModal'
 import FinanceSimulator from '@/components/financement/FinanceSimulator'
+import { REFERRALS_OPEN } from '@/lib/financement'
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001'
 
@@ -536,7 +537,9 @@ function Step3({ formData, onChange }: { formData: ProjectFormData; onChange: (f
         <p className="font-bold mb-1">💡 Et après ?</p>
         <p className="opacity-90">
           Notre IA va générer votre dossier projet (description, plan d'action, Score Financement…).
-          Vous pourrez ensuite l'affiner et le confier à Gabon Insight, qui le présente aux financeurs de son portefeuille.
+          {REFERRALS_OPEN
+            ? "Vous pourrez ensuite l'affiner et le confier à Gabon Insight, qui le présente aux financeurs de son portefeuille."
+            : "Vous pourrez ensuite l'affiner et télécharger un dossier complet à remettre au financeur de votre choix."}
         </p>
       </div>
     </div>

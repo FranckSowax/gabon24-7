@@ -9,6 +9,7 @@ import {
 } from 'lucide-react'
 import Sidebar from '@/components/layout/Sidebar'
 import Header from '@/components/layout/Header'
+import { REFERRALS_OPEN } from '@/lib/financement'
 
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001'
 
@@ -212,7 +213,7 @@ function DocsTab({ projectId }: { projectId?: string }) {
         </motion.div>
       )}
 
-      <p className="text-xs text-slate-500 mb-4">JPG, PNG, WebP ou PDF, max 10 MB par fichier. Vos documents sont accessibles uniquement par vous et l'équipe Gabon Insight. Les financeurs n'y accèdent qu'avec votre accord.</p>
+      <p className="text-xs text-slate-500 mb-4">JPG, PNG, WebP ou PDF, max 10 MB par fichier. Vos documents sont accessibles uniquement par vous et l'équipe Gabon Insight. {REFERRALS_OPEN ? "Les financeurs n'y accèdent qu'avec votre accord." : "Ils ne sont transmis à aucun financeur."}</p>
 
       <div className="space-y-2">
         {DOC_TYPES.map(dt => {
