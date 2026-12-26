@@ -83,6 +83,61 @@ export function isSummaryRepeated(summary: string, content: string): boolean {
   return a.slice(0, start) === b.slice(0, start)
 }
 
+const MAX_COMPLETED_TITLE = 240
+
+/**
+ * Titre à afficher quand celui du flux est coupé (« a célébré la naissanc... »).
+ * Une publication Facebook n'a pas de titre : le flux prend le début du texte et
+ * le coupe. On va alors jusqu'à la fin de la phrase, lue dans le texte reçu.
+ * Rien n'est inventé : si le texte ne commence pas comme le titre, il reste tel quel.
+ * Même règle que `_completeTitle` dans backend/services/push-notifications.js.
+ *
+ * @example
+ *   completeTitle('La paroisse a célébré la naissanc...', 'La paroisse a célébré la naissance du Christ.')
+ *   // 'La paroisse a célébré la naissance du Christ'
+ */
+export function completeTitle(title: string, body: string): string {
+  const cut = title.match(/^([\s\S]*\S)\s*(?:…|\.{3})\s*$/)
+  if (!cut) return title
+  const comparable = (value: string) => value.replace(/\s/g, ' ').replace(/[’‘]/g, "'")
+  const start = cut[1].trim().replace(/\s+/g, ' ')
+  // Un passage à la ligne termine aussi le titre ; certains flux en font deux espaces.
+  const full = htmlToPlainText(body).replace(/\s*\n\s*|\s{2,}/g, '\n')
+  if (!comparable(full).startsWith(comparable(start))) return title
+
+  // Trois caractères avant le point : « M. » ou « S.E. » ne terminent pas une phrase.
+  const sentenceEnd = /\n|[^\s.]{3}([.!?…]+)(?=\s|$)/g
+  sentenceEnd.lastIndex = Math.max(0, start.length - 3)
+  let end = full.length
+  for (let match = sentenceEnd.exec(full); match; match = sentenceEnd.exec(full)) {
+    end = match.index + (match[1] ? match[0].length : 0)
+    if (end >= start.length) break
+    end = full.length
+  }
+  const sentence = full.slice(0, end).replace(/\n/g, ' ')
+  if (sentence.length <= MAX_COMPLETED_TITLE) return sentence.replace(/([^.])\.$/, '$1')
+  const shortened = sentence.slice(0, MAX_COMPLETED_TITLE)
+  return `${shortened.slice(0, shortened.lastIndexOf(' '))}…`
+}
+
+/**
+ * Vrai si deux adresses mènent à la même photo. Facebook sert un même fichier
+ * depuis plusieurs serveurs et WordPress en plusieurs tailles : on compare donc
+ * le nom du fichier, sans serveur, paramètres ni taille. Un nom trop court
+ * (« 1.jpg ») ne prouve rien : l'adresse entière doit alors être identique.
+ */
+export function isSameImage(a: string | undefined | null, b: string | undefined | null): boolean {
+  if (!a || !b) return false
+  if (a === b) return true
+  const fileName = (url: string) => {
+    const file = url.split(/[?#]/)[0].split('/').pop() || ''
+    const name = file.match(/^(.+)\.(?:jpe?g|png|gif|webp|avif)$/i)
+    return name ? name[1].toLowerCase().replace(/-scaled$/, '').replace(/-\d+x\d+$/, '') : ''
+  }
+  const name = fileName(a)
+  return name.length >= 8 && name === fileName(b)
+}
+
 /** Convertit une ligne de la table `articles` vers la forme affichée. */
 export function mapArticleRow(row: Record<string, unknown>): PublicArticle {
   const summary = stripFeedFooter(text(row.summary) || text(row.summary_ai) || text(row.description))
@@ -93,7 +148,7 @@ export function mapArticleRow(row: Record<string, unknown>): PublicArticle {
   const viewCount = typeof row.view_count === 'number' ? row.view_count : 0
   return {
     id: String(row.id),
-    title: text(row.title),
+    title: completeTitle(text(row.title), summary || fullText),
     summary,
     content: content || summary,
     source: text(row.source),

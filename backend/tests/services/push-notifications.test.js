@@ -162,6 +162,16 @@ describe('contenu des notifications', () => {
     });
   });
 
+  it('complète un titre coupé par le flux, avec le texte du résumé seulement', () => {
+    const body = (title, summary) => buildNotifications([article(1, { title, summary })])[0].body;
+    expect(body('🇬🇦 La paroisse a célébré la naissanc...', '🇬🇦 La paroisse a célébré la naissance du Christ. Une messe a suivi.'))
+      .toBe('🇬🇦 La paroisse a célébré la naissance du Christ');
+    expect(body('UN CAP POUR L’ÉNERGIE ! Le Gabon franchit une no...', "UN CAP POUR L'ÉNERGIE !\n Le Gabon franchit une nouvelle étape avec M. Ndong à Kinguélé.\n Ce mercredi"))
+      .toBe("UN CAP POUR L'ÉNERGIE ! Le Gabon franchit une nouvelle étape avec M. Ndong à Kinguélé");
+    expect(body('Une affaire à suivre...', 'Un tout autre texte.')).toBe('Une affaire à suivre...');
+    expect(body('Une affaire à suivre...', null)).toBe('Une affaire à suivre...');
+  });
+
   it('ne compte qu\'une fois les titres en double et garde les titres longs entiers', () => {
     const notifications = buildNotifications([article(1), article(2, { title: 'TITRE DE L\'ARTICLE NUMÉRO 1' }), article(3, { title: 'x'.repeat(256) })]);
     expect(notifications).toHaveLength(2);

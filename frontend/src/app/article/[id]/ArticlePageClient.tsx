@@ -8,11 +8,34 @@ import { supabase } from '@/lib/supabase'
 import SponsoredLabel from '@/components/ui/SponsoredLabel'
 import ScrollToTop from '@/components/ui/ScrollToTop'
 import { articleTrackingService } from '@/lib/article-tracking'
-import { htmlToPlainText, isSummaryRepeated, mapArticleRow, type PublicArticle } from '@/lib/article-format'
+import { htmlToPlainText, isSameImage, isSummaryRepeated, mapArticleRow, type PublicArticle } from '@/lib/article-format'
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001'
 
 type Article = PublicArticle
+
+/**
+ * Nettoie le contenu et en retire la photo déjà affichée en couverture : la
+ * plupart des flux la remettent au début du texte. Les autres photos restent.
+ */
+function buildRichHtml(content: string, coverUrl?: string): string {
+  const body = DOMPurify.sanitize(content.replace(/\n/g, '<br>'), { RETURN_DOM: true }) as HTMLElement
+  body.querySelectorAll('img').forEach((image) => {
+    if (!isSameImage(image.getAttribute('src'), coverUrl)) return
+    // Retire aussi le lien ou le cadre qui ne contenait que cette photo
+    let node: Element = image
+    while (node.parentElement && node.parentElement !== body
+      && node.parentElement.children.length === 1 && !node.parentElement.textContent?.trim()) {
+      node = node.parentElement
+    }
+    while (node.nextSibling && (node.nextSibling.nodeName === 'BR'
+      || (node.nextSibling.nodeType === Node.TEXT_NODE && !node.nextSibling.textContent?.trim()))) {
+      node.nextSibling.remove()
+    }
+    node.remove()
+  })
+  return body.innerHTML
+}
 
 /**
  * Affichage d'un article. `initialArticle` est fourni par le serveur : le
@@ -26,6 +49,9 @@ export function ArticlePageClient({ initialArticle = null }: { initialArticle?: 
   const [loading, setLoading] = useState(!initialArticle)
   // Version mise en forme du contenu, calculée dans le navigateur uniquement
   const [richHtml, setRichHtml] = useState<string | null>(null)
+  // Couverture introuvable : la photo du texte est alors gardée
+  const [coverFailed, setCoverFailed] = useState(false)
+  const coverRef = useRef<HTMLImageElement>(null)
   const viewCounted = useRef(false)
   const historyRecorded = useRef<string | null>(null)
   const [isFavorite, setIsFavorite] = useState(false)
@@ -111,11 +137,17 @@ export function ArticlePageClient({ initialArticle = null }: { initialArticle?: 
   useEffect(() => {
     const content = article?.content || ''
     if (/<[a-z][\s\S]*>/i.test(content)) {
-      setRichHtml(DOMPurify.sanitize(content.replace(/\n/g, '<br>')))
+      setRichHtml(buildRichHtml(content, coverFailed ? undefined : article?.imageUrl))
     } else {
       setRichHtml(null)
     }
-  }, [article?.content])
+  }, [article?.content, article?.imageUrl, coverFailed])
+
+  // La couverture peut échouer avant que React n'écoute `onError`
+  useEffect(() => {
+    const cover = coverRef.current
+    if (cover?.complete && cover.naturalWidth === 0) setCoverFailed(true)
+  }, [article?.imageUrl])
 
   // Ouvert depuis une notification, l'article est la première page : il n'y a
   // rien derrière et « retour » ne faisait rien. On va alors à l'accueil.
@@ -264,15 +296,14 @@ export function ArticlePageClient({ initialArticle = null }: { initialArticle?: 
             const proxied = raw && shouldProxyImage(raw)
               ? `${API_URL}/api/image-proxy?url=${encodeURIComponent(raw)}&title=${encodeURIComponent(article.title || '')}`
               : raw
-            return proxied ? (
+            return proxied && !coverFailed ? (
               <div className="aspect-video w-full overflow-hidden">
                 <img
+                  ref={coverRef}
                   src={proxied}
                   alt={article.title}
                   className="w-full h-full object-cover"
-                  onError={(e) => {
-                    e.currentTarget.style.display = 'none'
-                  }}
+                  onError={() => setCoverFailed(true)}
                   referrerPolicy="no-referrer"
                 />
               </div>
