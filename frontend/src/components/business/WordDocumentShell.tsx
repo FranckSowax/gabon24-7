@@ -27,7 +27,7 @@ export function Shell({ title, subtitle, busy, error, onClose, footer, children 
           </button>
         </header>
         <div className="flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">{children}</div>
-        {error && <p role="alert" className="px-4 sm:px-6 py-2 text-sm text-red-700 bg-red-50 border-t border-red-200">{error}</p>}
+        {error && <p role="alert" className="px-4 sm:px-6 py-2 text-sm text-red-700 bg-red-50 border-t border-red-200">{error}{error.startsWith('Crédits insuffisants') && <> <a href="/credits" target="_blank" rel="noopener" className="font-semibold underline">Recharger dans un nouvel onglet</a>, puis réessayez ici.</>}</p>}
         <footer className="px-4 sm:px-6 py-3 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-end gap-2">{footer}</footer>
         {busy && (
           <div className="absolute inset-0 z-10 bg-white/85 flex flex-col items-center justify-center gap-3 text-slate-800" role="status">

@@ -4,6 +4,7 @@
 
 const express = require('express');
 const { charge } = require('../middleware/bill');
+const { markDelivered } = require('../services/interrupted-visuals');
 const router = express.Router();
 const supabaseService = require('../supabase-config');
 const { requireAuth } = require('../middleware/auth');
@@ -833,6 +834,7 @@ router.post('/:projectId/illustration', requireAuth, validateBody(illustrationSc
           })
           .eq('id', documentId);
         delivered = true;
+        await markDelivered(payment.transactionId);
 
         // Infographie → pièce du dossier (nécessite doc_type 'illustration' autorisé en base)
         if (kind === 'infographic') {

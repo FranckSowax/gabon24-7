@@ -160,7 +160,7 @@ function Fit({ children, innerRef }: { children: React.ReactNode; innerRef: Reac
 }
 
 export default function CvModal({ projectId, documentId, onClose, onSaved }: {
-  projectId: string; documentId?: string | null; onClose: () => void; onSaved: () => void
+  projectId?: string; documentId?: string | null; onClose: () => void; onSaved: () => void
 }) {
   const prices = useServicePrices()
   const price = prices.cv ?? 25
@@ -181,7 +181,11 @@ export default function CvModal({ projectId, documentId, onClose, onSaved }: {
   }, [documentId])
 
   const dirty = !!doc && !!cv && (JSON.stringify(cv) !== JSON.stringify(doc.data) || image !== doc.image)
-  const close = () => { if (!dirty || window.confirm('Fermer sans enregistrer vos modifications ?')) onClose() }
+  const started = !doc && JSON.stringify(a) !== JSON.stringify(EMPTY)
+  const close = () => {
+    const warning = dirty ? 'Fermer sans enregistrer vos modifications ?' : started ? 'Fermer et perdre vos réponses ?' : ''
+    if (!warning || window.confirm(warning)) onClose()
+  }
 
   const generate = () => run('Rédaction de votre CV… cela peut prendre une minute.', async () => {
     show(await createWordDocument<CvData>('cv', {

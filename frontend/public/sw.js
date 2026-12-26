@@ -50,7 +50,11 @@ async function cacheFirst(request, cacheName) {
   const cached = await caches.match(request);
   if (cached) return cached;
   const res = await fetch(request);
-  if (res && res.ok) (await caches.open(cacheName)).put(request, res.clone());
+  // 200 seulement : une réponse partielle (206, vidéos) ne peut pas être mise en cache.
+  if (res && res.status === 200) {
+    const copy = res.clone();
+    caches.open(cacheName).then((c) => c.put(request, copy)).catch(() => { /* stockage plein */ });
+  }
   return res;
 }
 
@@ -58,7 +62,7 @@ async function networkFirst(request, cacheName, fallbackUrl) {
   const cache = await caches.open(cacheName);
   try {
     const res = await fetch(request);
-    if (res && (res.ok || res.type === 'opaque')) cache.put(request, res.clone());
+    if (res && (res.ok || res.type === 'opaque')) cache.put(request, res.clone()).catch(() => { /* stockage plein ou réponse partielle */ });
     return res;
   } catch (e) {
     const cached = await cache.match(request, { ignoreVary: true });
@@ -74,6 +78,8 @@ async function networkFirst(request, cacheName, fallbackUrl) {
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
+  // Les vidéos sont demandées par morceaux : le navigateur les gère lui-même.
+  if (request.headers.has('range')) return;
 
   const url = new URL(request.url);
 

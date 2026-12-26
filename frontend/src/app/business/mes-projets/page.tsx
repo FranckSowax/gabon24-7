@@ -2564,7 +2564,7 @@ export default function MesProjetsPage() {
             const isIllustrationCard = ['logo', 'flyer', 'infographic'].includes(action.id)
             const illusType = action.id === 'infographic' ? 'illustration' : action.id
             const illusDocs = isIllustrationCard ? projDocs.filter((d: any) => d.document_type === illusType) : []
-            const illusCount = illusDocs.filter((d: any) => (d.metadata?.status ?? 'done') !== 'error').length
+            const illusCount = illusDocs.filter((d: any) => (d.metadata?.status ?? 'done') === 'done').length
             const illusGenerating = illusDocs.some((d: any) => d.metadata?.status === 'generating')
             const wordCount = ['letterhead', 'cv'].includes(action.id) ? projDocs.filter((d: any) => d.document_type === action.id).length : 0
             const usedCount = actionCount || illusCount || wordCount

@@ -4367,6 +4367,12 @@ async function reconcilePayments() {
 }
 
 setInterval(reconcilePayments, 5 * 60 * 1000);
+
+// Visuels coupés par un redémarrage : crédits rendus, puis contrôle régulier.
+const { refundInterrupted } = require('./services/interrupted-visuals');
+const checkVisuals = () => refundInterrupted().catch((error) => console.error('❌ Contrôle des visuels interrompus :', error.message));
+setTimeout(checkVisuals, 60 * 1000);
+setInterval(checkVisuals, 5 * 60 * 1000);
 setTimeout(reconcilePayments, 45000);
 
 // Fichiers de comptes supprimés que le stockage n'a pas pu effacer du premier coup

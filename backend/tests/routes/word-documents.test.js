@@ -19,13 +19,17 @@ jest.mock('../../supabase-config', () => {
       if (op === 'insert') { const row = { id: '44444444-4444-4444-8444-444444444444', ...payload }; rows.push(row); return row; }
       const hit = rows.find((r) => filters.every(([k, v]) => r[k] === v));
       if (op === 'update' && hit) Object.assign(hit, payload);
+      if (op === 'delete' && hit) rows.splice(rows.indexOf(hit), 1);
       return hit;
     };
     const b = { select: () => b, eq: (k, v) => { filters.push([k, v]); return b; } };
     b.insert = (v) => { op = 'insert'; payload = v; return b; };
     b.update = (v) => { op = 'update'; payload = v; return b; };
+    b.delete = () => { op = 'delete'; return b; };
+    b.order = () => b;
+    b.limit = async () => ({ data: (mockDb[name] || []).filter((r) => filters.every(([k, v]) => r[k] === v)), error: null });
     b.maybeSingle = b.single = async () => { const data = run(); return { data: data ? JSON.parse(JSON.stringify(data)) : null, error: null }; };
-    b.then = (ok) => Promise.resolve({ data: null, error: { message: 'absente' } }).then(ok);
+    b.then = (ok) => Promise.resolve(op === 'delete' ? { data: run(), error: null } : { data: null, error: { message: 'absente' } }).then(ok);
     return b;
   };
   return { supabase: {
@@ -119,4 +123,24 @@ it("n'ouvre ni le document d'autrui, ni un fichier désigné par des métadonné
   expect((await as(request(app).get(`/w/${DOC}`))).body.document.image).toBeNull();
   mockDb.project_documents.push({ id: LOGO, user_id: MOI, project_id: PROJET, metadata: { storage_path: `${AUTRE}/cni.png` } });
   expect((await as(request(app).post('/w/letterhead')).send({ projectId: PROJET, data: letter, logoDocumentId: LOGO })).status).toBe(404);
+});
+
+it('crée un CV sans projet, visible et supprimable par son seul auteur', async () => {
+  const res = await as(request(app).post('/w/cv')).send({ data: answers, image: await png() });
+  expect(res.body).toMatchObject({ success: true, creditsUsed: 25 });
+  expect(mockDb.project_documents[0]).toMatchObject({ user_id: MOI, project_id: null });
+
+  expect((await as(request(app).get('/w/mine/cv'))).body.documents).toHaveLength(1);
+  expect((await as(request(app).get('/w/mine/cv'), AUTRE)).body.documents).toHaveLength(0);
+  for (const call of ['get', 'put', 'delete']) expect((await as(request(app)[call](`/w/${DOC}`), AUTRE)).status).toBe(404);
+  expect((await as(request(app).get(`/w/${DOC}/file`), AUTRE)).status).toBe(404);
+
+  expect((await as(request(app).delete(`/w/${DOC}`))).body.success).toBe(true);
+  expect(mockDb.project_documents).toHaveLength(0);
+  expect(Object.keys(mockFiles)).toHaveLength(0);
+});
+
+it('exige toujours un projet pour le papier à en-tête', async () => {
+  expect((await as(request(app).post('/w/letterhead')).send({ data: letter })).status).toBe(400);
+  expect(mockConsume).not.toHaveBeenCalled();
 });

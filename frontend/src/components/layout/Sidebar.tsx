@@ -461,6 +461,14 @@ export default function Sidebar({ isMobileOpen = false, onMobileClose, searchWid
                 <span className={`flex-1 ${hideOnRail}`}>Veille & Alertes</span>
               </a>
               <a
+                href="/cv"
+                title="Créer mon CV"
+                className={`flex items-center space-x-3 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 rounded-lg transition-colors group ${railLink}`}
+              >
+                <span>📄</span>
+                <span className={`flex-1 ${hideOnRail}`}>Créer mon CV</span>
+              </a>
+              <a
                 href="/archives-generales"
                 title="Archives"
                 onClick={(e) => handleToolClick(e, '/archives-generales')}

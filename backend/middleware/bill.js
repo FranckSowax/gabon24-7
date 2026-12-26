@@ -48,7 +48,7 @@ async function charge(userId, service, { share = 1, referenceId = null } = {}) {
     if (!result.success) console.error(`❌ REMBOURSEMENT ÉCHOUÉ user=${userId} service=${key} montant=${cost} transaction=${debit.transaction_id}: ${result.error}`);
     return result.success;
   };
-  return { ok: true, cost, refund, remaining: debit.total_balance };
+  return { ok: true, cost, refund, remaining: debit.total_balance, transactionId: debit.transaction_id };
 }
 
 function bill(service, { share = 1, when = () => true } = {}) {

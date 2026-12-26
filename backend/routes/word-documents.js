@@ -48,7 +48,7 @@ const cvSchema = z.object({
 });
 
 const image = z.string().max(9_000_000).optional().nullable(); // data:image/…;base64
-const createSchema = (data) => z.object({ projectId: z.string().uuid(), data, image, logoDocumentId: z.string().uuid().optional().nullable() });
+const createSchema = (data, projectId = z.string().uuid()) => z.object({ projectId, data, image, logoDocumentId: z.string().uuid().optional().nullable() });
 
 const fail = (status, message) => Object.assign(new Error(message), { status });
 const handle = (fn) => (req, res, next) => fn(req, res, next).catch((error) => {
@@ -119,9 +119,16 @@ async function view(doc) {
   };
 }
 
+/** Un CV peut être créé sans projet : il n'appartient alors qu'à son auteur. */
+async function canAccess(req, res, doc) {
+  if (doc.project_id) return assertProjectAccess(req, res, doc.project_id);
+  if (doc.user_id !== req.user.id) throw fail(404, 'Document introuvable');
+  return true;
+}
+
 /** Accès au projet et image vérifiés avant tout débit. */
 const prepare = (type) => handle(async (req, res, next) => {
-  if (!(await assertProjectAccess(req, res, req.body.projectId))) return;
+  if (req.body.projectId && !(await assertProjectAccess(req, res, req.body.projectId))) return;
   req.picture = await readImage(req.body, type);
   next();
 });
@@ -133,7 +140,7 @@ const create = (type) => handle(async (req, res) => {
   const data = type === 'cv' ? cvSchema.parse(await writeCv(req.body.data)) : req.body.data;
   const path = await storeImage(req.picture, req.user.id, type);
   const { data: doc, error } = await supabase.from('project_documents').insert({
-    project_id: projectId, user_id: req.user.id, document_type: type,
+    project_id: projectId || null, user_id: req.user.id, document_type: type,
     title: titleOf(type, data), content: summary(type, data), metadata: { data, word_image: path },
   }).select('*').single();
   if (error) throw new Error(error.message);
@@ -141,14 +148,22 @@ const create = (type) => handle(async (req, res) => {
 });
 
 router.post('/letterhead', validateBody(createSchema(letterheadSchema)), prepare('letterhead'), bill('letterhead'), create('letterhead'));
-router.post('/cv', validateBody(createSchema(answersSchema)), prepare('cv'), bill('cv'), create('cv'));
+router.post('/cv', validateBody(createSchema(answersSchema, z.string().uuid().optional().nullable())), prepare('cv'), bill('cv'), create('cv'));
+
+/** Tous les CV de la personne, rattachés ou non à un projet. */
+router.get('/mine/cv', handle(async (req, res) => {
+  const { data, error } = await supabase.from('project_documents').select('id, title, project_id, created_at, updated_at')
+    .eq('user_id', req.user.id).eq('document_type', 'cv').order('updated_at', { ascending: false }).limit(50);
+  if (error) throw new Error(error.message);
+  res.json({ success: true, documents: data });
+}));
 
 router.param('id', (req, res, next, id) => handle(async () => {
   if (!z.string().uuid().safeParse(id).success) throw fail(404, 'Document introuvable');
   const { data: doc, error } = await supabase.from('project_documents').select('*').eq('id', id).maybeSingle();
   if (error) throw new Error(error.message);
   if (!doc || !TYPES.includes(doc.document_type)) throw fail(404, 'Document introuvable');
-  if (!(await assertProjectAccess(req, res, doc.project_id))) return;
+  if (!(await canAccess(req, res, doc))) return;
   // Relu à chaque accès : metadata est aussi modifiable par la route générique des documents.
   const parsed = (doc.document_type === 'cv' ? cvSchema : letterheadSchema).safeParse(doc.metadata?.data);
   if (!parsed.success) throw fail(422, 'Ce document est endommagé.');
@@ -174,6 +189,16 @@ router.put('/:id', handle(async (req, res) => {
   if (error) throw new Error(error.message);
   if (previous && previous !== path) await supabase.storage.from(BUCKET).remove([previous]);
   res.json({ success: true, document: await view(saved) });
+}));
+
+router.delete('/:id', handle(async (req, res) => {
+  const { doc } = req;
+  if (doc.user_id !== req.user.id) throw fail(403, 'Seul son auteur peut supprimer ce document.');
+  const { error } = await supabase.from('project_documents').delete().eq('id', doc.id);
+  if (error) throw new Error(error.message);
+  const path = ownImage(doc);
+  if (path) await supabase.storage.from(BUCKET).remove([path]);
+  res.json({ success: true });
 }));
 
 router.get('/:id/file', handle(async (req, res) => {

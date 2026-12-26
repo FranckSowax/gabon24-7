@@ -29,15 +29,21 @@ export interface CvData extends CvIdentity {
 
 export interface WordDocument<T> { id: string; type: 'letterhead' | 'cv'; title: string; data: T; image: string | null }
 
-async function call<T>(path: string, method = 'GET', body?: unknown): Promise<WordDocument<T>> {
+async function request(path: string, method = 'GET', body?: unknown) {
   const res = await fetch(`${API_URL}/api/word-documents${path}`, {
     method,
     ...(body !== undefined && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
   })
   const json = await res.json().catch(() => null)
   if (!res.ok || !json?.success) throw new Error(json?.error || 'Le service ne répond pas. Réessayez.')
-  return json.document
+  return json
 }
+
+const call = async <T,>(path: string, method?: string, body?: unknown): Promise<WordDocument<T>> => (await request(path, method, body)).document
+
+export interface CvSummary { id: string; title: string; project_id: string | null; created_at: string; updated_at: string | null }
+export const listMyCvs = async (): Promise<CvSummary[]> => (await request('/mine/cv')).documents
+export const deleteWordDocument = async (id: string): Promise<void> => { await request(`/${id}`, 'DELETE') }
 
 export const getWordDocument = <T,>(id: string) => call<T>(`/${id}`)
 export const createWordDocument = <T,>(type: 'letterhead' | 'cv', body: unknown) => call<T>(`/${type}`, 'POST', body)
