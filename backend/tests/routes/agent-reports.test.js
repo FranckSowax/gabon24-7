@@ -150,6 +150,26 @@ describe('dépôt d\'un rapport', () => {
 });
 
 describe('dépôt de prospects', () => {
+  it('met à jour le texte d\'un e-mail, sauf s\'il a été corrigé ou envoyé', async () => {
+    await deposit('/prospects', { csv: 'entreprise;email_texte\nBanque Test;"Bonjour,\n\nv1"\n' });
+    const update = (before, after) => deposit('/prospects', {
+      csv: `entreprise;email_texte;email_texte_avant\nBanque Test;"Bonjour,\n\n${after}";"Bonjour,\n\n${before}"\n`,
+    });
+
+    expect((await update('v1', 'v2')).body).toMatchObject({ completed: 1, warnings: [] });
+    expect(mockTables.ad_prospects[0].email_texte).toBe('Bonjour,\n\nv2');
+    expect(mockTables.ad_prospects[0]).not.toHaveProperty('email_texte_avant');
+    expect((await update('v1', 'v2')).body).toMatchObject({ unchanged: 1, warnings: [] });
+
+    Object.assign(mockTables.ad_prospects[0], { email_texte: 'Corrigé à la main' });
+    expect((await update('v2', 'v3')).body.warnings).toHaveLength(1);
+    expect(mockTables.ad_prospects[0].email_texte).toBe('Corrigé à la main');
+
+    Object.assign(mockTables.ad_prospects[0], { email_texte: 'Bonjour,\n\nv2', statut: 'contacté' });
+    expect((await update('v2', 'v3')).body.warnings).toHaveLength(1);
+    expect(mockTables.ad_prospects[0].email_texte).toBe('Bonjour,\n\nv2');
+  });
+
   it('ajoute « à valider » quoi que dise le fichier, et ne touche pas une fiche suivie', async () => {
     const csv = 'entreprise;secteur;statut;remarque\nBanque Test;Banque;contacté;a\n';
     expect((await deposit('/prospects', { csv })).body).toMatchObject({ success: true, added: 1 });

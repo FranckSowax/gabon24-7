@@ -18,6 +18,10 @@ const FIELDS = [...TEXT_FIELDS, ...URL_FIELDS, ...DATE_FIELDS, 'note_sur_10', 's
 
 const MAX_TEXT = 10000;
 
+/** Avant l'envoi seulement : ensuite, la fiche garde le texte réellement envoyé. */
+const STATUTS_AVANT_ENVOI = ['à valider', 'validé', 'e-mail prêt'];
+const sameText = (a, b) => String(a ?? '').replace(/\r\n?/g, '\n').trim() === String(b ?? '').replace(/\r\n?/g, '\n').trim();
+
 /** Clé de rapprochement : « Société Générale » et « societe generale » sont la même entreprise. */
 function companyKey(name) {
   return String(name || '')
@@ -135,6 +139,9 @@ function parseCsv(text) {
 /**
  * Prépare l'import. Une entreprise déjà suivie n'est que complétée : ses champs
  * remplis (et son statut) ne sont jamais remplacés par ceux du fichier.
+ * Seule exception, le texte de l'e-mail : la colonne `email_texte_avant` porte la
+ * version à remplacer. Si la fiche contient autre chose (texte corrigé à la
+ * main) ou si l'e-mail est déjà parti, rien ne change et une alerte le dit.
  * @param {string[]} [ignored] colonnes du fichier à ne pas prendre en compte
  * @returns {{ inserts: object[], updates: object[], unchanged: number, warnings: string[] }}
  */
@@ -175,6 +182,14 @@ function planImport(csv, existing, ignored = []) {
     const missing = Object.fromEntries(Object.entries(values).filter(
       ([field, value]) => value !== null && (current[field] === null || current[field] === undefined)
     ));
+    if (input.email_texte_avant?.trim() && values.email_texte && !missing.email_texte
+      && !sameText(current.email_texte, values.email_texte)) {
+      if (STATUTS_AVANT_ENVOI.includes(current.statut) && sameText(current.email_texte, input.email_texte_avant)) {
+        missing.email_texte = values.email_texte;
+      } else {
+        warnings.push(`${label} : texte de l'e-mail gardé, il a été corrigé dans la fiche ou l'e-mail est déjà parti.`);
+      }
+    }
     if (Object.keys(missing).length === 0) return;
     Object.assign(current, missing);
     if (known.has(key)) updates.set(key, { ...updates.get(key), ...missing, id: current.id });
