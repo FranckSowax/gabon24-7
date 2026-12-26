@@ -34,7 +34,8 @@ interface Article {
   url?: string
   isGovernment?: boolean
   isMinisterial?: boolean
-  tldr_points?: string[] | null  // TL;DR pré-généré en 3 points
+  summary_ai?: string | null  // Résumé en une phrase
+  tldr_points?: string[] | null  // TL;DR pré-généré (3 à 5 points)
   audio_url?: string | null  // Audio TTS du résumé (cache)
   is_sponsored?: boolean  // Contenu payé : mention « Publicité » obligatoire
 }
@@ -445,11 +446,14 @@ export function ArticleCard({
             <div className="relative flex items-center space-x-1 sm:space-x-2">
               {/* Bouton TL;DR */}
               <TLDRButton
-                articleId={article.id}
                 articleTitle={article.title}
-                articleContent={article.summary}
-                articleUrl={article.url}
+                articleUrl={article.is_sponsored ? articleSourceHref(article) : article.url}
+                source={article.source}
+                category={article.category}
+                publishedLabel={formatPublishedDate(article)}
+                summaryAi={article.summary_ai}
                 tldrPoints={article.tldr_points}
+                isSponsored={article.is_sponsored}
               />
               <button 
                 onClick={handleToggleFavorite}
@@ -576,11 +580,14 @@ export function ArticleCard({
         <div className="relative flex-shrink-0 flex flex-col space-y-2">
           {/* Bouton TL;DR */}
           <TLDRButton
-            articleId={article.id}
             articleTitle={article.title}
-            articleContent={article.summary}
-            articleUrl={article.url}
+            articleUrl={article.is_sponsored ? articleSourceHref(article) : article.url}
+            source={article.source}
+            category={article.category}
+            publishedLabel={formatPublishedDate(article)}
+            summaryAi={article.summary_ai}
             tldrPoints={article.tldr_points}
+            isSponsored={article.is_sponsored}
           />
           
           <button

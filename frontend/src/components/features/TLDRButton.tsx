@@ -1,15 +1,23 @@
 'use client'
 
-import React, { useState } from 'react'
-import { Sparkles, X, ExternalLink } from 'lucide-react'
+import React, { useEffect, useId, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { X, ExternalLink } from 'lucide-react'
+import SponsoredLabel from '@/components/ui/SponsoredLabel'
+import { groupTldrPoints, keepNumbersTogether, readingSeconds } from '@/lib/tldr'
 
 interface TLDRButtonProps {
-  articleId: string
   articleTitle: string
-  articleContent: string
   articleUrl?: string
-  tldrPoints?: string[] | null  // Points pré-générés depuis Supabase
-  onAuthRequired?: () => void
+  source?: string
+  category?: string
+  /** Ancienneté déjà mise en forme (« 2h », « 3 jours »). */
+  publishedLabel?: string
+  /** Résumé en une phrase, affiché en tête quand les points ont des rubriques. */
+  summaryAi?: string | null
+  /** Points pré-générés depuis Supabase. */
+  tldrPoints?: string[] | null
+  isSponsored?: boolean
 }
 
 // Icône personnalisée pour le résumé (3 lignes avec points)
@@ -33,127 +41,167 @@ const SummaryIcon = ({ className }: { className?: string }) => (
   </svg>
 )
 
-export function TLDRButton({ 
-  articleId, 
-  articleTitle, 
-  articleContent,
+export function TLDRButton({
+  articleTitle,
   articleUrl,
+  source,
+  category,
+  publishedLabel,
+  summaryAi,
   tldrPoints,
-  onAuthRequired 
+  isSponsored = false,
 }: TLDRButtonProps) {
   const [isOpen, setIsOpen] = useState(false)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const closeRef = useRef<HTMLButtonElement>(null)
+  const titleId = useId()
+
+  useEffect(() => {
+    if (!isOpen) return
+    const trigger = triggerRef.current
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    closeRef.current?.focus()
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setIsOpen(false)
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.body.style.overflow = previousOverflow
+      document.removeEventListener('keydown', onKeyDown)
+      trigger?.focus()
+    }
+  }, [isOpen])
 
   // Ne pas afficher le bouton si pas de TL;DR pré-généré
   if (!tldrPoints || tldrPoints.length < 3) {
     return null
   }
 
-  const handleClick = (e: React.MouseEvent) => {
-    e.preventDefault()
-    e.stopPropagation()
-    setIsOpen(true)
-  }
+  const sections = groupTldrPoints(tldrPoints)
+  const isStructured = sections.some((section) => section.label)
+  // Les anciens points répètent la phrase de résumé : on ne l'affiche qu'avec les rubriques.
+  const lead = isStructured ? summaryAi : null
+  const seconds = readingSeconds([lead || '', ...tldrPoints])
+  const details = [source, publishedLabel].filter(Boolean).join(' • ')
 
-  const closeModal = () => {
-    setIsOpen(false)
-  }
+  const close = () => setIsOpen(false)
 
   return (
     <>
-      {/* Bouton TL;DR avec icône résumé */}
       <button
-        onClick={handleClick}
-        className="flex items-center gap-1 px-2 py-1 text-xs font-medium text-purple-600 bg-purple-50 hover:bg-purple-100 rounded-full transition-colors"
-        title="Résumé en 3 points"
+        ref={triggerRef}
+        type="button"
+        onClick={(event) => {
+          event.preventDefault()
+          event.stopPropagation()
+          setIsOpen(true)
+        }}
+        className="flex items-center justify-center gap-1 px-2 py-1 text-xs font-medium text-orange-600 bg-orange-50 hover:bg-orange-100 rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-500"
+        title="Lire le résumé"
+        aria-label="Lire le résumé"
       >
         <SummaryIcon className="w-3.5 h-3.5" />
         <span className="hidden sm:inline">Résumé</span>
       </button>
 
-      {/* Modal TL;DR */}
-      {isOpen && (
-        <div 
-          className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4"
-          onClick={closeModal}
+      {/* WHY: portail vers body, sinon la carte et les boutons flottants passent devant. */}
+      {isOpen && createPortal(
+        <div
+          className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center bg-black/50 sm:p-4"
+          onClick={(event) => {
+            event.stopPropagation()
+            close()
+          }}
         >
-          <div 
-            className="bg-white rounded-2xl shadow-2xl max-w-md w-full max-h-[90vh] overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={titleId}
+            className="flex w-full max-w-lg flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl"
+            style={{ maxHeight: '90dvh', flexWrap: 'nowrap' }}
+            onClick={(event) => event.stopPropagation()}
           >
-            {/* Header */}
-            <div className="bg-gradient-to-r from-purple-600 to-indigo-600 p-4 text-white">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <SummaryIcon className="w-5 h-5" />
-                  <h3 className="font-bold text-lg">Résumé Express</h3>
-                  <span className="text-xs bg-white/20 px-2 py-0.5 rounded-full">GRATUIT</span>
-                </div>
-                <button 
-                  onClick={closeModal}
-                  className="p-1 hover:bg-white/20 rounded-full transition-colors"
-                >
-                  <X className="w-5 h-5" />
-                </button>
+            {/* WHY: grilles plutôt que flex, car globals.css force le retour à la ligne des .flex sur téléphone. */}
+            <div className="grid flex-shrink-0 grid-cols-[auto_1fr_auto] items-center gap-3 border-b border-gray-200 px-5 py-3">
+              <span className="grid h-9 w-9 place-items-center rounded-lg bg-gradient-to-br from-orange-500 to-red-600 text-white" style={{ width: '2.25rem' }}>
+                <SummaryIcon className="h-5 w-5" />
+              </span>
+              <div>
+                <p className="font-bold leading-tight text-gray-900">Résumé Express</p>
+                <p className="text-xs text-gray-500">Lecture : {seconds} secondes</p>
               </div>
-              <p className="text-purple-100 text-sm mt-1">
-                L'essentiel en 3 points • Économisez votre data
-              </p>
+              <button
+                ref={closeRef}
+                type="button"
+                onClick={close}
+                aria-label="Fermer le résumé"
+                className="grid h-11 w-11 place-items-center rounded-lg text-gray-500 transition-colors hover:bg-gray-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-500"
+                style={{ width: '2.75rem' }}
+              >
+                <X className="h-5 w-5" />
+              </button>
             </div>
 
-            {/* Contenu */}
-            <div className="p-4">
-              {/* Titre de l'article */}
-              <div className="mb-4 p-3 bg-gray-50 rounded-lg">
-                <p className="text-xs text-gray-500 mb-1">Article</p>
-                <p className="text-sm font-medium text-gray-900 line-clamp-2">
-                  {articleTitle}
-                </p>
-              </div>
+            <div className="min-h-0 overflow-y-auto overscroll-contain px-5 py-4">
+              {isSponsored && <p className="mb-2"><SponsoredLabel /></p>}
+              {category && (
+                <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-orange-600">{category}</p>
+              )}
+              <h3 id={titleId} className="break-words text-lg font-bold leading-snug text-gray-900">{articleTitle}</h3>
+              {details && <p className="mt-1 text-sm text-gray-500">{details}</p>}
 
-              {/* Les 3 points TL;DR */}
-              <div className="space-y-2 mb-4">
-                {tldrPoints.map((point, index) => (
-                  <div 
-                    key={index}
-                    className="flex gap-3 p-3 bg-gradient-to-r from-purple-50 to-indigo-50 rounded-lg"
-                  >
-                    <div className="flex-shrink-0 w-6 h-6 bg-purple-600 text-white rounded-full flex items-center justify-center text-xs font-bold">
-                      {index + 1}
+              {lead && (
+                <p className="mt-4 rounded-lg bg-orange-50 p-3 text-base font-medium leading-relaxed text-gray-900">{keepNumbersTogether(lead)}</p>
+              )}
+
+              {isStructured ? (
+                <dl className="mt-2 divide-y divide-gray-100">
+                  {sections.map((section, index) => (
+                    <div key={index} className="py-3">
+                      {section.label && (
+                        <dt className="mb-1 text-sm font-semibold text-orange-600">{section.label}</dt>
+                      )}
+                      {section.sentences.map((sentence, position) => (
+                        <dd key={position} className="mb-1.5 text-[15px] leading-relaxed text-gray-700 last:mb-0">{sentence}</dd>
+                      ))}
                     </div>
-                    <p className="text-sm text-gray-800 leading-relaxed">
-                      {point}
-                    </p>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </dl>
+              ) : (
+                <ul className="mt-2 divide-y divide-gray-100">
+                  {sections.map((section, index) => (
+                    <li key={index} className="grid grid-cols-[auto_1fr] gap-3 py-3 text-[15px] leading-relaxed text-gray-700">
+                      <span className="mt-2 h-2 w-2 rounded-full bg-orange-500" aria-hidden="true" />
+                      <span>{section.sentences[0]}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
 
-              {/* Avantages */}
-              <div className="mb-4 p-3 bg-green-50 rounded-lg">
-                <div className="flex items-center gap-2 text-green-700 text-xs">
-                  <Sparkles className="w-4 h-4" />
-                  <span>Résumé IA • Économisez votre forfait data</span>
-                </div>
-              </div>
-
-              {/* Bouton Lire l'article complet */}
+            <div
+              className="flex-shrink-0 border-t border-gray-200 px-5 pt-3"
+              style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
+            >
               {articleUrl && (
                 <a
                   href={articleUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-full py-3 rounded-xl font-medium text-white transition-all flex items-center justify-center gap-2 bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 shadow-lg hover:shadow-xl"
+                  className="block w-full rounded-xl bg-gradient-to-r from-orange-500 to-red-500 px-4 py-3 text-center font-semibold text-white transition-colors hover:from-orange-600 hover:to-red-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 focus-visible:ring-offset-2"
                 >
-                  <ExternalLink className="w-4 h-4" />
-                  Lire l'article complet
+                  {source && !isSponsored ? `Lire l'article sur ${source}` : "Lire l'article complet"}
+                  <ExternalLink className="ml-2 inline h-4 w-4 align-[-2px]" aria-hidden="true" />
                 </a>
               )}
-
-              <p className="text-xs text-gray-400 text-center mt-3">
-                Cliquez pour accéder à la source originale
+              <p className="mt-2 text-center text-xs text-gray-500">
+                Résumé rédigé par une IA. L'article du média fait foi.
               </p>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </>
   )

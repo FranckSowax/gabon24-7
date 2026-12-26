@@ -840,7 +840,7 @@ app.get('/api/articles/home', async (req, res) => {
     
     const { data, error } = await supabase
       .from('articles')
-      .select('id, title, summary, category, published_at, image_url, source, url, is_premium, view_count, tldr_points, external_id')
+      .select('id, title, summary, category, published_at, image_url, source, url, is_premium, view_count, summary_ai, tldr_points, external_id')
       .eq('is_published', true)
       .gte('published_at', cutoffTime.toISOString())
       .order('published_at', { ascending: false })
@@ -904,6 +904,7 @@ app.get('/api/articles/home', async (req, res) => {
       view_count: article.view_count || 0,
       views: article.view_count || 0,
       viewCount: formatViewCount(article.view_count || 0),
+      summary_ai: article.summary_ai || null,
       tldr_points: article.tldr_points || null,  // TL;DR pré-généré
       is_sponsored: isSponsoredArticle(article)
     }));
@@ -949,7 +950,7 @@ app.get('/api/articles/week', async (req, res) => {
     
     const { data, error } = await supabase
       .from('articles')
-      .select('id, title, summary, category, published_at, image_url, source, url, is_premium, view_count, tldr_points, external_id')
+      .select('id, title, summary, category, published_at, image_url, source, url, is_premium, view_count, summary_ai, tldr_points, external_id')
       .eq('is_published', true)
       .gte('published_at', startWeek.toISOString())
       .lte('published_at', endRecent.toISOString())
@@ -988,6 +989,7 @@ app.get('/api/articles/week', async (req, res) => {
       view_count: article.view_count || 0,
       views: article.view_count || 0,
       viewCount: formatViewCount(article.view_count || 0),
+      summary_ai: article.summary_ai || null,
       tldr_points: article.tldr_points || null,  // TL;DR pré-généré
       is_sponsored: isSponsoredArticle(article)
     }));
@@ -1041,7 +1043,7 @@ app.get("/api/articles/trending", async (req, res) => {
 
     const { data: articles, error } = await supabase
       .from('articles')
-      .select('id, title, summary, category, published_at, image_url, source, url, is_premium, view_count, tldr_points, external_id')
+      .select('id, title, summary, category, published_at, image_url, source, url, is_premium, view_count, summary_ai, tldr_points, external_id')
       .eq('is_published', true)
       .gte('published_at', start.toISOString())
       .order("view_count", { ascending: false, nullsLast: true })
@@ -1097,6 +1099,7 @@ app.get("/api/articles/trending", async (req, res) => {
       view_count: article.view_count || 0,
       viewCount: article.view_count ? `${article.view_count} vues` : "0 vues",
       is_trending: true,
+      summary_ai: article.summary_ai || null,
       tldr_points: article.tldr_points || null,  // TL;DR pré-généré
       is_sponsored: isSponsoredArticle(article)
     }));
@@ -1237,6 +1240,7 @@ app.get('/api/articles/archives', async (req, res) => {
       view_count: article.view_count || 0,
       views: article.view_count || 0,
       viewCount: formatViewCount(article.view_count || 0),
+      summary_ai: article.summary_ai || null,
       tldr_points: article.tldr_points || null,  // TL;DR pré-généré
       is_sponsored: isSponsoredArticle(article)
     }));
@@ -1279,7 +1283,7 @@ app.get('/api/articles', async (req, res) => {
 
     const { data, error } = await supabase
       .from('articles')
-      .select('id, title, summary, category, published_at, image_url, source, url, is_premium, view_count, tldr_points, external_id')
+      .select('id, title, summary, category, published_at, image_url, source, url, is_premium, view_count, summary_ai, tldr_points, external_id')
       .eq('is_published', true)
       .order('published_at', { ascending: false })
       .limit(safeLimit);
@@ -1301,6 +1305,7 @@ app.get('/api/articles', async (req, res) => {
       url: article.url,
       created_at: article.created_at,
       published_at: article.published_at,
+      summary_ai: article.summary_ai || null,
       tldr_points: article.tldr_points || null,  // TL;DR pré-généré
       is_sponsored: isSponsoredArticle(article)
     }));
@@ -1334,7 +1339,7 @@ app.get('/api/articles/:id', async (req, res, next) => {
   try {
     const { data, error } = await supabase
       .from('articles')
-      .select('id, title, summary, category, published_at, image_url, source, url, is_premium, view_count, tldr_points, external_id')
+      .select('id, title, summary, category, published_at, image_url, source, url, is_premium, view_count, summary_ai, tldr_points, external_id')
       .eq('id', id)
       .single();
 
@@ -1353,6 +1358,7 @@ app.get('/api/articles/:id', async (req, res, next) => {
       source: data.source || 'Source inconnue',
       url: data.url,
       published_at: data.published_at,
+      summary_ai: data.summary_ai || null,
       tldr_points: data.tldr_points || null,
       is_sponsored: isSponsoredArticle(data)
     };
@@ -1917,7 +1923,7 @@ app.get('/api/homepage/articles', async (req, res) => {
     // Récupérer les articles des dernières 36h avec jointure RSS feeds
     const { data: articles, error } = await supabaseService.supabase
       .from('articles')
-      .select('id, title, summary, category, published_at, image_url, source, url, is_premium, view_count, tldr_points, external_id')
+      .select('id, title, summary, category, published_at, image_url, source, url, is_premium, view_count, summary_ai, tldr_points, external_id')
       .eq('is_published', true)
       .gte('published_at', thirtySixHoursAgo.toISOString())
       .lte('published_at', now.toISOString())
@@ -1974,6 +1980,7 @@ app.get('/api/homepage/articles', async (req, res) => {
         created_at: article.created_at,
         url: article.url,
         trending: article.is_trending || false,
+        summary_ai: article.summary_ai || null,
         tldr_points: article.tldr_points || null,
         is_sponsored: isSponsoredArticle(article),
         isGovernment: mediaName.includes('Ministère') || mediaName.includes('Présidence') || mediaName.includes('Gouvernement')
