@@ -4,9 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertTriangle, CalendarClock, Copy, ExternalLink, Loader2, Mail, Plus, RefreshCw, Search, Target, Upload, X,
 } from 'lucide-react'
-import { supabase } from '@/lib/supabase'
-
-const API_URL = `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001'}/api/admin/prospects`
+import { adminApi } from '@/lib/admin-api'
 
 interface Prospect {
   id: string
@@ -67,16 +65,7 @@ const toDraft = (p: Prospect | null): Draft => Object.fromEntries(
   FIELDS.map((field) => [field, p ? String(p[field] ?? '') : field === 'statut' ? 'à valider' : ''])
 ) as Draft
 
-async function api(path = '', init: RequestInit = {}) {
-  const { data: { session } } = await supabase.auth.getSession()
-  const res = await fetch(`${API_URL}${path}`, {
-    ...init,
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token ?? ''}` },
-  })
-  const data = await res.json().catch(() => null)
-  if (!res.ok || !data?.success) throw new Error(data?.error || 'Le serveur ne répond pas. Réessayez dans un instant.')
-  return data
-}
+const api = (path = '', init?: RequestInit) => adminApi(`/prospects${path}`, init)
 
 function StatusBadge({ status }: { status: string }) {
   return (

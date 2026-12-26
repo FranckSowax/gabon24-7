@@ -28,7 +28,8 @@ import {
   Loader2,
   ShieldAlert,
   LogOut,
-  Target
+  Target,
+  Radar
 } from 'lucide-react';
 import NotificationBell from '@/components/admin/NotificationBell';
 import { useAuth } from '@/contexts/AuthContext';
@@ -90,6 +91,7 @@ export default function AdminLayout({
     { name: 'WhatsApp', href: '/admin/whatsapp', icon: MessageSquare },
     { name: 'Publicités', href: '/admin/campaigns', icon: Megaphone },
     { name: 'Prospection', href: '/admin/prospection', icon: Target },
+    { name: 'Veille des agents', href: '/admin/veille-agents', icon: Radar },
     { name: 'Vidéos accueil', href: '/admin/hero-videos', icon: Film, badge: 'NEW' },
     { name: 'Formations BCEG', href: '/admin/formations', icon: GraduationCap, badge: 'NEW' },
     { name: 'Sondages', href: '/admin/sondages', icon: BarChart3 },

@@ -12,6 +12,7 @@ import {
 import Link from 'next/link'
 import axios from '@/lib/axios'
 import { supabase } from '@/lib/auth'
+import AgentFollowUp from '@/components/admin/AgentFollowUp'
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001'
 
@@ -306,6 +307,9 @@ export default function AdminDashboard() {
           color="indigo"
         />
       </div>
+
+      {/* Travail des agents : prospection et veille */}
+      <AgentFollowUp />
 
       {/* Section Contenu & RSS */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

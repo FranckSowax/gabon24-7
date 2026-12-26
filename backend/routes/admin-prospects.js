@@ -6,11 +6,10 @@
 const express = require('express');
 const { requireAdmin } = require('../middleware/auth');
 const { supabase } = require('../config/supabase');
-const { STATUTS, cleanProspect, withStatusChange, planImport } = require('../services/prospects');
+const { STATUTS, cleanProspect, withStatusChange } = require('../services/prospects');
+const { TABLE, ImportError, listProspects, importProspects } = require('../services/prospects-store');
 
 const router = express.Router();
-const TABLE = 'ad_prospects';
-const MAX_PROSPECTS = 1000;
 
 router.use(requireAdmin);
 
@@ -28,13 +27,6 @@ function fail(res, error) {
     return res.status(409).json({ success: false, error: 'Cette entreprise est déjà dans la liste.' });
   }
   return res.status(500).json({ success: false, error: 'Le suivi de prospection est indisponible pour le moment.' });
-}
-
-async function listProspects() {
-  const { data, error } = await supabase.from(TABLE).select('*')
-    .order('created_at', { ascending: false }).limit(MAX_PROSPECTS);
-  if (error) throw error;
-  return data || [];
 }
 
 router.get('/', async (req, res) => {
@@ -60,39 +52,10 @@ router.post('/', async (req, res) => {
 });
 
 router.post('/import', async (req, res) => {
-  if (typeof req.body?.csv !== 'string' || !req.body.csv.trim()) {
-    return res.status(400).json({ success: false, error: 'Le fichier est vide.' });
-  }
   try {
-    const existing = await listProspects();
-    let plan;
-    try {
-      plan = planImport(req.body.csv, existing);
-    } catch (error) {
-      return res.status(400).json({ success: false, error: error.message });
-    }
-    if (existing.length + plan.inserts.length > MAX_PROSPECTS) {
-      return res.status(400).json({ success: false, error: `La liste est limitée à ${MAX_PROSPECTS} entreprises.` });
-    }
-
-    if (plan.inserts.length) {
-      // Les lignes n'ont pas toutes les mêmes champs : defaultToNull=false garde les valeurs par défaut.
-      const { error } = await supabase.from(TABLE).insert(plan.inserts, { defaultToNull: false });
-      if (error) throw error;
-    }
-    for (const { id, ...changes } of plan.updates) {
-      const { error } = await supabase.from(TABLE)
-        .update({ ...changes, updated_at: new Date().toISOString() }).eq('id', id);
-      if (error) throw error;
-    }
-    return res.json({
-      success: true,
-      added: plan.inserts.length,
-      completed: plan.updates.length,
-      unchanged: plan.unchanged,
-      warnings: plan.warnings,
-    });
+    return res.json({ success: true, ...await importProspects(req.body?.csv) });
   } catch (error) {
+    if (error instanceof ImportError) return res.status(400).json({ success: false, error: error.message });
     return fail(res, error);
   }
 });
