@@ -9,8 +9,9 @@ export interface LetterheadData {
 
 export interface CvJob { role: string; company: string; place: string; start: string; end: string }
 export interface CvEducation { degree: string; school: string; place: string; year: string }
+export type CvTemplate = 'direction' | 'cabinet' | 'suisse' | 'colonne' | 'parcours' | 'monogramme'
 interface CvIdentity {
-  template: 'moderne' | 'epure'; color: string
+  template: CvTemplate; color: string
   fullName: string; phone: string; email: string; city: string; link: string
   education: CvEducation[]
   languages: { name: string; level: string }[]
@@ -48,6 +49,10 @@ export const deleteWordDocument = async (id: string): Promise<void> => { await r
 export const getWordDocument = <T,>(id: string) => call<T>(`/${id}`)
 export const createWordDocument = <T,>(type: 'letterhead' | 'cv', body: unknown) => call<T>(`/${type}`, 'POST', body)
 export const saveWordDocument = <T,>(id: string, body: unknown) => call<T>(`/${id}`, 'PUT', body)
+
+export type CvField = 'headline' | 'profile' | 'bullets' | 'skills'
+/** Propose une reformulation ; rien n'est enregistré. */
+export const improveCvText = async (id: string, field: CvField, text: string, context: string): Promise<string> => (await request(`/cv/${id}/improve`, 'POST', { field, text, context })).text
 
 export async function downloadWordDocument(id: string, title: string) {
   const res = await fetch(`${API_URL}/api/word-documents/${id}/file`)

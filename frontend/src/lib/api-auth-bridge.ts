@@ -65,6 +65,7 @@ const AUTHENTICATED_GET_PREFIXES = [
   '/api/action-plans',
   '/api/generate-letter',
   '/api/user-contexts',
+  '/api/word-documents',
 ]
 
 function needsToken(rawUrl: string, method: string): boolean {

@@ -144,3 +144,25 @@ it('exige toujours un projet pour le papier à en-tête', async () => {
   expect((await as(request(app).post('/w/letterhead')).send({ data: letter })).status).toBe(400);
   expect(mockConsume).not.toHaveBeenCalled();
 });
+
+it("reformule un champ sans débit, sans l'enregistrer, et seulement pour son auteur", async () => {
+  await as(request(app).post('/w/cv')).send({ data: answers });
+  const before = JSON.stringify(mockDb.project_documents[0].metadata.data);
+  mockConsume.mockClear();
+  mockJson.mockResolvedValue({ texte: '- Tient la caisse.\n• Accueille les clients.' });
+  const ask = (body, id) => as(request(app).post(`/w/cv/${DOC}/improve`), id).send({ field: 'bullets', text: 'caisse, accueil', context: 'Caissier', ...body });
+
+  expect((await ask({})).body).toMatchObject({ success: true, text: 'Tient la caisse.\nAccueille les clients.', left: 39 });
+  expect(JSON.stringify(mockDb.project_documents[0].metadata.data)).toBe(before);
+  expect((await ask({}, AUTRE)).status).toBe(404);
+  expect((await ask({ field: 'fullName' })).status).toBe(400);
+  mockDb.project_documents[0].metadata.improvements = 40;
+  expect((await ask({})).status).toBe(429);
+  expect(mockConsume).not.toHaveBeenCalled();
+});
+
+it('ouvre un CV enregistré avec un ancien modèle', async () => {
+  await as(request(app).post('/w/cv')).send({ data: { ...answers, template: 'moderne' } });
+  mockDb.project_documents[0].metadata.data.template = 'epure';
+  expect((await as(request(app).get(`/w/${DOC}`))).body.document.data.template).toBe('cabinet');
+});
