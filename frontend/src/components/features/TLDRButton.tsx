@@ -74,7 +74,7 @@ export function TLDRButton({
   }, [isOpen])
 
   // Ne pas afficher le bouton si pas de TL;DR pré-généré
-  if (!tldrPoints || tldrPoints.length < 3) {
+  if (!tldrPoints || tldrPoints.length < 2) {
     return null
   }
 

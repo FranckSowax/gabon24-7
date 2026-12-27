@@ -36,13 +36,14 @@ function isGenericCategory(category) {
   return GENERIC_CATEGORIES.has(_normalize(category));
 }
 
+const MIN_TLDR_POINTS = 2;
 const MAX_TLDR_POINTS = 5;
 
-/** TL;DR exploitable (3 à 5 points réels) ou null. */
+/** TL;DR exploitable (2 à 5 points réels) ou null. */
 function cleanTldr(points) {
   if (!Array.isArray(points)) return null;
   const kept = points.filter((point) => typeof point === 'string' && point.trim() && !FILLER_POINT.test(point));
-  return kept.length >= 3 ? kept.slice(0, MAX_TLDR_POINTS) : null;
+  return kept.length >= MIN_TLDR_POINTS ? kept.slice(0, MAX_TLDR_POINTS) : null;
 }
 
 /**

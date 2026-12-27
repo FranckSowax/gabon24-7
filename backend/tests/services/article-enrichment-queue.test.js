@@ -62,9 +62,10 @@ describe('rubrique et TL;DR', () => {
     expect(isGenericCategory('Économie')).toBe(false);
   });
 
-  it('ne garde un TL;DR que s\'il a trois vrais points', () => {
+  it('ne garde un TL;DR que s\'il a au moins deux vrais points', () => {
     expect(cleanTldr(TLDR)).toEqual(TLDR);
-    expect(cleanTldr([TLDR[0], TLDR[1], "Voir l'article complet pour plus de détails"])).toBeNull();
+    expect(cleanTldr([TLDR[0], TLDR[1], "Voir l'article complet pour plus de détails"])).toEqual([TLDR[0], TLDR[1]]);
+    expect(cleanTldr([TLDR[0], "Voir l'article complet pour plus de détails"])).toBeNull();
     expect(cleanTldr([...TLDR, 'Quatrième point.', 'Cinquième point.', 'Sixième point.'])).toHaveLength(5);
     expect(cleanTldr(null)).toBeNull();
     expect(cleanTldr(['a', '', '  '])).toBeNull();
@@ -200,6 +201,18 @@ describe('texte donné à l\'IA', () => {
     expect(pageText).toHaveBeenCalledWith('https://media.example/a');
     expect(prompts[0]).toContain('Texte complet lu sur la page du média.');
     expect(result.tldr_points).toEqual(LABELLED);
+  });
+
+  it('retire les points qui disent seulement que l\'information manque', () => {
+    const missing = [
+      'Les faits : Elle est nommée à un poste, sans que la fonction ne soit précisée dans le texte.',
+      'Les chiffres : Son mandat prend fin le 28 février d\'une année non précisée dans l\'extrait.',
+      'La suite : L\'article disponible ne détaille pas les suites prévues.',
+    ];
+    expect(service.validateTLDRPoints([LABELLED[0], missing[0], LABELLED[1], missing[1], missing[2]])).toEqual([LABELLED[0], LABELLED[1]]);
+    expect(service.validateTLDRPoints([LABELLED[0], ...missing])).toBeNull();
+    const law = ['Les faits : Le texte adopté ne prévoit pas d\'amende.', 'La suite : La peine est fixée dans le texte de loi.'];
+    expect(service.validateTLDRPoints(law)).toEqual(law);
   });
 
   it('garde l\'extrait du flux, sans balises, si la page est illisible', async () => {
