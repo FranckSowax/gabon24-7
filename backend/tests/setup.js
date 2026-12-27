@@ -5,6 +5,7 @@ require('dotenv').config({ path: '.env.test' });
 process.env.NODE_ENV = 'test';
 process.env.SUPABASE_URL = process.env.SUPABASE_URL || 'https://test.supabase.co';
 process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || 'test-key';
+process.env.AI_USAGE_LOG = 'off'; // Pas d'écriture en base pendant les tests
 process.env.JWT_SECRET = 'test-jwt-secret';
 process.env.RESEND_API_KEY = 're_test';
 process.env.RESEND_FROM_EMAIL = 'test@gaboninsight.com';

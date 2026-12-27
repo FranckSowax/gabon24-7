@@ -8,6 +8,7 @@
  * 3 types : 'logo', 'flyer', 'infographic'.
  */
 
+const { recordAiUsage } = require('./ai-usage-log');
 const DEFAULT_IMAGE_MODEL = 'meta/muse-image';
 const getImageModel = (env = process.env) => env.AI_IMAGE_MODEL || DEFAULT_IMAGE_MODEL;
 
@@ -180,6 +181,7 @@ async function generateIllustration(kind, project, docs) {
   } catch (error) {
     throw imageError(`${model} injoignable : ${error.message}`);
   }
+  recordAiUsage({ model, usage: body?.usage, durationMs: Date.now() - t0, error: response.ok ? null : new Error(`HTTP ${response.status}`) });
   if (!response.ok) throw imageError(`${model} HTTP ${response.status} : ${body?.error?.message || 'sans détail'}`);
 
   const b64 = body?.data?.[0]?.b64_json;

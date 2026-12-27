@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import AiCosts from '@/components/admin/AiCosts'
 import { 
   Activity, 
   Server, 
@@ -447,6 +448,8 @@ export default function MonitoringPage() {
           </div>
         </>
       )}
+
+      <AiCosts />
     </div>
   )
 }

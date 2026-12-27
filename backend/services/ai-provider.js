@@ -24,6 +24,7 @@
  */
 
 const OpenAI = require('openai');
+const { recordAiUsage } = require('./ai-usage-log');
 
 const OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1';
 const DEFAULT_OPENROUTER_MODEL = 'z-ai/glm-5.3-flash';
@@ -101,8 +102,38 @@ function createAiClient(options = {}, env = process.env) {
     defaultHeaders: { ...provider.headers, ...(options.defaultHeaders || {}) },
   });
   const create = client.chat.completions.create.bind(client.chat.completions);
-  client.chat.completions.create = (params, requestOptions) => create(adaptChatParams(params, provider), requestOptions);
+  client.chat.completions.create = async (params, requestOptions) => {
+    const adapted = adaptChatParams(params, provider);
+    const startedAt = Date.now();
+    const record = (details) => { recordAiUsage({ model: adapted.model, durationMs: Date.now() - startedAt, ...details }); };
+    try {
+      const result = await create(adapted, requestOptions);
+      if (adapted.stream) return recordStream(result, record);
+      record({ usage: result?.usage });
+      return result;
+    } catch (error) {
+      record({ error });
+      throw error;
+    }
+  };
   return client;
+}
+
+/** En flux, le coût n'arrive qu'avec le dernier morceau. */
+async function* recordStream(stream, record) {
+  let usage;
+  let error;
+  try {
+    for await (const chunk of stream) {
+      if (chunk?.usage) usage = chunk.usage;
+      yield chunk;
+    }
+  } catch (e) {
+    error = e;
+    throw e;
+  } finally {
+    record({ usage, error });
+  }
 }
 
 /**

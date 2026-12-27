@@ -11,6 +11,7 @@
  *   router.post('/x', requireAuth, bill('business_plan', { share: 10 }), handler); // 1/10 du prix
  */
 const pricingService = require('../services/pricing-service');
+const { setAiService } = require('../services/ai-usage-log');
 const { consumeCredits, refundCredits } = require('../services/credit-manager-premium');
 
 /** Prix d'une unité : le tarif du service, ou une fraction arrondie (au moins 1 crédit). */
@@ -25,6 +26,7 @@ async function charge(userId, service, { share = 1, referenceId = null } = {}) {
   if (config.isActive === false) {
     return { ok: false, status: 503, body: { success: false, error: 'Ce service est temporairement désactivé', code: 'SERVICE_DISABLED' } };
   }
+  setAiService(pricingService.SERVICE_KEY_MAPPING[service] || service);
   const cost = await priceOf(service, share);
   if (cost === 0) return { ok: true, cost: 0, refund: async () => true };
 

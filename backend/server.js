@@ -229,6 +229,9 @@ app.use(compression({
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
 
+// Rattache le coût réel de chaque appel d'IA à la requête qui l'a déclenché
+app.use(require('./services/ai-usage-log').trackAiRequest);
+
 // ============================================
 // 🚀 CACHE HEADERS HTTP - Lecture publique
 // ============================================
@@ -4864,57 +4867,19 @@ app.post('/api/generate-article-image', requireAuth, async (req, res) => {
 // ============================================
 
 // Générer un document cadre de projet avec IA
-app.post('/api/projects/generate-framework', requireAuth, async (req, res) => {
+// Débit avant l'appel, remboursé si la création échoue (middleware/bill.js).
+const checkFrameworkRequest = (req, res, next) => {
+  if (!req.body?.formData) return res.status(400).json({ success: false, error: 'formData est requis' });
+  if (!projectFrameworkGenerator) return res.status(503).json({ success: false, error: 'Service de génération de projet non disponible' });
+  return next();
+};
+app.post('/api/projects/generate-framework', requireAuth, checkFrameworkRequest, require('./middleware/bill').bill('project_creation'), async (req, res) => {
   try {
     const { formData } = req.body;
     const userId = req.user.id;
     const userEmail = req.user.email;
 
-    if (!userId || !formData) {
-      return res.status(400).json({
-        success: false,
-        error: 'formData est requis'
-      });
-    }
-
-    if (!projectFrameworkGenerator) {
-      return res.status(503).json({
-        success: false,
-        error: 'Service de génération de projet non disponible'
-      });
-    }
-
     console.log('📝 Génération document cadre pour:', userEmail);
-
-    // Vérifier et déduire les crédits (50 crédits pour création de projet)
-    const FRAMEWORK_CREDITS_COST = 50;
-    try {
-      const { data: creditResult, error: creditError } = await supabase
-        .rpc('consume_credits', {
-          p_user_id: userId,
-          p_amount: FRAMEWORK_CREDITS_COST,
-          p_service_name: 'project_creation',
-          p_description: 'Création de projet avec assistant IA',
-          p_reference_id: null,
-          p_metadata: { form_type: 'framework' }
-        });
-
-      if (creditError || !creditResult?.success) {
-        console.error('❌ Erreur déduction crédits:', creditError || creditResult?.error);
-        return res.status(400).json({
-          success: false,
-          error: creditResult?.error || 'Crédits insuffisants pour créer un projet',
-          credits_required: FRAMEWORK_CREDITS_COST
-        });
-      }
-      console.log(`💰 ${FRAMEWORK_CREDITS_COST} crédits déduits - Solde: ${creditResult.total_balance}`);
-    } catch (creditErr) {
-      console.error('❌ Erreur système crédits:', creditErr);
-      return res.status(500).json({
-        success: false,
-        error: 'Erreur lors de la vérification des crédits'
-      });
-    }
 
     // Générer le document cadre avec IA
     const frameworkResult = await projectFrameworkGenerator.generateProjectFramework(formData);

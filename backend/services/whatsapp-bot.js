@@ -548,4 +548,6 @@ async function handleIncoming(payload) {
   }
 }
 
-module.exports = { handleIncoming, replyFor, getBotEnabled, setBotEnabled };
+// Nomme les appels d'IA du bot dans le relevé des coûts.
+const { withAiService } = require('./ai-usage-log');
+module.exports = { handleIncoming: (...args) => withAiService('bot_whatsapp', () => handleIncoming(...args)), replyFor, getBotEnabled, setBotEnabled };

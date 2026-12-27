@@ -229,6 +229,8 @@ async function sendInteractiveMessage(to, title, summary, originalUrl, opportuni
  * WhatsApp SANS le bloc opportunités (cf. régression du 2026-06-02 où le
  * quota OpenAI bloquait toute la diffusion).
  */
+const { withAiService } = require('./ai-usage-log');
+
 async function generateOpportunities(title, summary) {
   try {
     const geminiService = require('./gemini-service');
@@ -281,7 +283,7 @@ async function sendChannelPost(channelId, article, frontendUrl) {
   const imageUrl = (article.image_urls && article.image_urls.length > 0) ? article.image_urls[0] : null;
 
   // Générer les opportunités business via IA
-  const opportunities = await generateOpportunities(title, summary);
+  const opportunities = await withAiService('idees_whatsapp', () => generateOpportunities(title, summary));
   let opportunitiesBlock = '';
   if (opportunities) {
     opportunitiesBlock = `\n\n💼 *Opportunité Gabon Insight :*\n\n• ${opportunities[0]}\n• ${opportunities[1]}\n• ${opportunities[2]}`;

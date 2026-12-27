@@ -26,6 +26,7 @@ const DEFAULT_PRICING = {
   business_plan: { credits: 80, model: 'gpt-4.1-mini', category: 'business' },
   motivation_letter: { credits: 15, model: 'gemini-2.0-flash', category: 'business' },
   letterhead: { credits: 10, model: null, category: 'business', name: 'Papier à en-tête' },
+  project_creation: { credits: 50, model: 'z-ai/glm-5.3-flash', category: 'business', name: 'Création de projet' },
   cv: { credits: 25, model: 'z-ai/glm-5.3-flash', category: 'business', name: 'CV moderne' },
   actu_resume: { credits: 20, model: 'z-ai/glm-5.3-flash', category: 'content' },
   actu_synthese: { credits: 30, model: 'z-ai/glm-5.3-flash', category: 'content' },

@@ -203,6 +203,23 @@ function getRecommendations(quotaStatus) {
 }
 
 /**
+ * GET /api/ai/admin/usage?days=30
+ * Coût réel facturé par OpenRouter, par service
+ */
+router.get('/admin/usage', async (req, res) => {
+  try {
+    const days = Math.min(90, Math.max(1, parseInt(req.query.days, 10) || 30));
+    const { supabase } = require('../supabase-config');
+    const usage = await require('../services/ai-usage-log').summarizeAiUsage(supabase, days);
+    const rate = Number(process.env.USD_XAF_RATE) || 613;
+    res.json({ success: true, usd_xaf: rate, ...usage });
+  } catch (error) {
+    console.error('Erreur relevé des coûts IA:', error.message);
+    res.status(500).json({ success: false, error: 'Relevé des coûts indisponible' });
+  }
+});
+
+/**
  * GET /api/ai/admin/cache-stats
  * Statistiques du système de cache
  */

@@ -1162,12 +1162,13 @@ Instructions:
 
 Résumé:`;
 
-      const response = await this.openaiService.client.chat.completions.create({
+      const { withAiService } = require('./services/ai-usage-log');
+      const response = await withAiService('phrase_collecte', () => this.openaiService.client.chat.completions.create({
         model: 'gpt-4o-mini', // Modèle plus performant et économique
         messages: [{ role: 'user', content: prompt }],
         max_tokens: 80,
         temperature: 0.2
-      });
+      }));
 
       const summary = response.choices[0]?.message?.content?.trim();
       return summary || this.generateSimpleSummary(title, content);
