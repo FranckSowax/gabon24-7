@@ -158,6 +158,12 @@ export default function YouTubeWidget({ className = '' }: YouTubeWidgetProps) {
             <img
               src={thumbnail}
               onError={() => setBrokenThumbnails((list) => [...list, thumbnail])}
+              onLoad={(event) => {
+                // Vidéo retirée : YouTube renvoie une image grise de 120 px au lieu d'une erreur.
+                if (thumbnail !== FALLBACK_VIDEO.thumbnail && event.currentTarget.naturalWidth <= 120) {
+                  setBrokenThumbnails((list) => [...list, thumbnail])
+                }
+              }}
               alt={latestVideo.title}
               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
             />
