@@ -78,7 +78,7 @@ export default function Page() {
               <article key={plan.slug} className="flex flex-col rounded-xl border border-slate-300 p-6">
                 <h3 className="text-lg font-semibold text-slate-900">{plan.name}</h3>
                 <p className="text-slate-700">{plan.description}</p>
-                <p className="mt-4 text-3xl font-bold text-slate-900">{formatPrice(plan.price_monthly)} <span className="text-base font-normal text-slate-700">par mois</span></p>
+                <p className="mt-4 text-3xl font-bold text-slate-900">{formatPrice(plan.price_monthly)} <span className="mt-1 block text-base font-normal text-slate-700">par mois</span></p>
                 <ul className="mt-5 flex-1 space-y-2.5">{plan.features.map((feature) => <li key={feature} className="flex !flex-nowrap items-start gap-2.5 text-slate-800"><Check className="mt-1 h-4 w-4 flex-shrink-0 text-green-700" aria-hidden="true" />{feature}</li>)}</ul>
                 <Link href={`${START}?plan=${plan.slug}`} className={`${button} mt-6 border border-slate-900 text-slate-900 hover:bg-slate-900 hover:text-white`}>Choisir {plan.name}</Link>
               </article>
