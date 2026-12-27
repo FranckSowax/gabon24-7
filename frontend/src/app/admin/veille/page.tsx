@@ -30,6 +30,7 @@ interface UserAlert {
   name: string;
   keywords: string[];
   categories: string[];
+  other_activity: string | null;
   scope: 'precis' | 'large';
   zone: string | null;
   is_active: boolean;

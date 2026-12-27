@@ -1,8 +1,8 @@
 /**
  * Quels articles concernent une veille ? Fonctions pures, sans base ni réseau.
  *
- * Une veille retient un article si l'un de ses secteurs OU l'un de ses mots-clés
- * correspond, et, quand une zone est choisie, si l'article en parle. Étendue :
+ * Une veille retient un article si l'un de ses secteurs, l'un de ses mots-clés,
+ * son activité libre OU un terme ajouté par l'agent de veille correspond, et, quand une zone est choisie, si l'article en parle. Étendue :
  *   - `precis` : le titre et les mots-clés de l'article ;
  *   - `large`  : aussi le résumé.
  *
@@ -13,25 +13,25 @@
 
 // Une activité = des termes, plus parfois une rubrique entière du site.
 const SECTORS = {
-  agriculture: { label: 'Agriculture, élevage et pêche', categories: ['Agriculture'], terms: ['agriculture', 'agricole', 'agriculteur', 'élevage', 'pêche', 'cacao', 'palmier à huile', 'huile de palme', 'maraîchage', 'sécurité alimentaire', 'agropastoral', 'aquaculture'] },
-  bois: { label: 'Bois et forêt', terms: ['bois', 'forêt', 'forestier', 'forestière', 'okoumé', 'exploitation forestière', 'sciage', 'nkok', 'gsez'] },
-  banque: { label: 'Banque, finance et assurance', terms: ['banque', 'bancaire', 'microfinance', 'assurance', 'crédit', 'beac', 'cobac', 'bourse des valeurs', 'bvmac', 'financement', 'emprunt', 'obligataire', 'mobile money'] },
-  btp: { label: 'BTP, immobilier et routes', terms: ['btp', 'construction', 'chantier', 'immobilier', 'logement', 'route', 'pont', 'bitumage', 'infrastructure', 'travaux publics', 'génie civil', 'cadastre'] },
-  commerce: { label: 'Commerce et consommation', terms: ['commerce', 'commerçant', 'commercial', 'marché central', 'marché mont-bouët', 'importation', 'exportation', 'douane', 'hausse des prix', 'baisse des prix', 'prix des denrées', 'vie chère', 'supermarché', 'grande distribution', 'consommateur', 'contrefaçon'] },
-  marches: { label: 'Marchés publics et appels d’offres', terms: ['appel d offres', 'marché public', 'marchés publics', 'avis d attribution', 'adjudication', 'manifestation d intérêt', 'dgmp', 'commande publique'] },
-  education: { label: 'Éducation et formation', categories: ['Éducation'], terms: ['éducation', 'école', 'université', 'lycée', 'enseignant', 'étudiant', 'formation professionnelle', 'baccalauréat', 'bourse d étude'] },
-  emploi: { label: 'Emploi et entrepreneuriat', terms: ['emploi', 'recrutement', 'chômage', 'entrepreneur', 'entrepreneuriat', 'pme', 'startup', 'start-up', 'cnss', 'licenciement'] },
-  energie: { label: 'Énergie, eau et électricité', categories: ['Énergie'], terms: ['énergie', 'électricité', 'seeg', 'délestage', 'barrage', 'hydroélectrique', 'solaire', 'eau potable', 'centrale thermique'] },
-  environnement: { label: 'Environnement et climat', categories: ['Environnement'], terms: ['protection de l environnement', 'environnemental', 'environnementale', 'climat', 'biodiversité', 'parc national', 'pollution', 'crédit carbone', 'conservation', 'anpn'] },
-  justice: { label: 'Justice, droit et fiscalité', categories: ['Justice'], terms: ['justice', 'tribunal', 'loi', 'ordonnance', 'décret', 'impôt', 'fiscalité', 'fiscal', 'taxe', 'dgi', 'procureur'] },
-  mines: { label: 'Mines', terms: ['mine', 'minier', 'minière', 'manganèse', 'fer de belinga', 'comilog', 'eramet', 'belinga', 'orpaillage', 'mine d or', 'production d or', 'gisement'] },
-  petrole: { label: 'Pétrole et gaz', terms: ['pétrole', 'pétrolier', 'pétrolière', 'hydrocarbure', 'gaz', 'baril', 'sogara', 'assala', 'perenco', 'totalenergies', 'carburant', 'gabon oil company'] },
-  politique: { label: 'Politique et institutions', categories: ['Politique'], terms: ['conseil des ministres', 'assemblée nationale', 'sénat', 'élection', 'gouvernement'] },
-  sante: { label: 'Santé', categories: ['Santé'], terms: ['santé', 'hôpital', 'médecin', 'médicament', 'pharmacie', 'cnamgs', 'vaccination', 'épidémie'] },
-  sport: { label: 'Sport', categories: ['Sport', 'Sports'], terms: ['football', 'panthères', 'championnat', 'fegafoot', 'basket', 'handball'] },
-  numerique: { label: 'Numérique et télécoms', categories: ['Technologie'], terms: ['numérique', 'digital', 'connexion internet', 'haut débit', 'télécoms', 'fibre optique', 'airtel', 'moov', 'arcep', 'aninf', 'cybersécurité', 'intelligence artificielle'] },
-  culture: { label: 'Tourisme, culture et événements', categories: ['Culture'], terms: ['tourisme', 'touristique', 'hôtel', 'hôtellerie', 'festival', 'culture', 'concert', 'cinéma'] },
-  transport: { label: 'Transport et logistique', categories: ['Transport'], terms: ['transport', 'portuaire', 'port d owendo', 'port autonome', 'port en eau profonde', 'aéroport', 'aérien', 'setrag', 'transgabonais', 'chemin de fer', 'ferroviaire', 'logistique', 'fret', 'taxi', 'oprag', 'maritime'] },
+  agriculture: { group: 'Ressources et énergie', label: 'Agriculture, élevage et pêche', categories: ['Agriculture'], terms: ['agriculture', 'agricole', 'agriculteur', 'élevage', 'pêche', 'cacao', 'palmier à huile', 'huile de palme', 'maraîchage', 'sécurité alimentaire', 'agropastoral', 'aquaculture'] },
+  bois: { group: 'Ressources et énergie', label: 'Bois et forêt', terms: ['bois', 'forêt', 'forestier', 'forestière', 'okoumé', 'exploitation forestière', 'sciage', 'nkok', 'gsez'] },
+  banque: { group: 'Économie et entreprises', label: 'Banque, finance et assurance', terms: ['banque', 'bancaire', 'microfinance', 'assurance', 'crédit', 'beac', 'cobac', 'bourse des valeurs', 'bvmac', 'financement', 'emprunt', 'obligataire', 'mobile money'] },
+  btp: { group: 'Économie et entreprises', label: 'BTP, immobilier et routes', terms: ['btp', 'construction', 'chantier', 'immobilier', 'logement', 'route', 'pont', 'bitumage', 'infrastructure', 'travaux publics', 'génie civil', 'cadastre'] },
+  commerce: { group: 'Économie et entreprises', label: 'Commerce et consommation', terms: ['commerce', 'commerçant', 'commercial', 'marché central', 'marché mont-bouët', 'importation', 'exportation', 'douane', 'hausse des prix', 'baisse des prix', 'prix des denrées', 'vie chère', 'supermarché', 'grande distribution', 'consommateur', 'contrefaçon'] },
+  marches: { group: 'Économie et entreprises', label: 'Marchés publics et appels d’offres', terms: ['appel d offres', 'marché public', 'marchés publics', 'avis d attribution', 'adjudication', 'manifestation d intérêt', 'dgmp', 'commande publique'] },
+  education: { group: 'Société et institutions', label: 'Éducation et formation', categories: ['Éducation'], terms: ['éducation', 'école', 'université', 'lycée', 'enseignant', 'étudiant', 'formation professionnelle', 'baccalauréat', 'bourse d étude'] },
+  emploi: { group: 'Économie et entreprises', label: 'Emploi et entrepreneuriat', terms: ['emploi', 'recrutement', 'chômage', 'entrepreneur', 'entrepreneuriat', 'pme', 'startup', 'start-up', 'cnss', 'licenciement'] },
+  energie: { group: 'Ressources et énergie', label: 'Énergie, eau et électricité', categories: ['Énergie'], terms: ['énergie', 'électricité', 'seeg', 'délestage', 'barrage', 'hydroélectrique', 'solaire', 'eau potable', 'centrale thermique'] },
+  environnement: { group: 'Ressources et énergie', label: 'Environnement et climat', categories: ['Environnement'], terms: ['protection de l environnement', 'environnemental', 'environnementale', 'climat', 'biodiversité', 'parc national', 'pollution', 'crédit carbone', 'conservation', 'anpn'] },
+  justice: { group: 'Société et institutions', label: 'Justice, droit et fiscalité', categories: ['Justice'], terms: ['justice', 'tribunal', 'loi', 'ordonnance', 'décret', 'impôt', 'fiscalité', 'fiscal', 'taxe', 'dgi', 'procureur'] },
+  mines: { group: 'Ressources et énergie', label: 'Mines', terms: ['mine', 'minier', 'minière', 'manganèse', 'fer de belinga', 'comilog', 'eramet', 'belinga', 'orpaillage', 'mine d or', 'production d or', 'gisement'] },
+  petrole: { group: 'Ressources et énergie', label: 'Pétrole et gaz', terms: ['pétrole', 'pétrolier', 'pétrolière', 'hydrocarbure', 'gaz', 'baril', 'sogara', 'assala', 'perenco', 'totalenergies', 'carburant', 'gabon oil company'] },
+  politique: { group: 'Société et institutions', label: 'Politique et institutions', categories: ['Politique'], terms: ['conseil des ministres', 'assemblée nationale', 'sénat', 'élection', 'gouvernement'] },
+  sante: { group: 'Société et institutions', label: 'Santé', categories: ['Santé'], terms: ['santé', 'hôpital', 'médecin', 'médicament', 'pharmacie', 'cnamgs', 'vaccination', 'épidémie'] },
+  sport: { group: 'Société et institutions', label: 'Sport', categories: ['Sport', 'Sports'], terms: ['football', 'panthères', 'championnat', 'fegafoot', 'basket', 'handball'] },
+  numerique: { group: 'Économie et entreprises', label: 'Numérique et télécoms', categories: ['Technologie'], terms: ['numérique', 'digital', 'connexion internet', 'haut débit', 'télécoms', 'fibre optique', 'airtel', 'moov', 'arcep', 'aninf', 'cybersécurité', 'intelligence artificielle'] },
+  culture: { group: 'Société et institutions', label: 'Tourisme, culture et événements', categories: ['Culture'], terms: ['tourisme', 'touristique', 'hôtel', 'hôtellerie', 'festival', 'culture', 'concert', 'cinéma'] },
+  transport: { group: 'Économie et entreprises', label: 'Transport et logistique', categories: ['Transport'], terms: ['transport', 'portuaire', 'port d owendo', 'port autonome', 'port en eau profonde', 'aéroport', 'aérien', 'setrag', 'transgabonais', 'chemin de fer', 'ferroviaire', 'logistique', 'fret', 'taxi', 'oprag', 'maritime'] },
 };
 
 const ZONES = {
@@ -80,9 +80,13 @@ function termsOf(list) {
   return prepared.get(key);
 }
 
+/** « Boulangerie et pâtisserie » → [« Boulangerie », « pâtisserie »]. */
+const splitActivity = (text) => String(text || '').split(/[,;/&]|\s(?:et|ou)\s/i).map((part) => part.trim()).filter((part) => part.length > 2);
+
 /**
  * @param {ReturnType<typeof indexArticle>} indexed
- * @param {{keywords?: string[], categories?: string[], scope?: string, zone?: string|null}} alert
+ * @param {{keywords?: string[], categories?: string[], other_activity?: string|null, scope?: string,
+ *   zone?: string|null, agent_terms?: string[], agent_exclusions?: string[]}} alert
  *   `categories` contient les clés de SECTORS.
  * @returns {{matched: string[], score: number}|null}
  */
@@ -99,6 +103,13 @@ function matchArticle(indexed, alert) {
     score = Math.max(score, term && contains(indexed.title, term) ? 100 : term && contains(indexed.head, term) ? 85 : 65);
   };
   for (const [keyword, term] of termsOf(alert.keywords || [])) if (contains(text, term)) add(keyword, term);
+  // Les exclusions de l'agent ne privent jamais le client d'un mot-clé qu'il a choisi lui-même.
+  if (!matched.length && termsOf(alert.agent_exclusions || []).some(([, term]) => contains(indexed.head, term))) return null;
+
+  const activity = [...splitActivity(alert.other_activity), ...(alert.agent_terms || [])];
+  for (const [label, term] of termsOf(activity)) {
+    if (contains(text, term)) { add(alert.other_activity || label, term); break; }
+  }
   for (const key of alert.categories || []) {
     const sector = SECTORS[key];
     if (!sector) continue;
@@ -120,7 +131,7 @@ function dedupeByTitle(articles) {
   });
 }
 
-const listOptions = (source) => Object.entries(source).map(([key, { label }]) => ({ key, label }));
+const listOptions = (source) => Object.entries(source).map(([key, { label, group }]) => ({ key, label, group }));
 
 module.exports = {
   SECTORS, ZONES, SCOPES, normalize, indexArticle, matchArticle, dedupeByTitle,

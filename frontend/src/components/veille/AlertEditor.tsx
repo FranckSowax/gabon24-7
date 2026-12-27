@@ -18,7 +18,7 @@ interface Props {
 export default function AlertEditor({ alert, max, userId, onClose, onSaved }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [value, setValue] = useState<VeilleAlert>(alert
-    ? { name: alert.name, keywords: alert.keywords || [], categories: alert.categories || [], scope: alert.scope, zone: alert.zone }
+    ? { name: alert.name, keywords: alert.keywords || [], categories: alert.categories || [], other_activity: alert.other_activity || null, scope: alert.scope, zone: alert.zone }
     : EMPTY_ALERT)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')

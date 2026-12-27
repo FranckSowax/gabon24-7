@@ -54,12 +54,13 @@ const alertFields = {
   name: z.string().trim().max(200).optional(),
   keywords: z.array(z.string().trim().min(2).max(60)).max(50).optional().default([]),
   categories: z.array(z.enum(Object.keys(SECTORS))).max(Object.keys(SECTORS).length).optional().default([]),
+  other_activity: z.string().trim().max(80).nullable().optional().transform((text) => text || null),
   scope: z.enum(SCOPES).optional().default('large'),
   zone: z.enum(Object.keys(ZONES)).nullable().optional().default(null),
 };
 const unique = (list) => [...new Map(list.map((value) => [value.toLowerCase(), value])).values()];
 const alertSchema = z.object(alertFields)
-  .refine((alert) => alert.keywords.length + alert.categories.length > 0, { error: 'Choisissez au moins une activité ou un mot-clé' })
+  .refine((alert) => alert.keywords.length + alert.categories.length > 0 || Boolean(alert.other_activity), { error: 'Choisissez au moins une activité ou un mot-clé' })
   .transform((alert) => {
     const clean = { ...alert, keywords: unique(alert.keywords), categories: unique(alert.categories) };
     return { ...clean, name: clean.name || defaultName(clean) };
@@ -152,7 +153,8 @@ router.put('/:alertId', requireAlertOwner, async (req, res) => {
     if (!limit.allowed) {
       return res.status(403).json({ success: false, error: limit.message, requiresSubscription: Boolean(limit.requiresSubscription) });
     }
-    return await saveAlert(req, res, parsed.data);
+    // Le client a changé son choix : les critères de l'agent ne valent plus, il les refera.
+    return await saveAlert(req, res, { ...parsed.data, agent_terms: [], agent_exclusions: [], agent_reviewed_at: null });
   } catch (error) {
     console.error('❌ Modification de veille :', error.message);
     return res.status(500).json({ success: false, error: 'Enregistrement impossible pour le moment' });

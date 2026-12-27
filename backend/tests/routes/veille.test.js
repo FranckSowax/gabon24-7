@@ -16,6 +16,7 @@ app.use(express.json());
 app.use('/veille', require('../../routes/veille-subscriptions'));
 app.use('/alerts', require('../../routes/alerts'));
 app.use('/push', require('../../routes/push'));
+app.use('/agent', require('../../routes/agent-veille'));
 const as = (r, id = MOI) => r.set('Authorization', `Bearer t-${id}`);
 const alert = { keywords: ['Comilog'], categories: ['mines'], scope: 'precis', zone: 'haut-ogooue' };
 
@@ -80,4 +81,51 @@ it('rattache l’appareil au compte connecté, et le détache sans compte', asyn
   expect(mockDb.push_subscriptions).toMatchObject([{ user_id: MOI }]);
   await request(app).post('/push/subscribe').send({ subscription });
   expect(mockDb.push_subscriptions).toMatchObject([{ user_id: null }]);
+});
+
+it('redonne l’essai à qui n’a eu que l’ancienne démo WhatsApp', async () => {
+  mockDb.veille_demo_trials = [{ id: 'x', user_id: MOI, email: '11@exemple.ga', whatsapp_number: '+241' }];
+  mockDb.veille_subscriptions = [{ id: 'y', user_id: MOI, status: 'expired', payment_method: 'trial' }];
+  expect((await as(request(app).get('/veille/subscription'))).body.trialAvailable).toBe(true);
+  expect((await as(request(app).post('/veille/trial')).send({ alert: { other_activity: 'Boulangerie et pâtisserie' } })).status).toBe(201);
+  expect(mockDb.user_alerts[0]).toMatchObject({ name: 'Boulangerie et pâtisserie', other_activity: 'Boulangerie et pâtisserie' });
+  expect((await as(request(app).get('/veille/subscription'))).body.trialAvailable).toBe(false);
+});
+
+describe('agent de veille', () => {
+  const KEY = 'v'.repeat(40);
+  const agent = (r) => r.set('X-Agent-Key', KEY);
+  const VEILLE = '33333333-3333-4333-8333-333333333333';
+  const ARTICLE = '44444444-4444-4444-8444-444444444444';
+  beforeEach(() => {
+    process.env.VEILLE_AGENT_KEY = KEY;
+    subscribe();
+    mockDb.user_alerts = [{ id: VEILLE, user_id: MOI, name: 'Boulangerie', is_active: true, keywords: [], categories: [], other_activity: 'Boulangerie', scope: 'large', zone: null, agent_terms: [], agent_exclusions: [], agent_reviewed_at: null }];
+    mockDb.articles = [{ id: ARTICLE, title: 'Le prix de la farine augmente', is_published: true, created_at: new Date().toISOString() }];
+  });
+  it('refuse une autre clé et ne révèle pas le client', async () => {
+    expect((await request(app).get('/agent/veilles').set('X-Agent-Key', 'r'.repeat(40))).status).toBe(401);
+    const { body } = await agent(request(app).get('/agent/veilles?a_traiter=1'));
+    expect(body.veilles).toMatchObject([{ id: VEILLE, activite_libre: 'Boulangerie' }]);
+    expect(JSON.stringify(body)).not.toContain(MOI);
+    delete process.env.VEILLE_AGENT_KEY;
+    expect((await agent(request(app).get('/agent/veilles'))).status).toBe(503);
+  });
+  it('mesure des critères, puis les enregistre ; le client qui change son choix les remet à zéro', async () => {
+    const trial = await agent(request(app).put(`/agent/veilles/${VEILLE}/criteres`)).send({ termes: ['farine'], essai: true });
+    expect(trial.body).toMatchObject({ enregistre: false, articles_7_jours: 1 });
+    expect(mockDb.user_alerts[0].agent_terms).toEqual([]);
+    await agent(request(app).put(`/agent/veilles/${VEILLE}/criteres`)).send({ termes: ['farine'], exclusions: ['recette'] });
+    expect(mockDb.user_alerts[0]).toMatchObject({ agent_terms: ['farine'], agent_exclusions: ['recette'], agent_reviewed_at: expect.any(String) });
+    await as(request(app).put(`/alerts/${VEILLE}`)).send({ other_activity: 'Pharmacie' });
+    expect(mockDb.user_alerts[0]).toMatchObject({ agent_terms: [], agent_reviewed_at: null });
+  });
+  it('annonce un article une seule fois, avec un texte fixé par le serveur', async () => {
+    const send = () => agent(request(app).post(`/agent/veilles/${VEILLE}/articles`)).send({ articles: [ARTICLE], message: 'texte de l’agent' });
+    expect((await send()).body).toMatchObject({ retenus: 1 });
+    expect((await send()).body).toMatchObject({ retenus: 0, ignores: 1 });
+    expect(mockDb.notifications).toMatchObject([{ title: 'Alerte Gabon Insight', message: 'Le prix de la farine augmente' }]);
+    mockDb.veille_subscriptions = [];
+    expect((await send()).status).toBe(404);
+  });
 });

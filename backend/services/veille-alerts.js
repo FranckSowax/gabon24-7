@@ -27,6 +27,8 @@ const RECAP_HOUR = 7;
 const RECAP_MAX_ARTICLES = 30;
 const ARTICLE_COLUMNS = 'id, title, summary, summary_ai, category, keywords, source, media_name, published_at, created_at';
 
+const ALERT_COLUMNS = 'id, user_id, name, keywords, categories, other_activity, scope, zone, agent_terms, agent_exclusions, agent_reviewed_at, created_at';
+
 function check({ data, error }) {
   if (error) throw new Error(error.message);
   return data || [];
@@ -69,6 +71,18 @@ function buildPush(articles) {
   return [toNotification(articles[articles.length - 1], articles.length - 1)];
 }
 
+/** Prévient un client : notification sur ses appareils et cloche du site. Vrai si un appareil l'a reçue. */
+async function announce({ supabase, userId, articles, sendToUser = push.sendToUser }) {
+  const notifications = buildPush(articles);
+  const result = await sendToUser({ supabase, userId, notifications });
+  // Cloche du site : même contenu, pour qui n'a pas activé les notifications.
+  check(await supabase.from('notifications').insert(notifications.map(({ title, body, url }) => ({
+    user_id: userId, type: 'alert_match', category: 'veille', priority: 'normal',
+    title, message: body, action_url: url, action_label: 'Lire',
+  }))).select('id'));
+  return result.sent > 0;
+}
+
 let running = false;
 async function processAlerts({ supabase = defaultSupabase, now = new Date(), sendToUser = push.sendToUser } = {}) {
   if (running) return { skipped: 'passage précédent en cours' };
@@ -78,7 +92,7 @@ async function processAlerts({ supabase = defaultSupabase, now = new Date(), sen
     const userIds = await activeSubscriberIds({ supabase, now });
     if (!userIds.length) return stats;
     const alerts = check(await supabase.from('user_alerts')
-      .select('id, user_id, name, keywords, categories, scope, zone, created_at').eq('is_active', true).in('user_id', userIds));
+      .select(ALERT_COLUMNS).eq('is_active', true).in('user_id', userIds));
     if (!alerts.length) return stats;
     stats.alerts = alerts.length;
 
@@ -111,15 +125,8 @@ async function processAlerts({ supabase = defaultSupabase, now = new Date(), sen
 
     for (const [userId, found] of fresh) {
       const list = [...found.values()].sort((a, b) => a.created_at.localeCompare(b.created_at));
-      const notifications = buildPush(list);
       try {
-        const result = await sendToUser({ supabase, userId, notifications });
-        if (result.sent) stats.notified += 1;
-        // Cloche du site : même contenu, pour qui n'a pas activé les notifications.
-        check(await supabase.from('notifications').insert(notifications.map(({ title, body, url }) => ({
-          user_id: userId, type: 'alert_match', category: 'veille', priority: 'normal',
-          title, message: body, action_url: url, action_label: 'Lire',
-        }))).select('id'));
+        if (await announce({ supabase, userId, articles: list, sendToUser })) stats.notified += 1;
       } catch (error) {
         console.error('❌ Veille, notification :', error.message);
       }
@@ -243,12 +250,12 @@ async function sendMorningRecaps({ supabase = defaultSupabase, now = new Date(),
 }
 
 /** Nom par défaut d'une veille, à partir de ce qu'elle suit. */
-function defaultName({ keywords = [], categories = [] }) {
-  const parts = [...categories.map((key) => SECTORS[key]?.label).filter(Boolean), ...keywords];
+function defaultName({ keywords = [], categories = [], other_activity: other }) {
+  const parts = [...categories.map((key) => SECTORS[key]?.label), other, ...keywords].filter(Boolean);
   return (parts.slice(0, 3).join(', ') + (parts.length > 3 ? '…' : '')).slice(0, 200) || 'Ma veille';
 }
 
 module.exports = {
   processAlerts, preview, sendMorningRecaps, buildPush, buildRecapEmail,
-  activeSubscriberIds, usersWithRunningAlerts, defaultName, PUSH_TITLE,
+  activeSubscriberIds, usersWithRunningAlerts, defaultName, announce, PUSH_TITLE, ALERT_COLUMNS,
 };

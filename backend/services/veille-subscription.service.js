@@ -115,18 +115,28 @@ async function enforceAlertLimits(userId, alert, { isNew = true } = {}) {
 }
 
 /**
+ * Un compte a-t-il encore droit à l'essai ? Les démos de l'ancien service, qui
+ * passaient par WhatsApp, ne comptent pas.
+ */
+async function isTrialAvailable(userId, email) {
+  const count = (table) => supabase.from(table).select('id', { count: 'exact', head: true });
+  const results = await Promise.all([
+    count('veille_demo_trials').eq('user_id', userId).is('whatsapp_number', null),
+    count('veille_demo_trials').eq('email', String(email).trim().toLowerCase()).is('whatsapp_number', null),
+    count('veille_subscriptions').eq('user_id', userId).eq('payment_method', 'ebilling'),
+  ]);
+  const failed = results.find((result) => result.error);
+  if (failed) throw new Error(failed.error.message);
+  return results.every((result) => !result.count);
+}
+
+/**
  * Essai gratuit de 24 h, une seule fois par compte.
  * @returns {Promise<{ success: boolean, trialEnd?: string, code?: string }>}
  */
 async function startTrial({ userId, email, alert }) {
   const address = String(email).trim().toLowerCase();
-  const [{ count: trials, error: e1 }, { count: subscriptions, error: e2 }, { count: sameEmail, error: e3 }] = await Promise.all([
-    supabase.from('veille_demo_trials').select('id', { count: 'exact', head: true }).eq('user_id', userId),
-    supabase.from('veille_subscriptions').select('id', { count: 'exact', head: true }).eq('user_id', userId),
-    supabase.from('veille_demo_trials').select('id', { count: 'exact', head: true }).eq('email', address),
-  ]);
-  if (e1 || e2 || e3) throw new Error((e1 || e2 || e3).message);
-  if (trials || subscriptions || sameEmail) return { success: false, code: 'already_used' };
+  if (!await isTrialAvailable(userId, address)) return { success: false, code: 'already_used' };
 
   const { data: plan, error: planError } = await supabase.from('veille_plans').select('id').eq('slug', 'particulier').single();
   if (planError) throw new Error(planError.message);
@@ -187,4 +197,5 @@ module.exports = {
   enforceAlertLimits,
   startTrial,
   expireTrials,
+  isTrialAvailable,
 };

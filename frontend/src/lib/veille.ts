@@ -7,17 +7,19 @@ export interface VeilleAlert {
   keywords: string[]
   /** Clés d'activité fournies par /api/veille/options */
   categories: string[]
+  /** Activité écrite par le client (« Autre ») */
+  other_activity: string | null
   /** precis : titre et mots-clés de l'article ; large : résumé compris */
   scope: 'precis' | 'large'
   zone: string | null
 }
-export interface SavedAlert extends VeilleAlert { id: string; name: string; is_active: boolean }
+export interface SavedAlert extends VeilleAlert { id: string; name: string; is_active: boolean; /** Termes ajoutés par l'agent de veille */ agent_terms?: string[] }
 export interface VeillePlan { slug: string; name: string; description: string; price_monthly: number; max_alerts: number; max_keywords_per_alert: number; features: string[] }
-interface Option { key: string; label: string }
+interface Option { key: string; label: string; group?: string }
 export interface VeilleOptions { sectors: Option[]; zones: Option[] }
 
-export const EMPTY_ALERT: VeilleAlert = { keywords: [], categories: [], scope: 'large', zone: null }
-export const isChosen = (alert: VeilleAlert) => alert.keywords.length + alert.categories.length > 0
+export const EMPTY_ALERT: VeilleAlert = { keywords: [], categories: [], other_activity: null, scope: 'large', zone: null }
+export const isChosen = (alert: VeilleAlert) => alert.keywords.length + alert.categories.length > 0 || (alert.other_activity || '').trim().length > 2
 
 /** Appelle le serveur (jeton ajouté par api-auth-bridge) ; lève une erreur lisible par le client. */
 export async function veilleApi<T = Record<string, unknown>>(path: string, method = 'GET', body?: unknown, signal?: AbortSignal): Promise<T> {

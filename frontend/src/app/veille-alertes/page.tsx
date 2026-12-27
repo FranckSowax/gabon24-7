@@ -1,12 +1,13 @@
 'use client'
 
 /** Présentation de la veille : notifications dans l'application et e-mail du matin. */
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { Check } from 'lucide-react'
 import VeilleShell from '@/components/veille/VeilleShell'
 import { useAuth } from '@/contexts/AuthContext'
-import { formatPrice, useVeillePlans } from '@/lib/veille'
+import { formatPrice, useVeillePlans, veilleApi } from '@/lib/veille'
 
 const START = '/veille-alertes/subscribe'
 const button = 'inline-flex items-center justify-center rounded-lg px-6 py-3.5 font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-700 focus-visible:ring-offset-2'
@@ -26,6 +27,16 @@ const FAQ = [
 export default function Page() {
   const { user } = useAuth()
   const plans = useVeillePlans()
+  const [access, setAccess] = useState<{ subscribed: boolean; trialAvailable: boolean } | null>(null)
+  const userId = user?.id
+  useEffect(() => {
+    setAccess(null)
+    if (!userId) return
+    const controller = new AbortController()
+    veilleApi<unknown>('/api/veille/subscription', 'GET', undefined, controller.signal).then((data) => setAccess(data as typeof access)).catch(() => {})
+    return () => controller.abort()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId])
   return (
     <VeilleShell>
       <section className="border-b border-slate-200 bg-slate-50">
@@ -34,8 +45,11 @@ export default function Page() {
             <h1 className="text-3xl font-bold leading-tight tracking-tight text-slate-900 sm:text-5xl">L’actualité de votre secteur, dès sa parution</h1>
             <p className="mt-4 max-w-xl text-slate-700 sm:text-lg">Dites-nous votre activité ou vos mots-clés. L’application vous prévient quand un article vous concerne, et un e-mail les rassemble chaque matin.</p>
             <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-3">
-              <Link href={START} className={`${button} bg-orange-700 text-white hover:bg-orange-800`}>Essayer 24 heures</Link>
-              {user && <Link href="/veille" className="font-semibold text-orange-800 underline underline-offset-4">Ouvrir ma veille</Link>}
+              {access?.subscribed
+                ? <Link href="/veille" className={`${button} bg-orange-700 text-white hover:bg-orange-800`}>Ouvrir ma veille</Link>
+                : access && !access.trialAvailable
+                  ? <Link href={`${START}?plan=particulier`} className={`${button} bg-orange-700 text-white hover:bg-orange-800`}>Reprendre ma veille</Link>
+                  : <Link href={START} className={`${button} bg-orange-700 text-white hover:bg-orange-800`}>Essayer 24 heures</Link>}
             </div>
           </div>
           <div aria-hidden="true" className="rounded-2xl bg-slate-900 p-4 sm:p-6">

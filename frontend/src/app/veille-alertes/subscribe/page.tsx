@@ -84,6 +84,8 @@ function Subscribe() {
       <Step number={2} title="Choisissez vos articles"><AlertFields value={alert} onChange={change} max={max} /></Step>
       <Step number={3} title="Démarrez">
         {!isChosen(alert) && <p className="mb-5 text-slate-700">Choisissez d’abord au moins une activité ou un mot-clé.</p>}
+        {status && !status.trialAvailable && !renewing && <p className="mb-5 rounded-lg bg-slate-100 p-4 text-slate-800">Vous avez déjà utilisé votre essai gratuit. Choisissez une offre pour reprendre votre veille.</p>}
+        {status?.subscription?.status === 'trial' && <p className="mb-5 rounded-lg bg-slate-100 p-4 text-slate-800">Votre essai est en cours. <Link href="/veille" className="font-semibold text-orange-800 underline underline-offset-4">Ouvrir ma veille</Link></p>}
         <fieldset className="space-y-3">
           <legend className="sr-only">Offre</legend>
           {offers.map((item) => (

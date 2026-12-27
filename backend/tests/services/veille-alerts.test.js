@@ -59,6 +59,13 @@ describe('choix des articles', () => {
     expect(match({ title: 'Santé : un hôpital à Oyem' }, { categories: ['sante'], zone: 'woleu-ntem' })).not.toBeNull();
     expect(match({ title: 'Santé : un hôpital à Mouila' }, { categories: ['sante'], zone: 'woleu-ntem' })).toBeNull();
   });
+  it('suit une activité libre et les critères de l’agent, sans écarter un mot-clé du client', () => {
+    expect(match({ title: 'Une pâtisserie ouvre à Oyem' }, { other_activity: 'Boulangerie et pâtisserie' })).not.toBeNull();
+    expect(match({ title: 'La farine manque' }, { other_activity: 'Boulangerie', agent_terms: ['farine'] }).matched).toEqual(['Boulangerie']);
+    const football = { title: 'Football : la SEEG battue' };
+    expect(match(football, { categories: ['energie'], agent_exclusions: ['football'] })).toBeNull();
+    expect(match(football, { keywords: ['seeg'], agent_exclusions: ['football'] })).not.toBeNull();
+  });
   it('garde un seul article par titre', () => {
     expect(dedupeByTitle([article(), article({ id: 'a2', title: 'TITRE !' })]).map((a) => a.id)).toEqual(['a1']);
   });

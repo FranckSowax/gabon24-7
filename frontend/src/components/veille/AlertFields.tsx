@@ -2,7 +2,10 @@
 
 /** Ce que suit une veille : activités, mots-clés, étendue et zone, avec le volume d'articles attendu. */
 import { useEffect, useId, useState } from 'react'
-import { Check, Plus, X } from 'lucide-react'
+import {
+  Banknote, Check, Cpu, Droplets, FileText, GraduationCap, HardHat, HeartPulse, Landmark, Leaf, LucideIcon, Palette, Gem, Plus,
+  Scale, ShoppingBasket, Sprout, TreePine, Trophy, Truck, Users, X, Zap,
+} from 'lucide-react'
 import { isChosen, useVeilleOptions, VeilleAlert, veilleApi } from '@/lib/veille'
 
 interface Preview { count: number; perDay: number; samples: { id: string; title: string; media: string | null }[] }
@@ -12,12 +15,20 @@ const SCOPES = [
   { key: 'precis', title: 'Précis', text: 'Le sujet est dans le titre ou les mots-clés de l’article.' },
   { key: 'large', title: 'Large', text: 'Le sujet est aussi cherché dans le résumé. Vous recevez plus d’articles.' },
 ] as const
-const chip = 'inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-700 focus-visible:ring-offset-2'
+const ICONS: Record<string, LucideIcon> = {
+  agriculture: Sprout, bois: TreePine, banque: Banknote, btp: HardHat, commerce: ShoppingBasket, marches: FileText, education: GraduationCap,
+  emploi: Users, energie: Zap, environnement: Leaf, justice: Scale, mines: Gem, petrole: Droplets, politique: Landmark, sante: HeartPulse,
+  sport: Trophy, numerique: Cpu, culture: Palette, transport: Truck,
+}
+const card = 'flex !flex-nowrap items-center gap-3 rounded-lg border px-3.5 py-3 text-left text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-700 focus-visible:ring-offset-2'
+const cardState = (on: boolean) => on ? 'border-orange-700 bg-orange-50 font-semibold text-slate-900 ring-1 ring-orange-700' : 'border-slate-300 bg-white text-slate-800 hover:border-slate-500 disabled:opacity-40'
 
 export default function AlertFields({ value, onChange, max }: Props) {
   const options = useVeilleOptions()
   const id = useId()
   const [keyword, setKeyword] = useState('')
+  const [otherOpen, setOtherOpen] = useState(false)
+  const other = otherOpen || value.other_activity !== null
   const [preview, setPreview] = useState<Preview | null>(null)
   const sectorsFull = max !== -1 && value.categories.length >= max
   const keywordsFull = max !== -1 && value.keywords.length >= max
@@ -30,7 +41,7 @@ export default function AlertFields({ value, onChange, max }: Props) {
     setKeyword('')
   }
 
-  const query = isChosen(value) ? JSON.stringify({ keywords: value.keywords, categories: value.categories, scope: value.scope, zone: value.zone }) : ''
+  const query = isChosen(value) ? JSON.stringify({ keywords: value.keywords, categories: value.categories, other_activity: value.other_activity, scope: value.scope, zone: value.zone }) : ''
   useEffect(() => {
     setPreview(null)
     if (!query) return
@@ -45,18 +56,45 @@ export default function AlertFields({ value, onChange, max }: Props) {
   return (
     <div className="space-y-7">
       <fieldset>
-        <legend className="font-semibold text-slate-900">Votre activité{limit}</legend>
-        <div className="mt-3 flex flex-wrap gap-2">
-          {options.sectors.map(({ key, label }) => {
-            const on = value.categories.includes(key)
-            return (
-              <button key={key} type="button" aria-pressed={on} disabled={!on && sectorsFull}
-                onClick={() => onChange({ ...value, categories: on ? value.categories.filter((item) => item !== key) : [...value.categories, key] })}
-                className={`${chip} ${on ? 'border-orange-700 bg-orange-700 text-white' : 'border-slate-300 bg-white text-slate-800 hover:border-slate-500 disabled:opacity-40'}`}>
-                {on && <Check className="h-4 w-4" aria-hidden="true" />}{label}
-              </button>
-            )
-          })}
+        <legend className="font-semibold text-slate-900">Votre activité</legend>
+        <p className="mt-1 text-sm text-slate-700" aria-live="polite">
+          {max === -1 ? 'Choisissez-en autant que vous voulez.' : `${value.categories.length} sur ${max} choisie${value.categories.length > 1 ? 's' : ''}.`}
+        </p>
+        {Array.from(new Set(options.sectors.map((item) => item.group || ''))).map((group) => (
+          <div key={group} className="mt-5">
+            {group && <h3 className="text-sm font-medium text-slate-700">{group}</h3>}
+            <div className="mt-2 grid gap-2 sm:grid-cols-2">
+              {options.sectors.filter((item) => (item.group || '') === group).map(({ key, label }) => {
+                const on = value.categories.includes(key)
+                const Icon = ICONS[key] || FileText
+                return (
+                  <button key={key} type="button" aria-pressed={on} disabled={!on && sectorsFull}
+                    onClick={() => onChange({ ...value, categories: on ? value.categories.filter((item) => item !== key) : [...value.categories, key] })}
+                    className={`${card} ${cardState(on)}`}>
+                    <Icon className={`h-5 w-5 flex-shrink-0 ${on ? 'text-orange-700' : 'text-slate-600'}`} aria-hidden="true" />
+                    <span className="min-w-0 flex-1">{label}</span>
+                    {on && <Check className="h-4 w-4 flex-shrink-0 text-orange-700" aria-hidden="true" />}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        ))}
+        <div className={`mt-5 rounded-lg border ${other ? 'border-orange-700 bg-orange-50 ring-1 ring-orange-700' : 'border-slate-300'}`}>
+          <button type="button" aria-expanded={other}
+            onClick={() => { if (other) { setOtherOpen(false); onChange({ ...value, other_activity: null }) } else setOtherOpen(true) }}
+            className="flex w-full !flex-nowrap items-center gap-3 rounded-lg px-3.5 py-3 text-left text-sm text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-700">
+            {other ? <Check className="h-5 w-5 flex-shrink-0 text-orange-700" aria-hidden="true" /> : <Plus className="h-5 w-5 flex-shrink-0 text-slate-600" aria-hidden="true" />}
+            <span className={other ? 'font-semibold' : ''}>Autre activité</span>
+          </button>
+          {other && (
+            <div className="px-3.5 pb-4">
+              <label htmlFor={`${id}-autre`} className="text-sm text-slate-800">Décrivez-la en quelques mots</label>
+              <input id={`${id}-autre`} autoFocus={!value.other_activity} value={value.other_activity || ''} maxLength={80} placeholder="Exemple : boulangerie et pâtisserie"
+                onChange={(e) => { setOtherOpen(true); onChange({ ...value, other_activity: e.target.value || null }) }}
+                className="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-base text-slate-900 focus:border-orange-700 focus:outline-none focus:ring-1 focus:ring-orange-700" />
+            </div>
+          )}
         </div>
       </fieldset>
 

@@ -28,6 +28,7 @@ export default function VeillePage() {
   const [filter, setFilter] = useState('')
   const [ready, setReady] = useState(false)
   const [error, setError] = useState('')
+  const [closed, setClosed] = useState<{ trialAvailable: boolean } | null>(null)
   const [editing, setEditing] = useState<SavedAlert | 'new' | null>(null)
 
   const load = useCallback(async () => {
@@ -42,13 +43,13 @@ export default function VeillePage() {
   const start = useCallback(async () => {
     setError('')
     try {
-      const state = await veilleApi<{ subscription: Subscription | null }>('/api/veille/subscription')
-      if (!state.subscription) return router.replace('/veille-alertes')
+      const state = await veilleApi<{ subscription: Subscription | null; trialAvailable: boolean }>('/api/veille/subscription')
+      if (!state.subscription) return setClosed({ trialAvailable: state.trialAvailable })
       setSubscription(state.subscription)
       await load()
       setReady(true)
     } catch (e) { setError((e as Error).message) }
-  }, [load, router])
+  }, [load])
   useEffect(() => {
     if (loading) return
     if (!userId) router.replace('/auth/signin?redirectTo=/veille')
@@ -62,6 +63,17 @@ export default function VeillePage() {
     catch (e) { setError((e as Error).message) }
   }
 
+  if (closed) {
+    return (
+      <VeilleShell>
+        <div className="mx-auto max-w-xl px-4 py-16 sm:px-6">
+          <h1 className="text-3xl font-bold tracking-tight text-slate-900">Ma veille</h1>
+          <p className="mt-3 text-slate-700">{closed.trialAvailable ? 'Vous n’avez pas encore de veille. Choisissez vos articles et essayez 24 heures, sans paiement.' : 'Votre veille est terminée. Choisissez une offre pour recevoir à nouveau vos articles.'}</p>
+          <Link href={`/veille-alertes/subscribe${closed.trialAvailable ? '' : '?plan=particulier'}`} className="mt-6 inline-flex rounded-lg bg-orange-700 px-6 py-3.5 font-semibold text-white hover:bg-orange-800">{closed.trialAvailable ? 'Créer ma veille' : 'Voir les offres'}</Link>
+        </div>
+      </VeilleShell>
+    )
+  }
   if (!ready || !subscription) {
     return (
       <VeilleShell>
@@ -102,7 +114,8 @@ export default function VeillePage() {
               <li key={alert.id} className="flex !flex-nowrap items-start justify-between gap-3 py-4">
                 <div className="min-w-0">
                   <p className="font-semibold text-slate-900">{alert.name}{!alert.is_active && <span className="ml-2 font-normal text-slate-600">(en pause)</span>}</p>
-                  <p className="mt-1 text-sm text-slate-700">{[...alert.categories.map((key) => sectorLabel(options, key)), ...alert.keywords].join(', ')}</p>
+                  <p className="mt-1 text-sm text-slate-700">{[...alert.categories.map((key) => sectorLabel(options, key)), alert.other_activity, ...alert.keywords].filter(Boolean).join(', ')}</p>
+                  {Boolean(alert.agent_terms?.length) && <p className="mt-0.5 text-sm text-slate-600">Recherche élargie à : {alert.agent_terms?.slice(0, 8).join(', ')}{(alert.agent_terms?.length || 0) > 8 && '…'}</p>}
                   <p className="mt-0.5 text-sm text-slate-600">{zoneLabel(options, alert.zone)}, étendue {alert.scope === 'precis' ? 'précise' : 'large'}</p>
                 </div>
                 <div className="flex flex-shrink-0 !flex-nowrap">

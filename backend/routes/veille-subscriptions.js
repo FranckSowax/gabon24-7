@@ -66,15 +66,14 @@ router.post('/recap/unsubscribe', handle(idSchema, async (req, res, { id }) => {
 
 // ---------- Compte ----------
 router.get('/subscription', requireAuth, handle(null, async (req, res) => {
-  const [subscription, devices, trials, past] = await Promise.all([
+  const [subscription, devices, trialAvailable] = await Promise.all([
     veilleService.checkSubscriptionStatus(req.user.id),
     supabase.from('push_subscriptions').select('id', { count: 'exact', head: true }).eq('user_id', req.user.id),
-    supabase.from('veille_demo_trials').select('id', { count: 'exact', head: true }).eq('user_id', req.user.id),
-    supabase.from('veille_subscriptions').select('id', { count: 'exact', head: true }).eq('user_id', req.user.id),
+    veilleService.isTrialAvailable(req.user.id, req.user.email),
   ]);
   res.json({
     success: true, subscription, subscribed: subscription !== null,
-    devices: ok(devices), trialAvailable: ok(trials) + ok(past) === 0,
+    devices: ok(devices), trialAvailable,
   });
 }));
 
