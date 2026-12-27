@@ -87,6 +87,7 @@ export default function VeillePage() {
 
   const plan = subscription.veille_plans
   const trial = subscription.status === 'trial'
+  const included = subscription.status === 'included'
   const canAdd = plan.max_alerts === -1 || alerts.length < plan.max_alerts
   const shown = filter ? matches.filter((match) => match.alert_name === filter) : matches
 
@@ -96,8 +97,8 @@ export default function VeillePage() {
         <header>
           <h1 className="text-3xl font-bold tracking-tight text-slate-900">Ma veille</h1>
           <p className="mt-2 text-slate-700">
-            {trial ? 'Essai gratuit' : `Offre ${plan.name}`}, jusqu’au {formatDate(subscription.current_period_end)}.{' '}
-            <Link href={`/veille-alertes/subscribe?plan=${trial ? 'particulier' : plan.slug}`} className="font-semibold text-orange-800 underline underline-offset-4">{trial ? 'S’abonner' : 'Prolonger'}</Link>
+            {trial ? 'Essai gratuit' : included ? 'Comprise dans votre abonnement Professionnel' : `Offre ${plan.name}`}, jusqu’au {formatDate(subscription.current_period_end)}.{' '}
+            <Link href={included ? '/veille-alertes#tarifs' : `/veille-alertes/subscribe?plan=${trial ? 'particulier' : plan.slug}`} className="font-semibold text-orange-800 underline underline-offset-4">{trial ? 'S’abonner' : included ? 'Suivre plus de sujets' : 'Prolonger'}</Link>
           </p>
         </header>
 

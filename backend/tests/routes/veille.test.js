@@ -7,6 +7,8 @@ const mockDb = {};
 jest.mock('../../supabase-config', () => ({ supabase: require('../helpers/mini-supabase').createMiniSupabase(mockDb) }));
 const mockPay = jest.fn();
 jest.mock('../../services/ebilling-payment.service', () => ({ initiatePayment: (...a) => mockPay(...a), generateReference: () => 'REF' }));
+const mockMail = jest.fn();
+jest.mock('../../services/mailer', () => ({ ...jest.requireActual('../../services/mailer'), send: (...a) => mockMail(...a) }));
 jest.mock('../../middleware/rate-limiter', () => ({ veilleTrialLimiter: (req, res, next) => next() }));
 
 const MOI = '11111111-1111-4111-8111-111111111111';
@@ -133,4 +135,37 @@ describe('agent de veille', () => {
     mockDb.veille_subscriptions = [];
     expect((await send()).status).toBe(404);
   });
+});
+
+describe('veille comprise dans l’abonnement Professionnel', () => {
+  const { activeSubscriberIds } = require('../../services/veille-alerts');
+  const professionnel = (row = {}) => {
+    mockDb.subscription_plans = [{ id: 'pro', slug: 'pro' }, { id: 'prem', slug: 'discovery' }];
+    mockDb.subscriptions = [{ id: 'a', user_id: MOI, plan_id: 'pro', status: 'active', current_period_end: '2099-01-01T00:00:00Z', ...row }];
+  };
+  const etat = async () => (await as(request(app).get('/veille/subscription'))).body;
+  it('ouvre l’offre Essentiel sans paiement et inscrit au récapitulatif', async () => {
+    professionnel();
+    expect(await etat()).toMatchObject({ subscribed: true, subscription: { status: 'included', veille_plans: { slug: 'particulier' } } });
+    expect(await activeSubscriberIds()).toEqual([MOI]);
+    expect((await as(request(app).post('/alerts/create')).send(alert)).status).toBe(201);
+    expect(mockDb.veille_recap_recipients).toMatchObject([{ user_id: MOI, email: '11@exemple.ga' }]);
+    await as(request(app).post('/alerts/create')).send(alert);
+    expect((await as(request(app).post('/alerts/create')).send(alert)).status).toBe(403);
+  });
+  it.each([[{ current_period_end: '2020-01-01T00:00:00Z' }], [{ status: 'cancelled' }], [{ plan_id: 'prem' }], [{ user_id: AUTRE }]])('ne l’ouvre pas pour %j', async (row) => {
+    professionnel(row);
+    expect((await etat()).subscribed).toBe(false);
+  });
+  it('garde l’offre veille payée si le client en a une', async () => {
+    professionnel(); subscribe();
+    expect((await etat()).subscription.status).toBe('active');
+  });
+});
+it('envoie l’e-mail d’essai à l’adresse du compte seulement', async () => {
+  mockMail.mockResolvedValueOnce({ id: '1' }).mockRejectedValueOnce(new Error('Resend 403'));
+  expect((await as(request(app).post('/veille/test-email')).send({ email: 'autre@exemple.ga' })).status).toBe(200);
+  expect(mockMail.mock.calls[0][0].to).toBe('11@exemple.ga');
+  expect((await as(request(app).post('/veille/test-email'))).status).toBe(502);
+  expect((await request(app).post('/veille/test-email')).status).toBe(401);
 });

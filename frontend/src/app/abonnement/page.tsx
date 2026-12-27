@@ -80,7 +80,7 @@ const PLANS = [
       '1 000 crédits / mois (Best Value)',
       'Déblocage complet Outils (Veille, Actu+)',
       'Accès Publicités & Sondages',
-      'Veilles et alertes dans l\'application',
+      'Veille Essentiel comprise : 3 veilles et l\'e-mail du matin',
       'Analyse d\'Opportunités de marché'
     ],
     limitations: [],
@@ -383,7 +383,7 @@ export default function PricingPage() {
             },
             {
               q: "Quels sont les avantages du forfait Professionnel ?",
-              a: "Le forfait Professionnel débloque l'intégralité des outils IA, inclut la réception des veilles et alertes dans l’application, et offre le meilleur rapport qualité/prix en crédits."
+              a: "Le forfait Professionnel débloque l'intégralité des outils IA, comprend la veille Essentiel (3 veilles, notifications dans l’application et e-mail du matin), et offre le meilleur rapport qualité/prix en crédits."
             },
             {
               q: "Puis-je annuler à tout moment ?",

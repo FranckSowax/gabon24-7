@@ -137,6 +137,14 @@ router.post('/create', requireAuth, async (req, res) => {
     const { data: alert, error } = await supabaseService.supabase
       .from('user_alerts').insert({ user_id: userId, is_active: true, ...parsed.data }).select().single();
     if (error) throw new Error(error.message);
+    const { count } = await supabaseService.supabase
+      .from('user_alerts').select('id', { count: 'exact', head: true }).eq('user_id', userId);
+    if (userId === req.user.id && count === 1) {
+      // Première veille d'un abonné Professionnel : il n'est passé ni par l'essai ni par un paiement.
+      const { error: recapError } = await supabaseService.supabase.from('veille_recap_recipients')
+        .upsert({ user_id: userId, email: req.user.email.toLowerCase() }, { onConflict: 'user_id,email', ignoreDuplicates: true });
+      if (recapError) console.error('❌ E-mail du matin :', recapError.message);
+    }
     return res.status(201).json({ success: true, alert });
   } catch (error) {
     console.error('❌ Création de veille :', error.message);

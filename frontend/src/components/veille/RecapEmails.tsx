@@ -12,12 +12,19 @@ export default function RecapEmails() {
   const [data, setData] = useState<Data | null>(null)
   const [email, setEmail] = useState('')
   const [message, setMessage] = useState('')
+  const [testing, setTesting] = useState(false)
+  const [sent, setSent] = useState(false)
   const load = useCallback(() => veilleApi<unknown>('/api/veille/recipients').then((d) => setData(d as Data)).catch((e) => setMessage(e.message)), [])
   useEffect(() => { void load() }, [load])
 
   const act = async (path: string, method: string, body?: unknown) => {
     setMessage('')
     try { await veilleApi(path, method, body); setEmail(''); await load() } catch (e) { setMessage((e as Error).message) }
+  }
+  const test = async () => {
+    setMessage(''); setSent(false); setTesting(true)
+    try { await veilleApi('/api/veille/test-email', 'POST'); setSent(true) } catch (e) { setMessage((e as Error).message) }
+    setTesting(false)
   }
   const add = (event: FormEvent) => { event.preventDefault(); void act('/api/veille/recipients', 'POST', { email }) }
 
@@ -43,6 +50,12 @@ export default function RecapEmails() {
           <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} aria-label="Adresse e-mail à ajouter" placeholder="adresse@entreprise.ga" className="min-w-0 flex-1 rounded-lg border border-slate-300 px-4 py-3 text-base focus:border-orange-700 focus:outline-none focus:ring-1 focus:ring-orange-700" />
           <button type="submit" className="flex-shrink-0 rounded-lg bg-slate-900 px-5 font-semibold text-white hover:bg-slate-700">Ajouter</button>
         </form>
+      )}
+      {data && (
+        <p className="mt-4 text-sm text-slate-700" aria-live="polite">
+          <button type="button" onClick={test} disabled={testing} className="font-semibold text-orange-800 underline underline-offset-4 disabled:opacity-50">{testing ? 'Envoi…' : 'M’envoyer un e-mail de test'}</button>
+          {sent && <span className="ml-2">Envoyé à {data.accountEmail}. Regardez aussi dans les courriers indésirables.</span>}
+        </p>
       )}
       <p role="status" className="mt-2 text-sm text-red-700 empty:hidden">{message}</p>
     </section>

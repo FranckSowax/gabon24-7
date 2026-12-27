@@ -11,6 +11,7 @@ const veilleService = require('../services/veille-subscription.service');
 const ebillingService = require('../services/ebilling-payment.service');
 const push = require('../services/push-notifications');
 const { options } = require('../services/veille-matching');
+const mailer = require('../services/mailer');
 const { preview, PUSH_TITLE } = require('../services/veille-alerts');
 const { alertSchema } = require('./alerts');
 
@@ -131,6 +132,21 @@ router.post('/test-notification', veilleTrialLimiter, requireAuth, handle(null, 
 }));
 
 // ---------- E-mail du matin ----------
+// E-mail d'essai, à l'adresse du compte seulement.
+router.post('/test-email', veilleTrialLimiter, requireAuth, handle(null, async (req, res) => {
+  try {
+    await mailer.send({
+      to: req.user.email, subject: 'Gabon Insight : e-mail de test',
+      text: 'Tout fonctionne : le récapitulatif de votre veille arrivera à cette adresse, chaque matin vers 7 h.\n\nhttps://gaboninsight.com/veille',
+      html: '<p>Tout fonctionne : le récapitulatif de votre veille arrivera à cette adresse, chaque matin vers 7 h.</p><p><a href="https://gaboninsight.com/veille">Ouvrir ma veille</a></p>',
+    });
+  } catch (error) {
+    console.error('❌ E-mail de test :', error.message);
+    return res.status(502).json({ success: false, error: 'L’e-mail n’a pas pu partir. Réessayez plus tard.' });
+  }
+  return res.json({ success: true });
+}));
+
 router.get('/recipients', requireAuth, handle(null, async (req, res) => {
   const [limits, recipients] = await Promise.all([
     veilleService.getUserLimits(req.user.id),

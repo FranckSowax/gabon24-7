@@ -27,6 +27,7 @@ function mockFrom(table) {
     insert: (p) => { op = 'insert'; payload = p; return q; },
     upsert: (p) => { op = 'upsert'; payload = p; return q; },
     update: (p) => { op = 'update'; payload = p; return q; },
+    maybeSingle: async () => ({ data: run().data[0] || null, error: null }),
     then: (ok, ko) => Promise.resolve(run()).then(ok, ko),
   };
   return q;

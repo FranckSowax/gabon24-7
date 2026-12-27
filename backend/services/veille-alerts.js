@@ -13,6 +13,7 @@
 const { supabase: defaultSupabase } = require('../supabase-config');
 const mailer = require('./mailer');
 const push = require('./push-notifications');
+const { professionalSubscribers } = require('./veille-included');
 const { SECTORS, indexArticle, matchArticle, dedupeByTitle } = require('./veille-matching');
 
 const SITE_URL = 'https://gaboninsight.com';
@@ -45,11 +46,12 @@ async function readRecentArticles(supabase, since) {
   }
 }
 
-/** Identifiants des clients dont la veille (payante ou à l'essai) est en cours. */
+/** Identifiants des clients dont la veille (payée, comprise dans l'abonnement ou à l'essai) est en cours. */
 async function activeSubscriberIds({ supabase = defaultSupabase, now = new Date() } = {}) {
   const rows = check(await supabase.from('veille_subscriptions').select('user_id')
     .in('status', ['active', 'trial']).gt('current_period_end', now.toISOString()));
-  return [...new Set(rows.map((row) => row.user_id))];
+  const included = await professionalSubscribers({ supabase, now });
+  return [...new Set([...rows.map((row) => row.user_id), ...included.keys()])];
 }
 
 /** Clients ayant au moins une veille active : ils ne reçoivent pas en plus les notifications générales. */

@@ -14,6 +14,7 @@ import { EMPTY_ALERT, formatPrice, isChosen, readDraft, saveDraft, useVeillePlan
 
 interface Status { subscribed: boolean; trialAvailable: boolean; subscription: { status: string } | null }
 const TRIAL = 'essai'
+const INCLUDED = 'comprise'
 const HERE = '/veille-alertes/subscribe'
 
 function Step({ number, title, children }: { number: number; title: string; children: React.ReactNode }) {
@@ -47,18 +48,22 @@ function Subscribe() {
     return () => controller.abort()
   }, [user])
 
-  const trialOpen = !status || status.trialAvailable
-  const selected = offer === TRIAL && !trialOpen ? 'particulier' : offer
+  // Abonné Professionnel : l'offre Essentiel est déjà payée, il n'y a ni essai ni achat à proposer.
+  const included = status?.subscription?.status === 'included'
+  const trialOpen = !included && (!status || status.trialAvailable)
+  const selected = included && (offer === TRIAL || offer === 'particulier') ? INCLUDED : offer === TRIAL && !trialOpen ? 'particulier' : offer
+  const free = selected === TRIAL || selected === INCLUDED
   const plan = plans.find((item) => item.slug === selected)
-  const max = selected === TRIAL ? 3 : plan?.max_keywords_per_alert ?? 3
+  const max = free ? 3 : plan?.max_keywords_per_alert ?? 3
   const tooMany = max !== -1 && (alert.keywords.length > max || alert.categories.length > max)
   const renewing = Boolean(status?.subscribed)
 
   const submit = async () => {
     setBusy(true); setError('')
     try {
-      if (selected === TRIAL) {
-        await veilleApi('/api/veille/trial', 'POST', { alert })
+      if (free) {
+        if (included) await veilleApi('/api/alerts/create', 'POST', { ...alert })
+        else await veilleApi('/api/veille/trial', 'POST', { alert })
         saveDraft(null)
         router.push('/veille')
       } else {
@@ -71,7 +76,8 @@ function Subscribe() {
   const back = encodeURIComponent(requested ? `${HERE}?plan=${requested}` : HERE)
   const offers = [
     ...(trialOpen ? [{ slug: TRIAL, name: 'Essai gratuit', price: '24 heures, sans paiement' }] : []),
-    ...plans.map((item) => ({ slug: item.slug, name: item.name, price: `${formatPrice(item.price_monthly)} par mois` })),
+    ...(included ? [{ slug: INCLUDED, name: 'Veille Essentiel', price: 'Comprise dans votre abonnement' }] : []),
+    ...plans.filter((item) => !included || item.slug !== 'particulier').map((item) => ({ slug: item.slug, name: item.name, price: `${formatPrice(item.price_monthly)} par mois` })),
   ]
 
   return (
@@ -96,7 +102,7 @@ function Subscribe() {
           ))}
         </fieldset>
         {tooMany && <p role="alert" className="mt-4 text-sm text-red-700">Cette offre permet {max} activités et {max} mots-clés. Retirez-en ou choisissez une offre supérieure.</p>}
-        {renewing && selected !== TRIAL && <p className="mt-4 text-sm text-slate-700">Votre veille actuelle est conservée. Vous pourrez la modifier à tout moment.</p>}
+        {renewing && !free && <p className="mt-4 text-sm text-slate-700">Votre veille actuelle est conservée. Vous pourrez la modifier à tout moment.</p>}
         {!user ? (
           <div className="mt-6">
             <p className="text-slate-700">Vos choix sont gardés pendant que vous créez votre compte.</p>
@@ -107,12 +113,12 @@ function Subscribe() {
           </div>
         ) : (
           <div className="mt-6 space-y-4">
-            {selected !== TRIAL && <PurchaseConsent checked={accepted} onChange={setAccepted} />}
+            {!free && <PurchaseConsent checked={accepted} onChange={setAccepted} />}
             {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-            <button type="button" onClick={submit} disabled={busy || !isChosen(alert) || tooMany || (selected !== TRIAL && (!accepted || !plan))} className="w-full rounded-lg bg-orange-700 px-6 py-3.5 font-semibold text-white hover:bg-orange-800 disabled:opacity-50">
-              {busy ? 'Un instant…' : selected === TRIAL ? 'Démarrer mon essai gratuit' : `Payer ${plan ? formatPrice(plan.price_monthly) : ''}`}
+            <button type="button" onClick={submit} disabled={busy || !isChosen(alert) || tooMany || (!free && (!accepted || !plan))} className="w-full rounded-lg bg-orange-700 px-6 py-3.5 font-semibold text-white hover:bg-orange-800 disabled:opacity-50">
+              {busy ? 'Un instant…' : selected === TRIAL ? 'Démarrer mon essai gratuit' : selected === INCLUDED ? 'Créer ma veille' : `Payer ${plan ? formatPrice(plan.price_monthly) : ''}`}
             </button>
-            <p className="text-sm text-slate-700">Le récapitulatif du matin sera envoyé à {user.email}.{selected !== TRIAL && ' Paiement par Airtel Money ou Moov Money, sans renouvellement automatique.'}</p>
+            <p className="text-sm text-slate-700">Le récapitulatif du matin sera envoyé à {user.email}.{!free && ' Paiement par Airtel Money ou Moov Money, sans renouvellement automatique.'}</p>
           </div>
         )}
       </Step>

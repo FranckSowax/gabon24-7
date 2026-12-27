@@ -7,14 +7,24 @@
 
 const supabaseService = require('../supabase-config');
 
+const { includedSubscription } = require('./veille-included');
+
 const supabase = supabaseService.supabase;
 
 /**
- * Verifier le statut d'abonnement veille d'un utilisateur
+ * Veille en cours d'un client : offre payée, sinon celle comprise dans son
+ * abonnement Professionnel (statut `included`), sinon essai.
  * @param {string} userId
- * @returns {object|null} subscription avec plan details, ou null
+ * @returns {Promise<object|null>} abonnement et son offre, ou null
  */
 async function checkSubscriptionStatus(userId) {
+  const own = await ownSubscription(userId);
+  if (own?.status === 'active') return own;
+  return (await includedSubscription({ supabase, userId })) || own;
+}
+
+/** Offre payée ou essai enregistrés pour ce client ; clôt ceux qui sont terminés. */
+async function ownSubscription(userId) {
   const { data, error } = await supabase
     .from('veille_subscriptions')
     .select('*, veille_plans(*)')
@@ -108,7 +118,7 @@ async function enforceAlertLimits(userId, alert, { isNew = true } = {}) {
       .from('user_alerts').select('id', { count: 'exact', head: true }).eq('user_id', userId);
     if (error) throw new Error(error.message);
     if (count >= limits.maxAlerts) {
-      return { allowed: false, message: `Votre offre ${limits.planName} permet ${limits.maxAlerts} veilles. Supprimez-en une ou passez à l'offre Entreprise.` };
+      return { allowed: false, message: `Votre offre ${limits.planName} permet ${limits.maxAlerts} veilles. Supprimez-en une ou choisissez une offre supérieure.` };
     }
   }
   return { allowed: true };
