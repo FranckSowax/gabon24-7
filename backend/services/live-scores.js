@@ -1,7 +1,9 @@
 /**
  * Scores de football en direct pour le module de la barre latérale.
  *
- * Source : les tableaux de scores publics d'ESPN (gratuits, sans clé). Ils
+ * Source principale : API-Football si API_FOOTBALL_KEY est définie (voir
+ * live-scores-api-football.js). Secours, ou seule source sans clé : les
+ * tableaux de scores publics d'ESPN, qui refusent souvent les serveurs. Ils
  * couvrent les championnats suivis (Angleterre, France, Espagne, Italie,
  * États-Unis, Arabie saoudite) et les matchs internationaux.
  *
@@ -19,6 +21,7 @@
  */
 
 const axios = require('axios');
+const { createApiFootball } = require('./live-scores-api-football');
 
 const BASE_URL = 'https://site.api.espn.com/apis/site/v2/sports/soccer';
 const REQUEST_TIMEOUT_MS = 8000;
@@ -291,7 +294,10 @@ function createLiveScores({ getJson = _defaultGetJson, now = () => Date.now() } 
     }
     const results = await _runLimited(tasks, MAX_PARALLEL_REQUESTS);
     const succeeded = results.filter((result) => result.status === 'fulfilled');
-    if (succeeded.length === 0) throw new Error('Source des scores injoignable');
+    if (succeeded.length === 0) {
+      const reason = results[0].reason;
+      throw new Error(`Source des scores injoignable (${(reason && reason.message) || 'cause inconnue'})`);
+    }
 
     const byId = new Map();
     succeeded.forEach((result) => result.value.matches.forEach((match) => byId.set(match.id, match)));
@@ -335,11 +341,40 @@ function createLiveScores({ getJson = _defaultGetJson, now = () => Date.now() } 
   return { getLiveScores };
 }
 
-const defaultInstance = createLiveScores();
+/**
+ * Essaie les sources dans l'ordre. Après un échec complet, attend avant de
+ * relancer : une source qui refuse le serveur n'est pas sollicitée à chaque visite.
+ */
+function createWithFallback(sources, { now = () => Date.now(), pauseMs = 5 * 60 * 1000 } = {}) {
+  let failed = null; // { until, error }
+  return async function getScores() {
+    if (failed && now() < failed.until) throw failed.error;
+    let lastError;
+    for (const source of sources) {
+      try {
+        const payload = await source.getLiveScores();
+        failed = null;
+        return payload;
+      } catch (error) {
+        lastError = error;
+      }
+    }
+    failed = { until: now() + pauseMs, error: lastError };
+    throw lastError;
+  };
+}
+
+const sources = [createLiveScores()];
+if (process.env.API_FOOTBALL_KEY) {
+  sources.unshift(createApiFootball({
+    key: process.env.API_FOOTBALL_KEY, competitions: COMPETITIONS, countryFr: _countryFr, sortMatches,
+  }));
+}
 
 module.exports = {
-  getLiveScores: defaultInstance.getLiveScores,
+  getLiveScores: createWithFallback(sources),
   createLiveScores,
+  createWithFallback,
   normalizeEvent,
   sortMatches,
   COMPETITIONS,

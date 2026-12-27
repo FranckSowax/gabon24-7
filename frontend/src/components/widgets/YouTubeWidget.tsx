@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect } from 'react'
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
 import axios from '@/lib/axios'
 import { supabase } from '@/lib/supabase'
@@ -18,136 +18,81 @@ interface YouTubeWidgetProps {
   className?: string
 }
 
+const SLOW_SERVER_MS = 4000
+
+const FALLBACK_VIDEO: YouTubeVideo = {
+  id: 'fallback-journal',
+  title: 'Journal télévisé - Gabon 24',
+  thumbnail: '/369309819_1696052364152294_5673051963922538250_n.jpg',
+  url: 'https://www.youtube.com/@gabon24',
+  publishedAt: '',
+}
+
+// Images à essayer dans l'ordre : `maxresdefault` n'existe pas pour toutes les
+// vidéos, `hqdefault` toujours.
+function thumbnailsOf(video: YouTubeVideo): string[] {
+  const candidates = [video.thumbnail]
+  if (/^[\w-]{11}$/.test(video.id)) candidates.push(`https://i.ytimg.com/vi/${video.id}/hqdefault.jpg`)
+  candidates.push(FALLBACK_VIDEO.thumbnail)
+  return candidates.filter(Boolean)
+}
+
 export default function YouTubeWidget({ className = '' }: YouTubeWidgetProps) {
   const [latestVideo, setLatestVideo] = useState<YouTubeVideo | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-  const startedRef = useRef(false)
-  const intervalRef = useRef<number | null>(null)
-  const debug = true // Activé temporairement pour debug
-
-  const RSS_URL = 'https://rss.app/feeds/JMQQ0e08D1OlELDI.xml'
-
-  const parseRSSFeed = async () => {
-    try {
-      setLoading(true)
-      setError(null)
-
-      if (debug) console.log('📺 Récupération du dernier journal TV...')
-      
-      // Pré-vérification rapide pour éviter d'attendre une fonction froide
-      try {
-        await axios.get(`${API_URL}/api/youtube?health=1&_t=${Date.now()}`, { timeout: 4000 })
-      } catch {
-        // Fallback rapide: tenter le cache Supabase directement
-        try {
-          if (debug) console.log('🔄 Health NOK, récupération directe depuis le cache Supabase...')
-          const { data: cachedVideo, error: cacheError } = await supabase
-            .from('youtube_cache')
-            .select('*')
-            .eq('is_active', true)
-            .order('published_at', { ascending: false })
-            .limit(1)
-            .single()
-          if (!cacheError && cachedVideo) {
-            setLatestVideo({
-              id: cachedVideo.video_id,
-              title: cachedVideo.title,
-              thumbnail: cachedVideo.thumbnail,
-              url: cachedVideo.url,
-              publishedAt: cachedVideo.published_at,
-              duration: cachedVideo.duration
-            })
-            setError('Dernière vidéo mise en cache')
-            return
-          }
-        } catch {}
-        // si pas de cache, continuer (le fallback final s'appliquera)
-      }
-
-      // Utiliser l'endpoint backend pour éviter les problèmes CORS
-      const response = await axios.get(`${API_URL}/api/youtube`)
-      
-      if (response.data && response.data.length > 0) {
-        const latestVideoData = response.data[0]
-        if (debug) console.log('📺 Dernier journal trouvé:', latestVideoData.title)
-        
-        setLatestVideo({
-          id: latestVideoData.id,
-          title: latestVideoData.title,
-          thumbnail: latestVideoData.thumbnail,
-          url: latestVideoData.url,
-          publishedAt: latestVideoData.publishedAt,
-          duration: latestVideoData.duration
-        })
-        setError(null)
-      } else {
-        if (debug) console.log('📺 Aucun journal trouvé dans le flux')
-        throw new Error('Aucun journal TV trouvé')
-      }
-    } catch (err) {
-      if (debug) console.error('❌ Erreur lors du chargement du flux YouTube:', err)
-      
-      // Essayer de récupérer depuis le cache Supabase
-      try {
-        if (debug) console.log('🔄 Tentative de récupération depuis le cache Supabase...')
-        
-        const { data: cachedVideo, error: cacheError } = await supabase
-          .from('youtube_cache')
-          .select('*')
-          .eq('is_active', true)
-          .order('published_at', { ascending: false }) // Corrigé: tri par date publication
-          .limit(1)
-          .single()
-          
-        if (!cacheError && cachedVideo) {
-          if (debug) console.log('✅ Vidéo récupérée depuis le cache:', cachedVideo.title)
-          
-          setLatestVideo({
-            id: cachedVideo.video_id,
-            title: cachedVideo.title,
-            thumbnail: cachedVideo.thumbnail,
-            url: cachedVideo.url,
-            publishedAt: cachedVideo.published_at,
-            duration: cachedVideo.duration
-          })
-          setError('Dernière vidéo mise en cache')
-          return
-        }
-      } catch (cacheError) {
-        if (debug) console.error('❌ Impossible de récupérer le cache:', cacheError)
-      }
-      
-      // Fallback final avec une vraie image gabonaise
-      if (debug) console.log('⚠️ Utilisation du fallback final')
-      setLatestVideo({
-        id: 'fallback-journal',
-        title: 'Journal Télévisé - Gabon Insight',
-        thumbnail: '/369309819_1696052364152294_5673051963922538250_n.jpg',
-        url: 'https://youtube.com/channel/UCYourChannelID',
-        publishedAt: new Date().toISOString(),
-        duration: 'N/A'
-      })
-      setError('Connexion au flux en cours...')
-    } finally {
-      setLoading(false)
-    }
-  }
+  const [brokenThumbnails, setBrokenThumbnails] = useState<string[]>([])
 
   useEffect(() => {
-    if (startedRef.current) return
-    startedRef.current = true
+    let active = true
+    let received = false
 
-    // Lancer une première récupération
-    parseRSSFeed()
+    // Dernière vidéo enregistrée : affichée si le serveur est lent ou en panne.
+    const showSaved = async () => {
+      const { data } = await supabase
+        .from('youtube_cache')
+        .select('video_id, title, thumbnail, url, published_at, duration')
+        .eq('is_active', true)
+        .order('published_at', { ascending: false })
+        .limit(1)
+        .maybeSingle()
+      if (!active || received || !data) return
+      setLatestVideo((current) => current && current.id !== FALLBACK_VIDEO.id ? current : {
+        id: data.video_id,
+        title: data.title,
+        thumbnail: data.thumbnail,
+        url: data.url,
+        publishedAt: data.published_at,
+        duration: data.duration,
+      })
+    }
 
-    // Actualiser toutes les 5 minutes pour avoir le dernier journal (éviter doublons)
-    intervalRef.current = window.setInterval(parseRSSFeed, 5 * 60 * 1000)
+    const load = async () => {
+      const slow = window.setTimeout(() => { showSaved().catch(() => {}) }, SLOW_SERVER_MS)
+      try {
+        const response = await axios.get(`${API_URL}/api/youtube`, { timeout: 25000 })
+        const video = Array.isArray(response.data) ? response.data[0] : null
+        if (!video) throw new Error('Aucune vidéo')
+        if (!active) return
+        received = true
+        setLatestVideo(video)
+      } catch {
+        await showSaved().catch(() => {})
+        if (active) setLatestVideo((current) => current ?? FALLBACK_VIDEO)
+      } finally {
+        window.clearTimeout(slow)
+      }
+    }
+
+    load()
+    const interval = window.setInterval(load, 5 * 60 * 1000)
     return () => {
-      if (intervalRef.current) window.clearInterval(intervalRef.current)
-      intervalRef.current = null
+      active = false
+      window.clearInterval(interval)
     }
   }, [])
+
+  const thumbnail = latestVideo
+    ? thumbnailsOf(latestVideo).find((url) => !brokenThumbnails.includes(url))
+    : undefined
 
   const formatDate = (dateString: string) => {
     try {
@@ -169,7 +114,7 @@ export default function YouTubeWidget({ className = '' }: YouTubeWidgetProps) {
     }
   }
 
-  if (loading) {
+  if (!latestVideo) {
     return (
       <div className={`bg-white rounded-lg shadow-sm border border-gray-200 p-4 ${className}`}>
         <div className="flex items-center space-x-2 mb-3">
@@ -182,28 +127,6 @@ export default function YouTubeWidget({ className = '' }: YouTubeWidgetProps) {
           <div className="bg-gray-300 rounded-lg aspect-video mb-3"></div>
           <div className="h-4 bg-gray-300 rounded mb-2"></div>
           <div className="h-3 bg-gray-300 rounded w-2/3"></div>
-        </div>
-      </div>
-    )
-  }
-
-  if (error || !latestVideo) {
-    return (
-      <div className={`bg-white rounded-lg shadow-sm border border-gray-200 p-4 ${className}`}>
-        <div className="flex items-center space-x-2 mb-3">
-          <div className="w-6 h-6 bg-red-500 rounded-full flex items-center justify-center">
-            <span className="text-white text-xs font-bold">▶</span>
-          </div>
-          <h3 className="font-semibold text-gray-900">Journal TV</h3>
-        </div>
-        <div className="text-center py-8 text-gray-500">
-          <p className="text-sm">{error || 'Aucune vidéo disponible'}</p>
-          <button 
-            onClick={parseRSSFeed}
-            className="mt-2 text-xs text-blue-600 hover:text-blue-800"
-          >
-            Réessayer
-          </button>
         </div>
       </div>
     )
@@ -230,9 +153,11 @@ export default function YouTubeWidget({ className = '' }: YouTubeWidgetProps) {
         onClick={handleVideoClick}
       >
         <div className="bg-gray-900 relative overflow-hidden w-full h-full min-h-[160px]">
-          {latestVideo.thumbnail ? (
-            <img 
-              src={latestVideo.thumbnail}
+          {thumbnail ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={thumbnail}
+              onError={() => setBrokenThumbnails((list) => [...list, thumbnail])}
               alt={latestVideo.title}
               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
             />
@@ -250,7 +175,7 @@ export default function YouTubeWidget({ className = '' }: YouTubeWidgetProps) {
           </div>
 
           {/* Duration Badge (if available) */}
-          {latestVideo.duration && (
+          {latestVideo.duration && latestVideo.duration !== 'N/A' && (
             <div className="absolute bottom-2 right-2 bg-black bg-opacity-75 text-white text-xs px-2 py-1 rounded">
               {latestVideo.duration}
             </div>
@@ -271,7 +196,7 @@ export default function YouTubeWidget({ className = '' }: YouTubeWidgetProps) {
             Gabon 24
           </span>
           <span className="text-xs text-gray-500">
-            {formatDate(latestVideo.publishedAt)}
+            {latestVideo.publishedAt && formatDate(latestVideo.publishedAt)}
           </span>
         </div>
       </div>

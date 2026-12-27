@@ -48,7 +48,8 @@ export default function LiveScores({ className = '' }: { className?: string }) {
       setMatches(Array.isArray(data.matches) ? data.matches : [])
       setStale(Boolean(data.stale))
       setFailed(false)
-      setLastUpdate(new Date())
+      // Heure de lecture de la source, pas celle de l'affichage.
+      setLastUpdate(new Date(data.updatedAt || Date.now()))
     } catch {
       // Les matchs déjà affichés restent à l'écran ; on signale seulement la panne.
       setFailed(true)
