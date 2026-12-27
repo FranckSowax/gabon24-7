@@ -16,7 +16,11 @@ const { fetchArticlePageText } = require('./article-page-text');
 // la colonne reste une liste de textes, lisible aussi par les anciennes versions
 // de l'app. Même liste dans frontend/src/lib/tldr.ts.
 const TLDR_LABELS = ['Les faits', 'Les acteurs', 'Les chiffres', 'Le contexte', 'La suite'];
+const MIN_TLDR_POINTS = 2;
 const MAX_TLDR_POINTS = 5;
+// Un point qui parle de ce que le texte ne dit pas n'informe pas le lecteur :
+// l'IA en écrit parfois pour remplir une rubrique quand l'extrait est court.
+const MISSING_INFO_POINT = /(précis|détaill|mentionn|indiqu)\S*\s+dans (le texte|l['’]extrait|l['’]article)|(l['’]article|l['’]extrait|le texte)( disponible| fourni)? ne (précise|détaille|mentionne|donne|indique)( pas| aucun)|(article|extrait|texte) (disponible|fourni)|de l['’]extrait/i;
 const MAX_TLDR_POINT_LENGTH = 320;
 
 // En dessous, le texte du flux n'est qu'un extrait : on lit la page du média.
@@ -131,10 +135,13 @@ ${textToAnalyze}
   * Concepts clés explicitement abordés
   * NE PAS inventer de mots-clés absents du texte
 
-- TLDR_POINTS: le résumé détaillé de l'article, en 3 à ${MAX_TLDR_POINTS} points
+- TLDR_POINTS: le résumé détaillé de l'article, en ${MIN_TLDR_POINTS} à ${MAX_TLDR_POINTS} points
   * Chaque point commence par une de ces rubriques, suivie de « : » : ${TLDR_LABELS.join(', ')}
   * Garde l'ordre ci-dessus. Chaque rubrique sert une fois, sauf « Les faits » qui peut servir deux ou trois fois
-  * N'utilise une rubrique que si l'article donne l'information. Ne comble jamais un manque : si le texte est court, 3 points courts suffisent
+  * N'utilise une rubrique que si l'article donne l'information. Ne comble jamais un manque : si le texte est court, ${MIN_TLDR_POINTS} points courts suffisent
+  * N'écris jamais qu'une information manque ou n'est pas précisée : supprime la rubrique. Ne cite jamais « le texte », « l'extrait » ou « l'article »
+  * Si une phrase est coupée à la fin du texte, ignore-la : ne devine ni la date, ni le nom, ni le chiffre qui manque
+  * « Les chiffres » : seulement des quantités, montants ou résultats, pas une simple date
   * Chaque point = 1 ou 2 phrases complètes, 15 à 40 mots, avec les noms, lieux, dates et montants utiles
   * Chaque point apporte une information absente de "summary" et des autres points
   * Écris avec tes propres mots, sans recopier les phrases de l'article
@@ -426,10 +433,11 @@ Réponds UNIQUEMENT avec le JSON, aucun texte supplémentaire:`;
       .filter(p => p && typeof p === 'string')
       .map(p => p.trim())
       .filter(p => p.length >= 10 && p.length <= MAX_TLDR_POINT_LENGTH)
+      .filter(p => !MISSING_INFO_POINT.test(p))
       .slice(0, MAX_TLDR_POINTS);
     
-    // Retourner null si moins de 3 points valides
-    if (validPoints.length < 3) return null;
+    // Retourner null s'il ne reste pas assez de points valides
+    if (validPoints.length < MIN_TLDR_POINTS) return null;
     
     return validPoints;
   }
