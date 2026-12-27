@@ -185,7 +185,7 @@ router.post('/cv/:id/improve', validateBody(improveSchema), handle(async (req, r
   if (doc.document_type !== 'cv') throw fail(404, 'Document introuvable');
   const used = Number(doc.metadata.improvements) || 0;
   if (used >= MAX_IMPROVEMENTS) throw fail(429, `Vous avez utilisé les ${MAX_IMPROVEMENTS} reformulations comprises avec ce CV.`);
-  setAiService('cv');
+  setAiService('cv_reformulation');
   const text = await improveText(req.body.field, req.body.text, req.body.context);
   const { error } = await supabase.from('project_documents').update({ metadata: { ...doc.metadata, improvements: used + 1 } }).eq('id', doc.id).select('id').single();
   if (error) throw new Error(error.message);

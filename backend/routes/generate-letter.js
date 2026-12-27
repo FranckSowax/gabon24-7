@@ -251,6 +251,14 @@ Structure toujours le courrier avec : en-tête (coordonnées), objet, corps du t
 /**
  * Construit le prompt pour générer le courrier
  */
+/** Budget lisible : le montant saisi, sinon la tranche choisie. */
+function projectBudget(project) {
+  const amount = Number(project.budget);
+  if (amount >= 1000) return `${amount.toLocaleString('fr-FR')} FCFA`;
+  const range = String(project.budget_selectionne || '');
+  return /\d{3}/.test(range) ? range.replace(/,/g, ' ').replace(/XAF/g, 'FCFA') : 'Non spécifié';
+}
+
 function buildLetterPrompt(params) {
   const {
     project,
@@ -280,10 +288,10 @@ Email: ${user.email}
 Téléphone: ${user.phone || 'Non renseigné'}
 
 **PROJET:**
-Titre: ${project.project_name}
-Secteur: ${project.sector || 'Non spécifié'}
-Description: ${project.project_description || 'Non spécifié'}
-Budget estimé: ${project.budget ? project.budget + ' FCFA' : 'Non spécifié'}
+Titre: ${project.proposition_titre || project.title || project.article_title || 'Non spécifié'}
+Secteur: ${project.secteur_selectionne || project.secteur_principal || project.category || 'Non spécifié'}
+Description: ${project.proposition_description || project.description || 'Non spécifié'}
+Budget estimé: ${projectBudget(project)}
 
 **DESTINATAIRE:**
 Type: ${recipientType}
@@ -303,8 +311,8 @@ ${specificRequests ? `**DEMANDES SPÉCIFIQUES À INCLURE:**\n${specificRequests}
 
 **INSTRUCTIONS:**
 1. Utilise la date du jour: ${today}
-2. Commence par les coordonnées de l'expéditeur en haut à gauche
-3. Ajoute les coordonnées du destinataire en haut à droite
+2. Commence par les coordonnées de l'expéditeur, une information par ligne
+3. Ajoute ensuite les coordonnées du destinataire, une information par ligne
 4. Inclus l'objet du courrier
 5. Rédige un corps de texte professionnel avec :
    - Introduction et contexte
@@ -319,6 +327,8 @@ ${specificRequests ? `**DEMANDES SPÉCIFIQUES À INCLURE:**\n${specificRequests}
 - Utilise les expressions et formules de politesse appropriées au contexte gabonais
 - Sois précis et convaincant sans être excessif
 - Structure le texte de manière claire et professionnelle
+- N'invente aucun fait, chiffre ou engagement absent des informations ci-dessus
+- N'utilise ni balise HTML ni tableau
 
 Rédige maintenant le courrier complet:`;
 }
@@ -406,3 +416,4 @@ router.delete('/:letterId', async (req, res) => {
 });
 
 module.exports = router;
+module.exports.buildLetterPrompt = buildLetterPrompt;

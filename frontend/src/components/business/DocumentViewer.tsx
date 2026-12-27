@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { X, Printer, FileText, Calendar, Pencil, Save, FileType2, FileDown } from 'lucide-react'
 import ReactMarkdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001'
 
@@ -26,6 +27,13 @@ interface DocumentViewerProps {
 }
 
 // ───────────────────────── Markdown → HTML (autonome, pour export/impression) ─────────────────────────
+/** L'IA glisse parfois des balises de mise en page, affichées telles quelles : on ne garde que leur texte. */
+const withoutTags = (md: string) => (md || '')
+  .split('\n')
+  .map((line) => line.replace(/<br\s*\/?>/gi, line.trim().startsWith('|') ? ' ' : '\n'))
+  .join('\n')
+  .replace(/<\/?(?:div|p|b|i|u|em|strong|span|center)(?:\s[^<>]*)?>/gi, '')
+
 function escapeHtml(s: string) {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 }
@@ -40,7 +48,7 @@ function inlineMd(s: string) {
   return out
 }
 function mdToHtml(md: string): string {
-  const lines = (md || '').replace(/\r\n/g, '\n').split('\n')
+  const lines = withoutTags(md).replace(/\r\n/g, '\n').split('\n')
   const html: string[] = []
   let i = 0
   let listType: 'ul' | 'ol' | null = null
@@ -296,11 +304,12 @@ export default function DocumentViewer({ isOpen, onClose, document, onSaved }: D
             ) : (
               <div className="prose prose-invert prose-emerald max-w-none">
                 <ReactMarkdown
+                  remarkPlugins={[remarkGfm]}
                   components={{
                     h1: (props: any) => <h1 className="text-3xl font-bold text-emerald-400 mb-4 pb-2 border-b border-emerald-500/30" {...props} />,
                     h2: (props: any) => <h2 className="text-2xl font-bold text-emerald-300 mt-6 mb-3" {...props} />,
                     h3: (props: any) => <h3 className="text-xl font-semibold text-white mt-4 mb-2" {...props} />,
-                    p: (props: any) => <p className="text-gray-300 mb-4 leading-relaxed" {...props} />,
+                    p: (props: any) => <p className="text-gray-300 mb-4 leading-relaxed whitespace-pre-line" {...props} />,
                     ul: (props: any) => <ul className="list-disc list-inside text-gray-300 mb-4 space-y-1" {...props} />,
                     ol: (props: any) => <ol className="list-decimal list-inside text-gray-300 mb-4 space-y-1" {...props} />,
                     li: (props: any) => <li className="ml-4" {...props} />,
@@ -309,12 +318,12 @@ export default function DocumentViewer({ isOpen, onClose, document, onSaved }: D
                     code: (props: any) => <code className="bg-slate-800 px-2 py-1 rounded text-sm text-emerald-300" {...props} />,
                     pre: (props: any) => <pre className="bg-slate-800 p-4 rounded-lg overflow-x-auto mb-4" {...props} />,
                     blockquote: (props: any) => <blockquote className="border-l-4 border-emerald-500 pl-4 italic text-gray-400 my-4" {...props} />,
-                    table: (props: any) => <table className="min-w-full border-collapse border border-gray-700 my-4" {...props} />,
+                    table: (props: any) => <div className="overflow-x-auto my-4"><table className="min-w-full border-collapse border border-gray-700" {...props} /></div>,
                     th: (props: any) => <th className="border border-gray-700 px-4 py-2 bg-slate-800 text-emerald-400 font-semibold text-left" {...props} />,
                     td: (props: any) => <td className="border border-gray-700 px-4 py-2 text-gray-300" {...props} />,
                   }}
                 >
-                  {content}
+                  {withoutTags(content)}
                 </ReactMarkdown>
               </div>
             )}

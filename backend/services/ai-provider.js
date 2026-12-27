@@ -24,7 +24,7 @@
  */
 
 const OpenAI = require('openai');
-const { recordAiUsage } = require('./ai-usage-log');
+const { recordAiUsage, currentService } = require('./ai-usage-log');
 
 const OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1';
 const DEFAULT_OPENROUTER_MODEL = 'z-ai/glm-5.3-flash';
@@ -32,6 +32,14 @@ const LEGACY_OPENAI_MODEL = 'gpt-4.1-mini';
 const DEFAULT_REASONING_EFFORT = 'low';
 const REASONING_EFFORTS = ['low', 'high', 'max'];
 const REASONING_HEADROOM_TOKENS = 4000;
+
+// Services rédigés par un autre modèle que le modèle général (essai comparatif du
+// 27 décembre 2026). AI_MODEL_CV ou AI_MODEL_BUSINESS_PLAN le remplace ;
+// la valeur « general » revient au modèle général.
+const SERVICE_MODELS = { cv: 'anthropic/claude-sonnet-5.6', business_plan: 'openai/gpt-6-luna' };
+// Sans plafond, OpenRouter réserve le maximum du modèle et peut refuser l'appel
+// quand le solde est bas. Un CV ou une section en utilise moins de 6 000.
+const SERVICE_MAX_TOKENS = 12000;
 
 // En-têtes d'identification demandés par OpenRouter (facultatifs, non secrets).
 const OPENROUTER_HEADERS = { 'HTTP-Referer': 'https://gaboninsight.com', 'X-Title': 'Gabon Insight' };
@@ -69,6 +77,13 @@ function getAiModel(env = process.env) {
   return provider ? provider.model : null;
 }
 
+/** Modèle propre au service en cours, ou null s'il utilise le modèle général. */
+function getServiceModel(service, env = process.env) {
+  if (!Object.hasOwn(SERVICE_MODELS, service)) return null;
+  const chosen = env[`AI_MODEL_${service.toUpperCase()}`] || SERVICE_MODELS[service];
+  return chosen === 'general' ? null : chosen;
+}
+
 /**
  * Ajuste une demande au format OpenAI pour le fournisseur actif.
  * Avec OpenRouter : le modèle est toujours celui configuré (les anciens noms
@@ -103,7 +118,17 @@ function createAiClient(options = {}, env = process.env) {
   });
   const create = client.chat.completions.create.bind(client.chat.completions);
   client.chat.completions.create = async (params, requestOptions) => {
-    const adapted = adaptChatParams(params, provider);
+    const model = provider.name === 'openrouter' ? getServiceModel(currentService(), env) : null;
+    if (model && model !== provider.model) {
+      try {
+        return await send(adaptChatParams({ max_tokens: SERVICE_MAX_TOKENS, ...params }, { ...provider, model }), requestOptions);
+      } catch (error) {
+        console.warn(`⚠️ ${model} indisponible, repli sur ${provider.model} :`, error.message);
+      }
+    }
+    return send(adaptChatParams(params, provider), requestOptions);
+  };
+  async function send(adapted, requestOptions) {
     const startedAt = Date.now();
     const record = (details) => { recordAiUsage({ model: adapted.model, durationMs: Date.now() - startedAt, ...details }); };
     try {
@@ -115,7 +140,7 @@ function createAiClient(options = {}, env = process.env) {
       record({ error });
       throw error;
     }
-  };
+  }
   return client;
 }
 
@@ -150,6 +175,7 @@ module.exports = {
   getAiProvider,
   isAiConfigured,
   getAiModel,
+  getServiceModel,
   adaptChatParams,
   createAiClient,
   chatCompletion,

@@ -126,6 +126,59 @@ describe('client', () => {
   });
 });
 
+describe('modèle par service', () => {
+  const { withAiService } = require('../../services/ai-usage-log');
+  const client = (replies, env = OPENROUTER) => {
+    const bodies = [];
+    const fetchMock = async (_url, init) => {
+      bodies.push(JSON.parse(init.body));
+      const status = replies[bodies.length - 1] || 200;
+      return new Response(JSON.stringify(status === 200 ? { choices: [{ message: { content: 'ok' } }] } : { error: { message: 'refus' } }),
+        { status, headers: { 'content-type': 'application/json' } });
+    };
+    return { bodies, ai: createAiClient({ fetch: fetchMock, maxRetries: 0 }, env) };
+  };
+  const ask = (ai, service) => withAiService(service, () => ai.chat.completions.create({ messages: [] }));
+
+  it.each([
+    ['cv', 'anthropic/claude-sonnet-5.6'],
+    ['business_plan', 'openai/gpt-6-luna'],
+    ['motivation_letter', 'z-ai/glm-5.3-flash'],
+    ['cv_reformulation', 'z-ai/glm-5.3-flash'],
+    ['constructor', 'z-ai/glm-5.3-flash'],
+  ])('%s est rédigé par %s', async (service, model) => {
+    const { ai, bodies } = client([]);
+    await ask(ai, service);
+    expect(bodies.map((b) => b.model)).toEqual([model]);
+  });
+
+  it('plafonne la réponse du modèle spécialisé', async () => {
+    const { ai, bodies } = client([]);
+    await ask(ai, 'cv');
+    expect(bodies[0].max_tokens).toBeGreaterThan(6000);
+  });
+
+  it('se replie sur le modèle général si le modèle du service refuse', async () => {
+    const { ai, bodies } = client([402, 200]);
+    await expect(ask(ai, 'cv')).resolves.toMatchObject({ choices: [{ message: { content: 'ok' } }] });
+    expect(bodies.map((b) => b.model)).toEqual(['anthropic/claude-sonnet-5.6', 'z-ai/glm-5.3-flash']);
+    expect(bodies[1].max_tokens).toBeUndefined();
+  });
+
+  it('échoue si les deux modèles refusent', async () => {
+    await expect(ask(client([402, 402]).ai, 'cv')).rejects.toThrow();
+  });
+
+  it('se règle par variable, « general » revenant au modèle général', async () => {
+    const other = client([], { ...OPENROUTER, AI_MODEL_CV: 'autre/modele' });
+    await ask(other.ai, 'cv');
+    expect(other.bodies[0].model).toBe('autre/modele');
+    const general = client([], { ...OPENROUTER, AI_MODEL_CV: 'general' });
+    await ask(general.ai, 'cv');
+    expect(general.bodies[0].model).toBe('z-ai/glm-5.3-flash');
+  });
+});
+
 describe('fonctions Netlify', () => {
   const realFetch = global.fetch;
   afterEach(() => { global.fetch = realFetch; });

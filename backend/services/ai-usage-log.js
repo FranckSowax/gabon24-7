@@ -99,4 +99,4 @@ async function summarizeAiUsage(supabase, days = 30) {
   return { days, truncated, calls: read, cost_usd: list.reduce((sum, s) => sum + s.cost_usd, 0), services: list };
 }
 
-module.exports = { trackAiRequest, withAiService, setAiService, recordAiUsage, summarizeAiUsage };
+module.exports = { currentService, trackAiRequest, withAiService, setAiService, recordAiUsage, summarizeAiUsage };

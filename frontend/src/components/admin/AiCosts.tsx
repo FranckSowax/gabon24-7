@@ -22,6 +22,7 @@ interface Usage {
 
 const LABELS: Record<string, string> = {
   resume_article: 'Résumé des articles',
+  cv_reformulation: 'Reformulation de CV',
   phrase_collecte: 'Résumé en une phrase (collecte)',
   idees_whatsapp: 'Idées business WhatsApp',
   bot_whatsapp: 'Bot WhatsApp',
