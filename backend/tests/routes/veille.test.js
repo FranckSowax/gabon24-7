@@ -112,6 +112,15 @@ describe('agent de veille', () => {
     delete process.env.VEILLE_AGENT_KEY;
     expect((await agent(request(app).get('/agent/veilles'))).status).toBe(503);
   });
+  it('lit X-Veille-Key en priorité, même si X-Agent-Key porte la clé du récap', async () => {
+    const get = (headers) => request(app).get('/agent/veilles').set(headers);
+    const recap = 'r'.repeat(40);
+    expect((await get({ 'X-Veille-Key': KEY, 'X-Agent-Key': recap })).status).toBe(200);
+    expect((await get({ 'X-Veille-Key': KEY })).status).toBe(200);
+    expect((await get({ 'X-Veille-Key': recap, 'X-Agent-Key': KEY })).status).toBe(401);
+    expect((await get({ 'X-Veille-Key': '', 'X-Agent-Key': KEY })).status).toBe(401);
+    expect((await get({})).status).toBe(401);
+  });
   it('mesure des critères, puis les enregistre ; le client qui change son choix les remet à zéro', async () => {
     const trial = await agent(request(app).put(`/agent/veilles/${VEILLE}/criteres`)).send({ termes: ['farine'], essai: true });
     expect(trial.body).toMatchObject({ enregistre: false, articles_7_jours: 1 });

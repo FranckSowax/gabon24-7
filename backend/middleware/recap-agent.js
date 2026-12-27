@@ -32,13 +32,15 @@ function _sameSecret(received, expected) {
  * Agent de veille (routes/agent-veille.js) : clé distincte, VEILLE_AGENT_KEY. Elle
  * permet de lire les critères des clients et de les notifier, ce que la clé du
  * récap ne doit pas ouvrir.
+ * Elle passe dans l'en-tête X-Veille-Key, ou à défaut X-Agent-Key.
  */
 function requireVeilleAgent(req, res, next) {
   const expected = process.env.VEILLE_AGENT_KEY;
   if (!expected || expected.length < MIN_KEY_LENGTH) {
     return res.status(503).json({ success: false, error: 'Agent de veille non configuré sur ce serveur' });
   }
-  const received = req.headers['x-agent-key'];
+  // Présent, X-Veille-Key fait foi : X-Agent-Key peut alors porter la clé du récap.
+  const received = req.headers['x-veille-key'] ?? req.headers['x-agent-key'];
   if (typeof received !== 'string' || !received || !_sameSecret(received, expected)) {
     return res.status(401).json({ success: false, error: 'Clé d\'agent invalide' });
   }
