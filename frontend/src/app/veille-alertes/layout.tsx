@@ -4,12 +4,12 @@ import { SITE_URL } from '@/lib/article-seo'
 // La page est un composant navigateur : elle ne peut pas déclarer ses propres
 // métadonnées. Sans ce fichier, elle reprenait le titre de l'accueil.
 export const metadata: Metadata = {
-  title: { absolute: 'Veille et alertes actualité Gabon — dès 2 000 FCFA/mois' },
+  title: { absolute: 'Veille et alertes actualité Gabon — dès 3 000 FCFA/mois' },
   description:
-    'Recevez les alertes de l\'actualité gabonaise qui vous concernent : notification dans l\'application et e-mail chaque matin. Essai gratuit 24 h, à partir de 2 000 FCFA/mois.',
+    'Recevez les alertes de l\'actualité gabonaise qui vous concernent : notification dans l\'application et e-mail chaque matin. Essai gratuit 24 h, à partir de 3 000 FCFA/mois.',
   alternates: { canonical: '/veille-alertes' },
   openGraph: {
-    title: 'Veille et alertes actualité Gabon — dès 2 000 FCFA/mois',
+    title: 'Veille et alertes actualité Gabon — dès 3 000 FCFA/mois',
     description:
       'Recevez les alertes de l\'actualité gabonaise qui vous concernent : notification dans l\'application et e-mail chaque matin. Essai gratuit 24 h.',
     url: '/veille-alertes',
@@ -17,7 +17,7 @@ export const metadata: Metadata = {
   },
 }
 
-// Prix affichés par défaut sur la page (2 000 et 15 000 FCFA/mois). S'ils
+// Prix affichés par défaut sur la page (3 000, 10 000 et 30 000 FCFA/mois). S'ils
 // changent en base, mettre ces deux valeurs à jour.
 const serviceJsonLd = {
   '@context': 'https://schema.org',
@@ -26,8 +26,9 @@ const serviceJsonLd = {
   provider: { '@id': `${SITE_URL}/#organization` },
   areaServed: { '@type': 'Country', name: 'Gabon' },
   offers: [
-    { '@type': 'Offer', name: 'Particulier', price: '2000', priceCurrency: 'XAF', url: `${SITE_URL}/veille-alertes` },
-    { '@type': 'Offer', name: 'Entreprise', price: '15000', priceCurrency: 'XAF', url: `${SITE_URL}/veille-alertes` },
+    { '@type': 'Offer', name: 'Essentiel', price: '3000', priceCurrency: 'XAF', url: `${SITE_URL}/veille-alertes` },
+    { '@type': 'Offer', name: 'Pro', price: '10000', priceCurrency: 'XAF', url: `${SITE_URL}/veille-alertes` },
+    { '@type': 'Offer', name: 'Entreprise', price: '30000', priceCurrency: 'XAF', url: `${SITE_URL}/veille-alertes` },
   ],
 }
 

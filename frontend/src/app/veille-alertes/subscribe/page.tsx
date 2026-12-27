@@ -95,7 +95,7 @@ function Subscribe() {
             </label>
           ))}
         </fieldset>
-        {tooMany && <p role="alert" className="mt-4 text-sm text-red-700">Cette offre permet {max} activités et {max} mots-clés. Retirez-en ou choisissez l’offre Entreprise.</p>}
+        {tooMany && <p role="alert" className="mt-4 text-sm text-red-700">Cette offre permet {max} activités et {max} mots-clés. Retirez-en ou choisissez une offre supérieure.</p>}
         {renewing && selected !== TRIAL && <p className="mt-4 text-sm text-slate-700">Votre veille actuelle est conservée. Vous pourrez la modifier à tout moment.</p>}
         {!user ? (
           <div className="mt-6">

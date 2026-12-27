@@ -16,7 +16,7 @@ const { alertSchema } = require('./alerts');
 
 const router = express.Router();
 const subscribeSchema = z.object({
-  planSlug: z.enum(['particulier', 'entreprise'], { error: 'Choisissez une offre' }),
+  planSlug: z.enum(['particulier', 'pro', 'entreprise'], { error: 'Choisissez une offre' }),
   duration: z.coerce.number().int().min(1).max(12).optional().default(1),
   alert: alertSchema,
 });

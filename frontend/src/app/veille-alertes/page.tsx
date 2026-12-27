@@ -73,7 +73,7 @@ export default function Page() {
 
         <section id="tarifs" aria-labelledby="titre-tarifs" className="scroll-mt-24">
           <h2 id="titre-tarifs" className="text-2xl font-bold tracking-tight text-slate-900">Tarifs</h2>
-          <div className="mt-6 grid gap-6 md:grid-cols-2">
+          <div className="mt-6 grid gap-6 lg:grid-cols-3">
             {plans.map((plan) => (
               <article key={plan.slug} className="flex flex-col rounded-xl border border-slate-300 p-6">
                 <h3 className="text-lg font-semibold text-slate-900">{plan.name}</h3>

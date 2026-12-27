@@ -46,6 +46,7 @@ it('refuse une veille vide ou une activité inconnue', async () => {
 it('transmet la veille choisie au paiement', async () => {
   await as(request(app).post('/veille/subscribe')).send({ planSlug: 'particulier', alert });
   expect(mockPay.mock.calls[0][0]).toMatchObject({ amount: 2000, veilleAlert: { keywords: ['Comilog'], categories: ['mines'] } });
+  expect((await as(request(app).post('/veille/subscribe')).send({ planSlug: 'gratuit', alert })).status).toBe(400);
   const tooMany = await as(request(app).post('/veille/subscribe')).send({ planSlug: 'particulier', alert: { ...alert, keywords: ['aa', 'bb', 'cc', 'dd'] } });
   expect(tooMany.status).toBe(400);
 });

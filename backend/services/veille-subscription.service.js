@@ -1,7 +1,7 @@
 /**
  * SERVICE VEILLE & ALERTES - Gestion des abonnements
  *
- * Gere les abonnements Veille (Particulier/Entreprise),
+ * Gere les abonnements Veille (Essentiel, Pro, Entreprise),
  * les essais de 24 h et les limites de chaque offre.
  */
 
