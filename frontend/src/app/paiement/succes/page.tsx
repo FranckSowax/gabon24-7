@@ -3,6 +3,8 @@
 import { Suspense, useState, useEffect } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useAuth } from '@/contexts/AuthContext'
+import { clearCart } from '@/lib/cart'
+import { clearPayment } from '@/lib/payment'
 import Header from '@/components/layout/Header'
 import Sidebar from '@/components/layout/Sidebar'
 import { CheckCircle, Gift, Sparkles, ArrowRight, CreditCard, Crown, Loader2 } from 'lucide-react'
@@ -19,23 +21,20 @@ function SuccesContent() {
   useEffect(() => {
     // Récupérer le type de paiement depuis le localStorage
     const type = localStorage.getItem('ebilling_payment_type')
-    setPaymentType(type)
+    // L'effet peut repasser après le nettoyage : garder le type déjà lu
+    if (type) setPaymentType(type)
 
     // Pour les paiements quiz, rediriger vers la page du jeu après 3 secondes
     if (type === 'quiz') {
       const gameSessionId = localStorage.getItem('game_session_id')
       if (gameSessionId) {
         setTimeout(() => {
-          localStorage.removeItem('ebilling_payment_reference')
-          localStorage.removeItem('ebilling_payment_type')
-          localStorage.removeItem('ebilling_payment_url')
           router.push(`/jeu/${gameSessionId}?registered=true`)
         }, 3000)
       }
     } else {
-      localStorage.removeItem('ebilling_payment_reference')
-      localStorage.removeItem('ebilling_payment_type')
-      localStorage.removeItem('ebilling_payment_url')
+      if (type === 'campaign') clearCart()
+      clearPayment()
     }
 
     // Rafraîchir les données utilisateur (abonnement, crédits)
@@ -159,6 +158,22 @@ function SuccesContent() {
                   </div>
                 )}
 
+                {(paymentType === 'veille' || paymentType === 'campaign') && (
+                  <div className="text-center mb-8">
+                    <div className="w-16 h-16 bg-green-100 rounded-full mx-auto mb-4 flex items-center justify-center">
+                      <CheckCircle className="w-8 h-8 text-green-600" />
+                    </div>
+                    <h2 className="text-xl font-bold text-gray-900 mb-2">
+                      {paymentType === 'veille' ? 'Votre veille est active !' : 'Campagne payée !'}
+                    </h2>
+                    <p className="text-gray-600">
+                      {paymentType === 'veille'
+                        ? 'Vous recevrez les alertes sur votre numéro WhatsApp.'
+                        : 'Notre équipe va la vérifier avant de la diffuser.'}
+                    </p>
+                  </div>
+                )}
+
                 {!paymentType && (
                   <div className="text-center mb-8">
                     <div className="w-16 h-16 bg-green-100 rounded-full mx-auto mb-4 flex items-center justify-center">
@@ -185,10 +200,10 @@ function SuccesContent() {
                 {/* Actions */}
                 <div className="space-y-3">
                   <button
-                    onClick={() => router.push('/mon-profil?tab=credits')}
+                    onClick={() => router.push(paymentType === 'veille' ? '/veille' : '/mon-profil?tab=credits')}
                     className="w-full py-3 bg-gradient-to-r from-orange-500 to-red-600 text-white rounded-lg font-semibold hover:from-orange-600 hover:to-red-700 flex items-center justify-center gap-2 transition-all"
                   >
-                    Voir mon solde
+                    {paymentType === 'veille' ? 'Ma veille' : paymentType === 'campaign' ? 'Mon profil' : 'Voir mon solde'}
                     <ArrowRight className="w-5 h-5" />
                   </button>
 
@@ -202,7 +217,7 @@ function SuccesContent() {
 
                 {/* Note */}
                 <p className="text-center text-sm text-gray-500 mt-6">
-                  Un email de confirmation vous sera envoyé dans les prochaines minutes.
+                  Retrouvez ce paiement dans votre profil.
                 </p>
               </div>
             </div>

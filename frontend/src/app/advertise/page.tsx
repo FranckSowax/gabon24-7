@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import axios from '@/lib/axios'
+import { goToPayment } from '@/lib/payment'
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001'
 
@@ -182,14 +183,7 @@ export default function AdvertisePage() {
         throw new Error(payment.data?.error || 'Ouverture du paiement impossible')
       }
 
-      const { reference, payment_url: paymentUrl } = payment.data.data
-      localStorage.setItem('ebilling_payment_reference', reference)
-      localStorage.setItem('ebilling_payment_type', 'campaign')
-      if (paymentUrl) {
-        localStorage.setItem('ebilling_payment_url', paymentUrl)
-        window.open(paymentUrl, '_blank')
-      }
-      window.location.assign(`/paiement/attente?reference=${encodeURIComponent(reference)}`)
+      goToPayment(payment.data.data, 'campaign')
     } catch (error) {
       console.error('Erreur soumission:', error)
       const response = (error as { response?: { status?: number; data?: { error?: string } } })?.response

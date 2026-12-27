@@ -58,7 +58,6 @@ jest.mock('../../supabase-config', () => {
 });
 
 const supabaseMock = require('../../supabase-config');
-const PaymentService = require('../../services/payment.service').constructor;
 
 function createApp() {
   const app = express();
@@ -141,70 +140,11 @@ describe('Routes crédits — pas de crédits sans paiement', () => {
     expect(res.status).toBe(403);
   });
 
-  it('webhook Mobile Money fermé tant que le secret n\'est pas configuré', async () => {
-    const res = await request(app)
-      .post('/api/credits-premium/webhook/mobile-money')
-      .send({ transactionId: 'tx-1', status: 'SUCCESS' });
-
-    expect(res.status).toBe(503);
+  it('les anciens circuits d\'achat sont retirés', async () => {
+    const purchase = await request(app).post('/api/credits-premium/purchase').set('x-test-user', USER_ID).send({ packageId: 'pkg-1', paymentMethod: 'cash' });
+    const webhook = await request(app).post('/api/credits-premium/webhook/mobile-money').send({ transactionId: 'tx-1', status: 'SUCCESS' });
+    expect(purchase.status).toBe(410);
+    expect(webhook.status).toBe(404);
     expect(supabaseMock.__state.writes).toHaveLength(0);
-  });
-
-  it('webhook Mobile Money refuse un mauvais secret et accepte le bon', async () => {
-    process.env.MOBILE_MONEY_WEBHOOK_SECRET = 'secret-de-test';
-
-    const bad = await request(app)
-      .post('/api/credits-premium/webhook/mobile-money')
-      .set('x-webhook-secret', 'faux')
-      .send({ transactionId: 'tx-1', status: 'SUCCESS' });
-    expect(bad.status).toBe(401);
-    expect(supabaseMock.__state.writes).toHaveLength(0);
-
-    const good = await request(app)
-      .post('/api/credits-premium/webhook/mobile-money')
-      .set('x-webhook-secret', 'secret-de-test')
-      .send({ transactionId: 'tx-1', status: 'SUCCESS' });
-    expect(good.status).toBe(200);
-    expect(supabaseMock.__state.writes).toHaveLength(1);
-  });
-
-  it('POST /api/credits-premium/purchase refuse une méthode de paiement inconnue', async () => {
-    const res = await request(app)
-      .post('/api/credits-premium/purchase')
-      .set('x-test-user', USER_ID)
-      .send({ packageId: 'pkg-1', paymentMethod: 'gratuit' });
-
-    expect(res.status).toBe(400);
-    expect(supabaseMock.__state.writes).toHaveLength(0);
-  });
-});
-
-describe('PaymentService — fournisseur démo', () => {
-  const originalEnv = process.env.NODE_ENV;
-  const originalFlag = process.env.ALLOW_DEMO_PAYMENTS;
-
-  afterEach(() => {
-    process.env.NODE_ENV = originalEnv;
-    if (originalFlag === undefined) delete process.env.ALLOW_DEMO_PAYMENTS;
-    else process.env.ALLOW_DEMO_PAYMENTS = originalFlag;
-  });
-
-  it('une méthode inconnue ne retombe plus sur le fournisseur démo', () => {
-    const service = new PaymentService();
-    expect(() => service.getProvider('inconnue')).toThrow('Méthode de paiement non supportée');
-    expect(() => service.getProvider('constructor')).toThrow('Méthode de paiement non supportée');
-  });
-
-  it('le fournisseur démo est indisponible par défaut', () => {
-    delete process.env.ALLOW_DEMO_PAYMENTS;
-    const service = new PaymentService();
-    expect(() => service.getProvider('demo')).toThrow('Méthode de paiement non supportée');
-  });
-
-  it('le fournisseur démo reste indisponible en production, même avec le flag', () => {
-    process.env.NODE_ENV = 'production';
-    process.env.ALLOW_DEMO_PAYMENTS = 'true';
-    const service = new PaymentService();
-    expect(() => service.getProvider('demo')).toThrow('Méthode de paiement non supportée');
   });
 });

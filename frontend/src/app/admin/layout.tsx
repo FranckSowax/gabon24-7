@@ -21,6 +21,7 @@ import {
   GraduationCap,
   Gamepad2,
   Coins,
+  CreditCard,
   Rss,
   Building2,
   Landmark,
@@ -104,6 +105,7 @@ export default function AdminLayout({
     { name: 'Flip Ad', href: '/admin/flip-ad', icon: RotateCw, badge: 'NEW' },
     { name: 'Feedbacks', href: '/admin/feedbacks', icon: MessageSquare },
     { name: 'Tarification', href: '/admin/tarification', icon: Coins },
+    { name: 'Paiements', href: '/admin/paiements', icon: CreditCard },
     { name: 'Jeu Quiz', href: '/admin/jeu', icon: Gamepad2, badge: 'NEW' },
     { name: 'Paramètres', href: '/admin/settings', icon: Settings },
   ];

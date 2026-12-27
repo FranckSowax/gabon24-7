@@ -206,22 +206,22 @@ function AttenteContent() {
                     En attente de paiement
                   </h1>
                   <p className="text-gray-400 mb-6">
-                    Complétez votre paiement sur le portail E-Billing.
+                    Nous vérifions votre paiement.
                     <br />
                     <strong className="text-gray-300">Cette page se mettra à jour automatiquement.</strong>
                   </p>
 
                   {/* Lien vers le portail */}
                   <div className="mb-6">
-                    <p className="text-sm text-gray-500 mb-2">Le portail de paiement ne s&apos;est pas ouvert ?</p>
+                    <p className="text-sm text-gray-500 mb-2">Vous n&apos;avez pas terminé le paiement ?</p>
                     <button
                       onClick={() => {
-                        window.open(`${API_URL}/api/payments/portail/${encodeURIComponent(reference || '')}`, '_blank')
+                        window.location.assign(`${API_URL}/api/payments/portail/${encodeURIComponent(reference || '')}`)
                       }}
                       className="inline-flex items-center gap-2 px-4 py-2 bg-orange-500/20 text-orange-400 rounded-lg hover:bg-orange-500/30 transition-colors text-sm"
                     >
                       <ExternalLink className="w-4 h-4" />
-                      Ouvrir le portail de paiement
+                      Reprendre le paiement
                     </button>
                   </div>
 
@@ -268,7 +268,7 @@ function AttenteContent() {
                       onClick={() => router.push('/mon-profil')}
                       className="flex-1 py-3 bg-gray-700 text-gray-300 rounded-xl font-medium hover:bg-gray-600 transition-colors"
                     >
-                      Annuler
+                      Mon profil
                     </button>
                   </div>
                 </>

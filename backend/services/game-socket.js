@@ -125,6 +125,18 @@ class GameSocketService {
     return this.sessions.get(sessionId);
   }
 
+  /** Session gratuite, ou place payée par ce compte. En cas de doute sur le paiement, on refuse. */
+  async hasPlace(sessionId, userId) {
+    if (sessionId === 'demo' || sessionId === 'training') return true;
+    const { data: session, error } = await supabase
+      .from('game_sessions').select('entry_fee').eq('id', sessionId).maybeSingle();
+    if (error || !session) return false;
+    if (!(Number(session.entry_fee) > 0)) return true;
+    const { data: place } = await supabase
+      .from('quiz_participants').select('id').eq('quiz_id', sessionId).eq('user_id', userId).maybeSingle();
+    return Boolean(place);
+  }
+
   /**
    * Indique si une session peut être rejointe : identifiants spéciaux gérés
    * côté client (démo, entraînement) ou session présente en base. En cas de
@@ -169,6 +181,11 @@ class GameSocketService {
     const userId = socket.data && socket.data.userId;
     if (!userId) {
       socket.emit('session-error', { error: 'Connexion non authentifiée' });
+      return;
+    }
+
+    if (!(await this.hasPlace(sessionId, userId))) {
+      socket.emit('session-error', { error: 'Paiement requis pour cette session' });
       return;
     }
 

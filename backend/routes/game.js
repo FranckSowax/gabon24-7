@@ -1992,11 +1992,30 @@ router.post('/sessions/:id/register', async (req, res) => {
       });
     }
 
+    // Session payante : utiliser la place créée à la livraison du paiement.
+    // La mise à jour conditionnelle n'aboutit qu'une fois par place payée.
+    let place = null;
+    if (Number(session.entry_fee) > 0) {
+      const { data: places, error: placeError } = await supabase
+        .from('quiz_participants')
+        .update({ status: 'playing' })
+        .eq('quiz_id', realSessionId)
+        .eq('user_id', req.user.id)
+        .eq('status', 'registered')
+        .select('id');
+      if (placeError) throw placeError;
+      if (!places?.length) {
+        return res.status(402).json({ success: false, error: 'Paiement requis pour cette session' });
+      }
+      place = places[0];
+    }
+
     // Créer l'inscription
     const { data: registration, error: regError } = await supabase
       .from('game_registrations')
       .insert({
         session_id: realSessionId,
+        user_id: req.user.id,
         player_name,
         whatsapp_number,
         email
@@ -2004,7 +2023,11 @@ router.post('/sessions/:id/register', async (req, res) => {
       .select()
       .single();
 
-    if (regError) throw regError;
+    if (regError) {
+      // La place payée reste utilisable
+      if (place) await supabase.from('quiz_participants').update({ status: 'registered' }).eq('id', place.id);
+      throw regError;
+    }
 
     // Mettre à jour le compteur et la cagnotte
     await supabase

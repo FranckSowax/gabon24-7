@@ -1,12 +1,13 @@
 'use client'
 
 import PurchaseConsent from '@/components/legal/PurchaseConsent'
-import { Suspense, useState, useEffect, useCallback } from 'react'
+import { Suspense, useState, useEffect } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { ArrowLeft, Shield, Check, Loader2, X, Plus } from 'lucide-react'
+import { ArrowLeft, Shield, X, Plus } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
 import { supabase } from '@/lib/auth'
+import { goToPayment } from '@/lib/payment'
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://gabon24-7-production.up.railway.app'
 
@@ -44,8 +45,6 @@ function VeilleSubscribeContent() {
   const [keywordInput, setKeywordInput] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-  const [paymentRef, setPaymentRef] = useState('')
-  const [paymentStatus, setPaymentStatus] = useState<'idle' | 'pending' | 'success' | 'failed'>('idle')
 
   // Charger les plans
   useEffect(() => {
@@ -60,7 +59,7 @@ function VeilleSubscribeContent() {
   // Rediriger si pas connecte
   useEffect(() => {
     if (!authLoading && !user) {
-      router.push(`/auth/signin?redirect=/veille-alertes/subscribe?plan=${planSlug}`)
+      router.push(`/auth/signin?redirectTo=${encodeURIComponent(`/veille-alertes/subscribe?plan=${planSlug}`)}`)
     }
   }, [authLoading, user, router, planSlug])
 
@@ -131,11 +130,7 @@ function VeilleSubscribeContent() {
         return
       }
 
-      // Ouvrir le portail E-Billing dans un popup
-      setPaymentRef(data.reference)
-      setPaymentStatus('pending')
-
-      window.open(data.payment_url, '_blank', 'width=600,height=700,scrollbars=yes')
+      goToPayment(data, 'veille')
 
     } catch {
       setError('Erreur de connexion. Veuillez reessayer.')
@@ -144,68 +139,10 @@ function VeilleSubscribeContent() {
     }
   }
 
-  // Polling du statut de paiement
-  const pollPaymentStatus = useCallback(async () => {
-    if (!paymentRef) return
-
-    try {
-      const { data: { session: currentSession } } = await supabase.auth.getSession()
-      if (!currentSession?.access_token) return
-
-      const res = await fetch(`${API_URL}/api/payments/status/${paymentRef}`, {
-        headers: { 'Authorization': `Bearer ${currentSession.access_token}` }
-      })
-      const data = await res.json()
-
-      const { status, delivered } = data.payment || {}
-
-      if (status === 'completed' && delivered) {
-        setPaymentStatus('success')
-        setTimeout(() => router.push('/veille'), 2000)
-      } else if (['failed', 'cancelled', 'expired'].includes(status)) {
-        setPaymentStatus('failed')
-        setError('Le paiement a echoue, a expire ou a ete annule.')
-      } else if (status === 'review') {
-        setPaymentStatus('failed')
-        setError('Le montant recu ne correspond pas. Notre equipe va controler votre paiement.')
-      }
-    } catch {
-      // Silently retry
-    }
-  }, [paymentRef, router])
-
-  useEffect(() => {
-    if (paymentStatus !== 'pending') return
-
-    const interval = setInterval(pollPaymentStatus, 5000)
-    return () => clearInterval(interval)
-  }, [paymentStatus, pollPaymentStatus])
-
   if (!user) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="animate-spin w-8 h-8 border-2 border-orange-500 border-t-transparent rounded-full" />
-      </div>
-    )
-  }
-
-  // Success state
-  if (paymentStatus === 'success') {
-    return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center px-4">
-        <div className="text-center max-w-md">
-          <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-green-100 flex items-center justify-center">
-            <Check className="w-8 h-8 text-green-500" />
-          </div>
-          <h1 className="text-2xl font-bold text-gray-900 mb-2">Abonnement active !</h1>
-          <p className="text-gray-500 mb-2">
-            Votre veille WhatsApp est en place. Vous recevrez des alertes sur votre numero.
-          </p>
-          <p className="text-sm text-gray-400 mb-4">
-            Redirection vers votre tableau de bord...
-          </p>
-          <Loader2 className="w-5 h-5 animate-spin mx-auto text-gray-400" />
-        </div>
       </div>
     )
   }
@@ -227,18 +164,6 @@ function VeilleSubscribeContent() {
         <p className="text-gray-500 mb-8">
           Connecte en tant que <strong>{user.email}</strong>
         </p>
-
-        {/* Waiting for payment */}
-        {paymentStatus === 'pending' && (
-          <div className="bg-amber-50 border border-amber-200 rounded-xl p-6 mb-8 text-center">
-            <Loader2 className="w-8 h-8 animate-spin mx-auto text-amber-500 mb-3" />
-            <h3 className="font-semibold text-amber-900 mb-1">Paiement en cours...</h3>
-            <p className="text-sm text-amber-700">
-              Completez votre paiement dans la fenetre E-Billing.
-              Cette page se mettra a jour automatiquement.
-            </p>
-          </div>
-        )}
 
         <form onSubmit={handleSubscribe} className="space-y-6">
           {/* Plan Selection */}
@@ -360,7 +285,7 @@ function VeilleSubscribeContent() {
 
           <button
             type="submit"
-            disabled={loading || paymentStatus === 'pending' || !accepted}
+            disabled={loading || !accepted}
             className="w-full py-3.5 px-6 bg-gradient-to-r from-orange-500 to-red-500 text-white font-semibold rounded-xl hover:shadow-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {loading ? 'Preparation...' : `Payer ${currentPlan?.price_monthly?.toLocaleString('fr-FR') || ''} FCFA`}
@@ -368,7 +293,7 @@ function VeilleSubscribeContent() {
 
           <div className="flex items-center gap-2 justify-center text-xs text-gray-400">
             <Shield className="w-3 h-3" />
-            Paiement securise via E-Billing (Airtel Money, Moov Money, Visa, Mastercard)
+            Paiement securise via E-Billing (Airtel Money, Moov Money)
           </div>
         </form>
       </div>

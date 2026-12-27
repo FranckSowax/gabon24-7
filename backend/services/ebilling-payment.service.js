@@ -4,8 +4,8 @@
  * Crédits, abonnements, quiz, campagnes, veille. Airtel Money et Moov Money, en XAF.
  *
  * Deux chemins, même processus (PAYMENT_PROVIDER) :
- * - « ebilling » (défaut) : API E-Billing directe, avec les identifiants du marchand
- * - « futursowax » (repli) : portail futursowax.com/paiement, sans identifiants
+ * - « futursowax » (défaut) : portail futursowax.com/paiement, sans identifiants
+ * - « ebilling » : API E-Billing directe, avec les identifiants du marchand
  *
  * 1. Le paiement est enregistré « pending » en base, montant calculé par le serveur
  * 2. La facture est créée (sur futursowax : init.php puis portal.php)
@@ -24,7 +24,7 @@ const crypto = require('crypto');
 const whapiService = require('./whapiService');
 const { computeCampaignPrice } = require('./campaign-pricing');
 
-const PROVIDER = process.env.PAYMENT_PROVIDER === 'futursowax' ? 'futursowax' : 'ebilling';
+const PROVIDER = process.env.PAYMENT_PROVIDER === 'ebilling' ? 'ebilling' : 'futursowax';
 
 // Hôtes de production d'après la documentation E-Billing, malgré leur nom.
 const EBILLING_API_URL = process.env.EBILLING_API_URL || 'https://stg.billing-easy.com/api/v1/merchant/e_bills';
@@ -86,6 +86,7 @@ class EBillingPaymentService {
     this.token = null; // { value, expiresAt }
     this.tokenRequest = null;
     this.reconciling = false;
+    this.health = null; // { at, result }
     this.lastChecks = new Map(); // référence → dernière interrogation par la page d'attente
   }
 
@@ -99,7 +100,7 @@ class EBillingPaymentService {
   }
 
   // =====================================================
-  // REPLI : PORTAIL FUTURSOWAX
+  // PORTAIL FUTURSOWAX
   // =====================================================
 
   /** Appel au portail. Lève une erreur si la réponse n'est pas du JSON (page anti-robot). */
@@ -117,6 +118,26 @@ class EBillingPaymentService {
       throw new Error(`Réponse du portail illisible (HTTP ${response.status}) — serveur peut-être bloqué par l'anti-robot`);
     }
     return { ok: response.status >= 200 && response.status < 300, body };
+  }
+
+  /**
+   * Le serveur peut-il joindre le portail ? Interroge une référence qui n'existe pas :
+   * rien n'est créé. Résultat gardé une minute.
+   */
+  async checkHealth() {
+    if (PROVIDER !== 'futursowax') return { provider: PROVIDER };
+    if (!this.health || Date.now() - this.health.at > MINUTE) {
+      let portal = 'ok';
+      try {
+        const { body } = await this.callPortal(`check_status.php?external_reference=${REFERENCE_PREFIX}_0_SANTE`);
+        if (!body.data?.status) throw new Error('Réponse du portail inattendue');
+      } catch (err) {
+        console.error('❌ Portail de paiement injoignable:', err.message);
+        portal = 'indisponible';
+      }
+      this.health = { at: Date.now(), result: { provider: PROVIDER, portal } };
+    }
+    return this.health.result;
   }
 
   /** Inscrit la référence sur le portail puis crée la facture. */
@@ -241,7 +262,7 @@ class EBillingPaymentService {
   }
 
   // =====================================================
-  // FOURNISSEUR DE PAIEMENT (direct ou repli)
+  // FOURNISSEUR DE PAIEMENT
   // =====================================================
 
   async createInvoice({ amount, description, reference, payerName, payerEmail }) {
@@ -408,6 +429,12 @@ class EBillingPaymentService {
 
       if (!gameSession) return { success: false, error: 'Session de jeu non trouvée' };
       if (!gameSession.entry_fee || gameSession.entry_fee <= 0) return { success: false, error: 'Cette session est gratuite' };
+
+      // Une place par compte et par session : un second paiement ne pourrait pas être livré
+      const { data: places, error: placeError } = await this.supabase
+        .from('quiz_participants').select('id').eq('quiz_id', gameSession.id).eq('user_id', userId).limit(1);
+      if (placeError) throw new Error(placeError.message);
+      if (places?.length) return { success: false, error: 'Vous avez déjà payé votre place pour cette session' };
 
       const reference = this.generateReference();
 
@@ -815,6 +842,21 @@ class EBillingPaymentService {
       console.error('❌ Erreur historique paiements:', err);
       return { success: false, error: err.message };
     }
+  }
+
+  /** Derniers paiements, pour l'admin. */
+  async listPayments({ status, limit = 100 } = {}) {
+    let query = this.supabase.from('ebilling_payments')
+      .select('reference, bill_id, user_id, amount, status, payment_type, description, credits_granted, delivery_error, created_at, completed_at, metadata')
+      .order('created_at', { ascending: false }).limit(limit);
+    if (status) query = query.eq('status', status);
+    const { data, error } = await query;
+    if (error) throw new Error(error.message);
+    return data.map(({ metadata, user_id: userId, ...payment }) => ({
+      ...payment,
+      customer: metadata?.user_email || metadata?.user_name || (userId ? 'Client' : 'Compte supprimé'),
+      provider: metadata?.provider || null,
+    }));
   }
 
   /** Reprend une liste de paiements ; l'échec de l'un n'arrête pas les autres. */

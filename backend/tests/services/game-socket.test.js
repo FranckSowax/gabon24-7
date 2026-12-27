@@ -256,3 +256,19 @@ describe('submit-answer', () => {
     }
   );
 });
+
+describe('session payante', () => {
+  it('refuse un joueur sans place payée et accepte les autres', async () => {
+    mockLookup.mockImplementation(async (value) => {
+      if (value === KNOWN_SESSION) return { data: { id: value, max_players: 2, entry_fee: 500 }, error: null };
+      return { data: value === 'user-paye' ? { id: 'place' } : null, error: null }; // recherche de la place par compte
+    });
+    const sans = makeSocket('sans');
+    const paye = makeSocket('paye');
+    await gameSocket.handleJoinSession(sans, { sessionId: KNOWN_SESSION, odName: 'A' });
+    await gameSocket.handleJoinSession(paye, { sessionId: KNOWN_SESSION, odName: 'B' });
+    expect(sans.join).not.toHaveBeenCalled();
+    expect(sans.emit).toHaveBeenCalledWith('session-error', { error: 'Paiement requis pour cette session' });
+    expect(paye.join).toHaveBeenCalledWith(KNOWN_SESSION);
+  });
+});

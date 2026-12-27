@@ -2,6 +2,7 @@
 
 import { Suspense, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
+import { paymentRetryPage } from '@/lib/payment'
 import Header from '@/components/layout/Header'
 import Sidebar from '@/components/layout/Sidebar'
 import { XCircle, RefreshCw, ArrowLeft, HelpCircle, Phone, MessageCircle, Loader2 } from 'lucide-react'
@@ -32,7 +33,7 @@ function EchecContent() {
       case 'timeout':
         return {
           title: 'Délai dépassé',
-          message: 'Vous n\'avez pas confirmé le paiement dans le délai imparti. La transaction a été annulée.',
+          message: 'Le paiement n\'a pas été confirmé à temps. Si vous avez payé, votre achat sera activé dès la confirmation.',
           icon: '⏰'
         }
       case 'insufficient_funds':
@@ -125,7 +126,7 @@ function EchecContent() {
                 {/* Actions */}
                 <div className="space-y-3">
                   <button
-                    onClick={() => router.back()}
+                    onClick={() => router.push(paymentRetryPage())}
                     className="w-full py-3 bg-gradient-to-r from-orange-500 to-red-600 text-white rounded-lg font-semibold hover:from-orange-600 hover:to-red-700 flex items-center justify-center gap-2 transition-all"
                   >
                     <RefreshCw className="w-5 h-5" />
@@ -171,7 +172,7 @@ function EchecContent() {
             {/* Note de sécurité */}
             <div className="mt-6 text-center">
               <p className="text-sm text-gray-500">
-                🔒 Aucun montant n'a été débité de votre compte
+                Si un montant a été débité, gardez votre référence et contactez-nous
               </p>
             </div>
           </div>

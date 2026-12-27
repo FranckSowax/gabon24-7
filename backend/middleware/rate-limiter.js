@@ -108,7 +108,7 @@ const paymentLimiter = rateLimit({
   max: 20,
   standardHeaders: true,
   legacyHeaders: false,
-  skip: (req) => req.method === 'GET' || req.path.startsWith('/retry-credits/'),
+  skip: (req) => req.method === 'GET' || req.path.startsWith('/retry-credits/') || req.path.startsWith('/admin/'),
   message: {
     success: false,
     error: 'Trop de tentatives de paiement. Veuillez patienter.',

@@ -1,5 +1,6 @@
 'use client'
 
+import { goToPayment } from '@/lib/payment'
 import { Suspense, useState, useEffect } from 'react'
 import { useAuth } from '@/contexts/AuthContext'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -95,7 +96,7 @@ function PaiementContent() {
   // Rediriger si non connecté
   useEffect(() => {
     if (!authLoading && !user) {
-      router.push('/auth/signup?redirect=/paiement?' + (searchParams?.toString() || ''))
+      router.push('/auth/signup?redirectTo=' + encodeURIComponent('/paiement?' + (searchParams?.toString() || '')))
     }
   }, [user, authLoading, router, searchParams])
 
@@ -112,7 +113,7 @@ function PaiementContent() {
       if (sessionError || !sessionData.session) {
         setError('Votre session a expiré. Veuillez vous reconnecter.')
         setTimeout(() => {
-          router.push('/auth/signin?redirect=' + encodeURIComponent(window.location.pathname + window.location.search))
+          router.push('/auth/signin?redirectTo=' + encodeURIComponent(window.location.pathname + window.location.search))
         }, 2000)
         return
       }
@@ -153,18 +154,7 @@ function PaiementContent() {
         throw new Error(data.error || 'Erreur lors de l\'initiation du paiement')
       }
 
-      // Sauvegarder les infos pour les pages suivantes
-      localStorage.setItem('ebilling_payment_reference', data.data.reference)
-      localStorage.setItem('ebilling_payment_type', paymentConfig.type)
-      if (data.data.payment_url) {
-        localStorage.setItem('ebilling_payment_url', data.data.payment_url)
-      }
-
-      // Ouvrir le portail E-Billing directement et rediriger vers la page d'attente
-      if (data.data.payment_url) {
-        window.open(data.data.payment_url, '_blank')
-      }
-      router.push(`/paiement/attente?reference=${data.data.reference}`)
+      goToPayment(data.data, paymentConfig.type)
 
     } catch (err: any) {
       console.error('Erreur paiement:', err)
@@ -316,8 +306,8 @@ function PaiementContent() {
                     <h4 className="font-medium text-orange-300">Redirection vers E-Billing</h4>
                   </div>
                   <p className="text-sm text-gray-400">
-                    Vous allez être redirigé vers le portail de paiement sécurisé E-Billing.
-                    Choisissez votre moyen de paiement : Mobile Money (Airtel, Moov) ou Carte bancaire (Visa, Mastercard).
+                    Vous allez être redirigé vers la page de paiement sécurisée E-Billing.
+                    Choisissez Airtel Money ou Moov Money et saisissez votre numéro.
                   </p>
                 </div>
 
@@ -326,8 +316,8 @@ function PaiementContent() {
                   <div className="flex items-start gap-3">
                     <AlertCircle className="w-5 h-5 text-blue-400 flex-shrink-0 mt-0.5" />
                     <p className="text-sm text-blue-300">
-                      <strong>Important :</strong> Après avoir effectué votre paiement sur le portail E-Billing,
-                      revenez sur cette plateforme pour que vos crédits soient automatiquement ajoutés à votre compte.
+                      <strong>Bon à savoir :</strong> après le paiement, vous revenez ici automatiquement. Votre achat est activé
+                      dès la confirmation, même si vous fermez la page.
                     </p>
                   </div>
                 </div>

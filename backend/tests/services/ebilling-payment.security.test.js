@@ -169,7 +169,7 @@ describe('Paiement — identifiants E-Billing', () => {
   });
 });
 
-describe('Paiement — repli futursowax', () => {
+describe('Paiement — portail futursowax', () => {
   const FUTURSOWAX = { ...PENDING_PAYMENT, metadata: { provider: 'futursowax' } };
   const portal = (data) => ({ status: 200, data: { success: true, data: { external_reference: REF, amount: 5000, ...data } } });
 
@@ -341,5 +341,43 @@ describe('E-Billing — paiement de campagnes', () => {
     expect((await free.initiateCampaignPayment({ userId: 'user-1', campaignIds: ['c-a'] })).success).toBe(false);
     expect(paid.initiatePayment).not.toHaveBeenCalled();
     expect(free.initiatePayment).not.toHaveBeenCalled();
+  });
+});
+
+describe('Paiement — portail par défaut', () => {
+  it('passe par futursowax sans aucun identifiant', async () => {
+    const { service, axios } = createService({}, { EBILLING_CLIENT_ID: '', EBILLING_CLIENT_SECRET: '' });
+    axios.request
+      .mockResolvedValueOnce({ status: 200, data: { success: true } })
+      .mockResolvedValueOnce({ status: 200, data: { success: true, data: { bill_id: 42, post_url: 'https://staging.billing-easy.net' } } });
+    expect((await service.createInvoice({ amount: 1000, reference: REF })).success).toBe(true);
+    const [init, portal] = axios.request.mock.calls.map(([c]) => ({ url: c.url, form: Object.fromEntries(new URLSearchParams(c.data)) }));
+    expect(init.url).toMatch(/\/init\.php$/);
+    expect(init.form).toMatchObject({ external_reference: REF, amount: '1000' });
+    expect(portal.form).toMatchObject({ reference: REF, amount: '1000', callback_url: `https://gaboninsight.com/paiement/attente?ref=${REF}` });
+  });
+
+  it('n\'envoie pas payer le client si l\'inscription échoue', async () => {
+    const { service, axios } = createService({});
+    axios.request.mockResolvedValue({ status: 200, data: { success: false, error: 'refus' } });
+    expect(await service.createInvoice({ amount: 1000, reference: REF })).toMatchObject({ success: false, http_code: 503 });
+    expect(axios.request).toHaveBeenCalledTimes(1);
+  });
+
+  it('signale un serveur bloqué par l\'anti-robot', async () => {
+    const { service, axios } = createService({});
+    axios.request.mockResolvedValue({ status: 200, data: '<html>captcha</html>' });
+    expect(await service.checkHealth()).toEqual({ provider: 'futursowax', portal: 'indisponible' });
+    await service.checkHealth();
+    expect(axios.request).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuse un second paiement pour une place de quiz déjà payée', async () => {
+    const { service, fake } = createService({
+      game_sessions: { data: { id: 's1', name: 'Midi', entry_fee: 500 }, error: null },
+      quiz_participants: { data: [{ id: 'p1' }], error: null },
+    });
+    expect((await service.initiateQuizPayment({ userId: 'user-1', quizId: 'midi' })).error).toMatch(/déjà payé/);
+    expect(fake.writes).toHaveLength(0);
   });
 });

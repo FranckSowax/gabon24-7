@@ -1,5 +1,6 @@
 'use client'
 
+import { clearPayment } from '@/lib/payment'
 import React, { useState, useEffect, useCallback, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { io, type Socket } from 'socket.io-client'
@@ -742,9 +743,7 @@ export default function GameInterface({ initialSessionId }: { initialSessionId?:
         localStorage.removeItem('game_player_name')
         localStorage.removeItem('game_phone_number')
         localStorage.removeItem('game_session_name')
-        localStorage.removeItem('ebilling_payment_type')
-        localStorage.removeItem('ebilling_payment_reference')
-        localStorage.removeItem('ebilling_payment_url')
+        clearPayment()
 
         // Enregistrer l'inscription en base (le paiement a déjà été validé)
         fetch(`${API_URL}/api/game/sessions/${storedSessionId}/register`, {
@@ -756,7 +755,8 @@ export default function GameInterface({ initialSessionId }: { initialSessionId?:
             payment_status: 'paid',
             amount_paid: selectedSession?.entryFee || 0
           })
-        }).then(() => {
+        }).then((res) => {
+          if (!res.ok) throw new Error(`HTTP ${res.status}`)
           console.log('✅ Inscription enregistrée après paiement')
         }).catch(err => {
           console.error('Erreur enregistrement post-paiement:', err)

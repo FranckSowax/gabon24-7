@@ -1,7 +1,7 @@
 /**
- * ROUTES DE PAIEMENT - E-Billing (Gabon Insight)
+ * ROUTES DE PAIEMENT MOBILE MONEY (Gabon Insight)
  *
- * Endpoints pour tous les paiements via E-Billing:
+ * Tous les achats passent par ici (veille : POST /api/veille/subscribe, même service):
  * - POST /api/payments/credits      - Achat de crédits
  * - POST /api/payments/subscription  - Abonnement
  * - POST /api/payments/quiz          - Inscription quiz
@@ -9,7 +9,9 @@
  * - GET  /api/payments/status/:ref   - Statut d'un paiement (polling)
  * - GET  /api/payments/history       - Historique des paiements
  * - GET  /api/payments/portail/:ref  - Redirection vers la page de paiement E-Billing
- * - GET  /api/payments/health        - Santé du service
+ * - GET  /api/payments/health        - Santé du service et du portail
+ * - GET  /api/payments/admin         - Derniers paiements (admin)
+ * - POST /api/payments/admin/:ref/verifier - Revérifier un paiement (admin)
  */
 
 const crypto = require('crypto');
@@ -17,7 +19,7 @@ const express = require('express');
 const router = express.Router();
 const { z } = require('zod');
 const ebillingService = require('../services/ebilling-payment.service');
-const { requireAuth } = require('../middleware/auth');
+const { requireAuth, requireAdmin } = require('../middleware/auth');
 
 // ============================================
 // SCHÉMAS DE VALIDATION
@@ -373,10 +375,32 @@ router.get('/portail/:reference', async (req, res) => {
 router.get('/health', async (req, res) => {
   res.json({
     status: 'ok',
-    service: 'ebilling-payments',
-    provider: 'Gabon Insight E-Billing',
+    service: 'payments',
+    ...await ebillingService.checkHealth(),
     timestamp: new Date().toISOString(),
   });
+});
+
+// ============================================
+// ADMIN
+// ============================================
+
+const STATUSES = ['pending', 'review', 'completed', 'failed', 'cancelled', 'expired'];
+
+router.get('/admin', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const status = STATUSES.includes(req.query.status) ? req.query.status : undefined;
+    res.json({ success: true, payments: await ebillingService.listPayments({ status }) });
+  } catch (error) {
+    console.error('❌ Erreur liste des paiements:', error.message);
+    res.status(500).json({ success: false, error: 'Liste des paiements indisponible' });
+  }
+});
+
+/** Relit le statut chez le fournisseur et livre si le paiement est confirmé : même chemin que le client. */
+router.post('/admin/:reference/verifier', requireAuth, requireAdmin, async (req, res) => {
+  const result = await ebillingService.checkPaymentStatus(req.params.reference);
+  res.status(result.success ? 200 : 404).json(result);
 });
 
 module.exports = router;

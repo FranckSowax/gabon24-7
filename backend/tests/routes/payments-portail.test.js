@@ -1,7 +1,10 @@
 /** Page de redirection vers E-Billing : ouverte sans jeton, elle ne doit rien laisser injecter. */
 jest.mock('../../config/supabase', () => ({ supabase: {} }));
 jest.mock('../../services/whapiService', () => ({ sendWhatsAppMessage: jest.fn() }));
-jest.mock('../../middleware/auth', () => ({ requireAuth: (req, res, next) => next() }));
+jest.mock('../../middleware/auth', () => ({
+  requireAuth: (req, res, next) => next(),
+  requireAdmin: (req, res, next) => (req.headers['x-admin'] ? next() : res.status(403).json({ success: false })),
+}));
 
 const express = require('express');
 const helmet = require('helmet');
@@ -33,5 +36,18 @@ describe('GET /api/payments/portail/:reference', () => {
     const res = await request(app).get('/api/payments/portail/R');
     expect(res.status).toBe(302);
     expect(res.headers.location).toMatch(/\/paiement\/attente\?ref=R$/);
+  });
+});
+
+describe('Admin — paiements', () => {
+  it('réserve la liste et la revérification aux admins', async () => {
+    const list = jest.spyOn(service, 'listPayments').mockResolvedValue([]);
+    const check = jest.spyOn(service, 'checkPaymentStatus').mockResolvedValue({ success: true, payment: { status: 'completed', delivered: true } });
+    expect((await request(app).get('/api/payments/admin')).status).toBe(403);
+    expect((await request(app).post('/api/payments/admin/R/verifier')).status).toBe(403);
+    expect(list).not.toHaveBeenCalled();
+    expect(check).not.toHaveBeenCalled();
+    expect((await request(app).get('/api/payments/admin').set('x-admin', '1')).status).toBe(200);
+    expect((await request(app).post('/api/payments/admin/R/verifier').set('x-admin', '1')).body.payment.delivered).toBe(true);
   });
 });

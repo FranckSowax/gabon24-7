@@ -9,7 +9,6 @@ import Header from '@/components/layout/Header'
 import Sidebar from '@/components/layout/Sidebar'
 import { 
   getCart, 
-  clearCart, 
   getCartTotal, 
   getCampaignTypeInfo, 
   formatPrice, 
@@ -17,6 +16,7 @@ import {
   setCartItemCampaignId,
   type CartItem
 } from '@/lib/cart'
+import { goToPayment } from '@/lib/payment'
 import { MAX_ONLINE_PAYMENT } from '@/lib/campaign-pricing'
 
 export const dynamic = 'force-dynamic'
@@ -88,7 +88,7 @@ export default function CheckoutCampaignsPage() {
       id: 'ebilling',
       name: 'Paiement en ligne',
       icon: <CreditCard className="w-6 h-6" />,
-      description: 'Airtel Money, Moov Money, Visa, Mastercard',
+      description: 'Airtel Money, Moov Money',
       available: true,
       instructions: 'Vous serez redirigé vers le portail de paiement sécurisé'
     }
@@ -202,21 +202,8 @@ export default function CheckoutCampaignsPage() {
         throw new Error(paymentResult.error || 'Erreur initiation paiement')
       }
 
-      // Sauvegarder les infos de paiement
-      localStorage.setItem('ebilling_payment_reference', paymentResult.data.reference)
-      localStorage.setItem('ebilling_payment_type', 'campaign')
-      if (paymentResult.data.payment_url) {
-        localStorage.setItem('ebilling_payment_url', paymentResult.data.payment_url)
-      }
-
-      // Vider le panier
-      clearCart()
-
-      // Ouvrir le portail de paiement et rediriger vers la page d'attente
-      if (paymentResult.data.payment_url) {
-        window.open(paymentResult.data.payment_url, '_blank')
-      }
-      router.push(`/paiement/attente?reference=${paymentResult.data.reference}`)
+      // Le panier n'est vidé qu'une fois le paiement confirmé (page de succès)
+      goToPayment(paymentResult.data, 'campaign')
 
     } catch (error: any) {
       console.error('Erreur paiement:', error)
@@ -391,8 +378,8 @@ export default function CheckoutCampaignsPage() {
                 {selectedPaymentMethod === 'ebilling' && (
                   <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
                     <p className="text-sm text-blue-700">
-                      Vous serez redirigé vers le portail de paiement sécurisé E-Billing
-                      pour choisir votre méthode de paiement (Airtel Money, Moov Money, Visa, Mastercard).
+                      Vous serez redirigé vers la page de paiement sécurisée E-Billing
+                      pour payer avec Airtel Money ou Moov Money.
                     </p>
                   </div>
                 )}
