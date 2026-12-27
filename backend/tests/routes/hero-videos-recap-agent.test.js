@@ -71,6 +71,9 @@ jest.mock('fluent-ffmpeg', () => {
 });
 jest.mock('ffmpeg-static', () => null);
 
+const mockMarkRecapReady = jest.fn(() => Promise.resolve());
+jest.mock('../../services/recap-notification', () => ({ markRecapReady: (...args) => mockMarkRecapReady(...args) }));
+
 const { buildRecapTitle, normalizeRecapHeadlines } = require('../../services/recap-video');
 
 // Application neuve à chaque test : la limite de débit repart de zéro.
@@ -226,6 +229,21 @@ describe('dépôt du récap par l\'agent (POST /api/hero-videos/recap)', () => {
       expect(res.status).toBe(201);
       expect(res.body.replaced).toBe(0);
       expect(mockDb.inserted).toHaveLength(1);
+    });
+
+    it('ne prépare la notification que pour une édition approuvée', async () => {
+      mockMarkRecapReady.mockClear();
+      expect((await deposit(app)).body.announce).toBe(false);
+      expect(mockMarkRecapReady).not.toHaveBeenCalled();
+
+      const approved = await deposit(app, { fields: { approuvee: 'oui' } });
+      expect(approved.body.announce).toBe(true);
+      expect(mockMarkRecapReady).toHaveBeenCalledWith(expect.objectContaining({ videoId: approved.body.video.id }));
+
+      // La vidéo reste en ligne même si la notification n'a pas pu être préparée.
+      mockMarkRecapReady.mockRejectedValueOnce(new Error('boom'));
+      const failed = await deposit(app, { fields: { approuvee: 'oui' } });
+      expect([failed.status, failed.body.announce]).toEqual([201, false]);
     });
 
     it('refuse un envoi sans fichier', async () => {

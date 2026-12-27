@@ -17,6 +17,7 @@ const {
   buildRecapTitle,
   normalizeRecapHeadlines,
 } = require('../services/recap-video');
+const { markRecapReady } = require('../services/recap-notification');
 const { requireRecapAgent, recapAgentLimiter } = require('../middleware/recap-agent');
 
 if (ffmpegPath) ffmpeg.setFfmpegPath(ffmpegPath);
@@ -168,6 +169,8 @@ async function compressAndStore(file, tmpFiles) {
 // vérifiée AVANT la réception du fichier : sans elle, rien n'est chargé en mémoire.
 // Le serveur fixe lui-même le titre, le lien et l'ordre, puis désactive les
 // récaps précédents : l'agent n'envoie que la vidéo et les titres du jour.
+// Champ facultatif `approuvee=oui` : édition approuvée par la direction, à
+// annoncer par notification (voir services/recap-notification.js).
 const RECAP_CTA_LABEL = 'Lire l\'actualité';
 const RECAP_CTA_URL = 'https://gaboninsight.com/';
 
@@ -220,11 +223,23 @@ router.post('/recap', recapAgentLimiter, requireRecapAgent, upload.single('video
       console.error('⚠️ hero-videos/recap : anciens récaps non désactivés :', cleanupError.message);
     }
 
+    // Un échec ici n'annule pas le dépôt : la vidéo est en ligne, sans notification.
+    let announce = false;
+    if (req.body.approuvee === 'oui') {
+      try {
+        await markRecapReady({ supabase, videoId: row.id });
+        announce = true;
+      } catch (markError) {
+        console.error('⚠️ hero-videos/recap : notification non préparée :', markError.message);
+      }
+    }
+
     console.log(`🎬 Récap déposé par l'agent : ${row.title} (${replaced} ancien(s) désactivé(s))`);
     res.status(201).json({
       success: true,
       video: { id: row.id, title: row.title, description: row.description, video_url: row.video_url },
       replaced,
+      announce,
     });
   } catch (error) {
     console.error('❌ hero-videos/recap (dépôt) :', error.message);
