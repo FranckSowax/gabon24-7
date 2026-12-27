@@ -7,25 +7,24 @@ interface PurchaseConsentProps {
   onChange: (checked: boolean) => void
   /** Contenu numérique livré tout de suite : le client renonce au délai légal de rétractation. */
   immediateDelivery?: boolean
-  dark?: boolean
 }
 
 /** Accord du client avant paiement. Le texte doit rester aligné sur l'article 6 des CGV. */
-export default function PurchaseConsent({ checked, onChange, immediateDelivery, dark }: PurchaseConsentProps) {
+export default function PurchaseConsent({ checked, onChange, immediateDelivery }: PurchaseConsentProps) {
   return (
-    <label className={`flex items-start gap-3 text-sm cursor-pointer ${dark ? 'text-gray-300' : 'text-gray-700'}`}>
+    <label className="flex flex-nowrap items-start gap-3 text-sm cursor-pointer text-gray-700">
       <input
         type="checkbox"
         checked={checked}
         onChange={(e) => onChange(e.target.checked)}
         className="mt-0.5 w-5 h-5 flex-shrink-0 accent-orange-500"
       />
-      <span>
+      <span className="flex-1 min-w-0">
         J&apos;accepte les{' '}
         <Link
           href="/conditions-de-vente"
           target="_blank"
-          className={`underline ${dark ? 'text-orange-400' : 'text-orange-600'}`}
+          className="underline text-orange-600"
         >
           conditions de vente
         </Link>

@@ -10,15 +10,12 @@ import Sidebar from '@/components/layout/Sidebar'
 import PurchaseConsent from '@/components/legal/PurchaseConsent'
 import {
   CreditCard,
-  Shield,
   Loader2,
   AlertCircle,
   ArrowLeft,
-  CheckCircle2,
   Zap,
   Lock,
   Wallet,
-  ExternalLink,
 } from 'lucide-react'
 
 type PaymentType = 'credits' | 'subscription' | 'quiz'
@@ -43,7 +40,6 @@ function PaiementContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
 
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [paymentConfig, setPaymentConfig] = useState<PaymentConfig | null>(null)
@@ -164,222 +160,116 @@ function PaiementContent() {
     }
   }
 
-  const getTypeIcon = () => {
-    switch (paymentConfig?.type) {
-      case 'credits':
-        return <Zap className="w-6 h-6" />
-      case 'subscription':
-        return <CreditCard className="w-6 h-6" />
-      case 'quiz':
-        return <Wallet className="w-6 h-6" />
-      default:
-        return <CreditCard className="w-6 h-6" />
-    }
-  }
-
-  const getTypeLabel = () => {
-    switch (paymentConfig?.type) {
-      case 'credits':
-        return 'Achat de crédits'
-      case 'subscription':
-        return 'Abonnement'
-      case 'quiz':
-        return 'Inscription Quiz'
-      default:
-        return 'Paiement'
-    }
-  }
-
-  const getTypeColor = () => {
-    switch (paymentConfig?.type) {
-      case 'credits':
-        return 'from-yellow-500 to-orange-500'
-      case 'subscription':
-        return 'from-purple-500 to-indigo-500'
-      case 'quiz':
-        return 'from-blue-500 to-cyan-500'
-      default:
-        return 'from-orange-500 to-red-500'
-    }
-  }
-
-  if (authLoading || isInitializing) {
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 flex items-center justify-center">
-        <div className="text-center">
-          <div className="relative">
-            <div className="w-16 h-16 border-4 border-orange-500/30 rounded-full animate-pulse"></div>
-            <Loader2 className="w-16 h-16 animate-spin text-orange-500 absolute top-0 left-0" />
-          </div>
-          <p className="mt-4 text-gray-400">Préparation du paiement...</p>
-        </div>
-      </div>
-    )
-  }
-
+  if (authLoading || isInitializing) return <LoadingFallback />
   if (!user) return null
 
-  if (!paymentConfig && !isInitializing) {
+  if (!paymentConfig) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900">
-        <Header onMobileMenuToggle={() => setIsMobileMenuOpen(!isMobileMenuOpen)} />
-        <div className="flex min-h-screen w-full">
-          <Sidebar isMobileOpen={isMobileMenuOpen} onMobileClose={() => setIsMobileMenuOpen(false)} />
-          <main className="flex-1 lg:ml-64 p-4 sm:p-6 lg:p-8 flex items-center justify-center">
-            <div className="text-center max-w-md">
-              <div className="w-20 h-20 bg-red-500/20 rounded-full mx-auto mb-6 flex items-center justify-center">
-                <AlertCircle className="w-10 h-10 text-red-400" />
-              </div>
-              <h1 className="text-2xl font-bold text-white mb-3">Paramètres manquants</h1>
-              <p className="text-gray-400 mb-6">
-                Les informations de paiement sont incomplètes. Veuillez retourner à la page précédente et réessayer.
-              </p>
-              <button
-                onClick={() => router.back()}
-                className="px-6 py-3 bg-orange-500 hover:bg-orange-600 text-white rounded-xl font-medium transition-colors"
-              >
-                Retour
-              </button>
-            </div>
-          </main>
+      <Shell>
+        <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-8 text-center">
+          <AlertCircle className="w-12 h-12 text-red-500 mx-auto mb-4" />
+          <h1 className="text-xl font-bold text-gray-900 mb-2">Achat introuvable</h1>
+          <p className="text-gray-600 mb-6">Les informations de l&apos;achat sont incomplètes. Choisissez à nouveau votre offre.</p>
+          <button
+            onClick={() => router.push('/abonnement')}
+            className="px-6 py-3 bg-orange-500 hover:bg-orange-600 text-white rounded-xl font-medium transition-colors"
+          >
+            Voir les offres
+          </button>
         </div>
-      </div>
+      </Shell>
     )
   }
 
+  const { label, Icon } = TYPES[paymentConfig.type] || TYPES.credits
+  const price = `${paymentConfig.amount.toLocaleString('fr-FR')} FCFA`
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900">
-      <Header onMobileMenuToggle={() => setIsMobileMenuOpen(!isMobileMenuOpen)} />
+    <Shell>
+      <button
+        onClick={() => router.back()}
+        className="flex items-center gap-2 text-sm text-gray-600 hover:text-gray-900 mb-4 transition-colors"
+      >
+        <ArrowLeft className="w-4 h-4" />
+        Retour
+      </button>
 
-      <div className="flex min-h-screen w-full">
-        <Sidebar isMobileOpen={isMobileMenuOpen} onMobileClose={() => setIsMobileMenuOpen(false)} />
-
-        <main className="flex-1 lg:ml-64 p-4 sm:p-6 lg:p-8">
-          <div className="max-w-lg mx-auto pt-4">
-            {/* Header */}
-            <button
-              onClick={() => router.back()}
-              className="flex items-center gap-2 text-gray-400 hover:text-white mb-6 transition-colors"
-            >
-              <ArrowLeft className="w-5 h-5" />
-              <span>Retour</span>
-            </button>
-
-            {/* Carte de paiement */}
-            <div className="bg-gray-800/50 backdrop-blur-xl rounded-3xl border border-gray-700/50 overflow-hidden shadow-2xl">
-              {/* Header avec gradient */}
-              <div className={`bg-gradient-to-r ${getTypeColor()} p-6`}>
-                <div className="flex items-center gap-4">
-                  <div className="w-14 h-14 bg-white/20 backdrop-blur-sm rounded-2xl flex items-center justify-center">
-                    {getTypeIcon()}
-                  </div>
-                  <div>
-                    <p className="text-white/80 text-sm">{getTypeLabel()}</p>
-                    <p className="text-3xl font-bold text-white">
-                      {paymentConfig?.amount.toLocaleString('fr-FR')} <span className="text-lg">FCFA</span>
-                    </p>
-                  </div>
-                </div>
-                {paymentConfig?.description && (
-                  <p className="mt-4 text-white/80 text-sm bg-white/10 rounded-xl px-4 py-2">
-                    {paymentConfig.description}
-                  </p>
-                )}
-              </div>
-
-              {/* Contenu */}
-              <div className="p-6 space-y-6">
-                {/* Détails crédits */}
-                {paymentConfig?.credits && (
-                  <div className="flex items-center justify-between p-4 bg-gray-700/30 rounded-xl">
-                    <span className="text-gray-400">Crédits</span>
-                    <span className="font-bold text-green-400">
-                      +{paymentConfig.credits}{paymentConfig.bonus ? ` + ${paymentConfig.bonus} bonus` : ''} crédits
-                    </span>
-                  </div>
-                )}
-
-                {/* Portail info */}
-                <div className="p-4 bg-orange-500/10 border border-orange-500/30 rounded-xl">
-                  <div className="flex items-center gap-2 mb-2">
-                    <ExternalLink className="w-5 h-5 text-orange-400" />
-                    <h4 className="font-medium text-orange-300">Redirection vers E-Billing</h4>
-                  </div>
-                  <p className="text-sm text-gray-400">
-                    Vous allez être redirigé vers la page de paiement sécurisée E-Billing.
-                    Choisissez Airtel Money ou Moov Money et saisissez votre numéro.
-                  </p>
-                </div>
-
-                {/* Avertissement retour */}
-                <div className="p-4 bg-blue-500/10 border border-blue-500/30 rounded-xl">
-                  <div className="flex items-start gap-3">
-                    <AlertCircle className="w-5 h-5 text-blue-400 flex-shrink-0 mt-0.5" />
-                    <p className="text-sm text-blue-300">
-                      <strong>Bon à savoir :</strong> après le paiement, vous revenez ici automatiquement. Votre achat est activé
-                      dès la confirmation, même si vous fermez la page.
-                    </p>
-                  </div>
-                </div>
-
-                {/* Erreur */}
-                {error && (
-                  <div className="flex items-start gap-3 p-4 bg-red-500/10 border border-red-500/30 rounded-xl">
-                    <AlertCircle className="w-5 h-5 text-red-400 flex-shrink-0 mt-0.5" />
-                    <p className="text-sm text-red-300">{error}</p>
-                  </div>
-                )}
-
-                <PurchaseConsent
-                  dark
-                  checked={accepted}
-                  onChange={setAccepted}
-                  immediateDelivery={paymentConfig?.type !== 'quiz'}
-                />
-
-                {/* Bouton de paiement */}
-                <button
-                  onClick={handleSubmit}
-                  disabled={isLoading || !paymentConfig || !accepted}
-                  className="w-full py-4 bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white rounded-xl font-bold text-lg disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-3 transition-all transform hover:scale-[1.02] active:scale-[0.98] shadow-lg shadow-orange-500/25"
-                >
-                  {isLoading ? (
-                    <>
-                      <Loader2 className="w-6 h-6 animate-spin" />
-                      Création de la facture...
-                    </>
-                  ) : (
-                    <>
-                      <Lock className="w-5 h-5" />
-                      Payer {paymentConfig?.amount.toLocaleString('fr-FR')} FCFA
-                    </>
-                  )}
-                </button>
-
-                {/* Sécurité */}
-                <div className="flex items-center justify-center gap-2 text-gray-500 text-sm">
-                  <Shield className="w-4 h-4" />
-                  <span>Paiement sécurisé via E-Billing</span>
-                </div>
-              </div>
+      <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
+        <div className="p-6 border-b border-gray-100">
+          <h1 className="text-xl font-bold text-gray-900">Vérifiez votre achat</h1>
+          <div className="flex items-start gap-4 mt-5">
+            <div className="w-12 h-12 bg-orange-100 text-orange-600 rounded-xl flex items-center justify-center flex-shrink-0">
+              <Icon className="w-6 h-6" />
             </div>
-
-            {/* Badges de confiance */}
-            <div className="mt-6 flex items-center justify-center gap-6 text-gray-500">
-              <div className="flex items-center gap-2">
-                <Lock className="w-4 h-4" />
-                <span className="text-xs">SSL Sécurisé</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <Shield className="w-4 h-4" />
-                <span className="text-xs">E-Billing</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4" />
-                <span className="text-xs">XAF</span>
-              </div>
+            <div className="min-w-0">
+              <p className="text-sm text-gray-500">{label}</p>
+              <p className="font-semibold text-gray-900 break-words">{paymentConfig.description}</p>
             </div>
           </div>
+          <dl className="mt-5 space-y-3 text-sm">
+            {paymentConfig.credits && (
+              <div className="flex justify-between gap-4">
+                <dt className="text-gray-600">Crédits ajoutés</dt>
+                <dd className="font-semibold text-green-700">
+                  {paymentConfig.credits}{paymentConfig.bonus ? ` + ${paymentConfig.bonus} offerts` : ''}
+                </dd>
+              </div>
+            )}
+            <div className="flex justify-between items-baseline gap-4">
+              <dt className="text-gray-600">Total à payer</dt>
+              <dd className="text-2xl font-bold text-gray-900 tabular-nums">{price}</dd>
+            </div>
+          </dl>
+        </div>
+
+        <div className="p-6 space-y-5">
+          <PurchaseConsent
+            checked={accepted}
+            onChange={setAccepted}
+            immediateDelivery={paymentConfig.type !== 'quiz'}
+          />
+
+          {error && (
+            <div role="alert" className="flex items-start gap-3 p-4 bg-red-50 border border-red-200 rounded-xl">
+              <AlertCircle className="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5" />
+              <p className="text-sm text-red-800">{error}</p>
+            </div>
+          )}
+
+          <button
+            onClick={handleSubmit}
+            disabled={isLoading || !accepted}
+            className="w-full py-4 bg-orange-500 hover:bg-orange-600 text-white rounded-xl font-bold text-lg disabled:bg-gray-200 disabled:text-gray-500 disabled:cursor-not-allowed flex items-center justify-center gap-3 transition-colors"
+          >
+            {isLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Lock className="w-5 h-5" />}
+            {isLoading ? 'Ouverture du paiement…' : `Payer ${price}`}
+          </button>
+
+          <p className="text-sm text-gray-600 text-center">
+            Vous payez avec <strong>Airtel Money</strong> ou <strong>Moov Money</strong> sur la page sécurisée E-Billing,
+            puis vous revenez ici automatiquement.
+          </p>
+        </div>
+      </div>
+    </Shell>
+  )
+}
+
+const TYPES = {
+  credits: { label: 'Achat de crédits', Icon: Zap },
+  subscription: { label: 'Abonnement', Icon: CreditCard },
+  quiz: { label: 'Inscription au quiz', Icon: Wallet },
+}
+
+function Shell({ children }: { children: React.ReactNode }) {
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
+  return (
+    <div className="min-h-screen bg-gray-50">
+      <Header onMobileMenuToggle={() => setIsMobileMenuOpen(!isMobileMenuOpen)} />
+      <div className="flex min-h-screen w-full">
+        <Sidebar isMobileOpen={isMobileMenuOpen} onMobileClose={() => setIsMobileMenuOpen(false)} />
+        <main className="flex-1 lg:ml-64 p-4 sm:p-6 lg:p-8">
+          <div className="max-w-lg mx-auto pt-4">{children}</div>
         </main>
       </div>
     </div>
@@ -388,14 +278,9 @@ function PaiementContent() {
 
 function LoadingFallback() {
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 flex items-center justify-center">
-      <div className="text-center">
-        <div className="relative">
-          <div className="w-16 h-16 border-4 border-orange-500/30 rounded-full animate-pulse"></div>
-          <Loader2 className="w-16 h-16 animate-spin text-orange-500 absolute top-0 left-0" />
-        </div>
-        <p className="mt-4 text-gray-400">Chargement...</p>
-      </div>
+    <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center">
+      <Loader2 className="w-10 h-10 animate-spin text-orange-500" />
+      <p className="mt-4 text-gray-600">Chargement…</p>
     </div>
   )
 }
