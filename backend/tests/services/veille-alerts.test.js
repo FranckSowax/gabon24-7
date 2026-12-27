@@ -66,6 +66,8 @@ describe('choix des articles', () => {
     const football = { title: 'Football : la SEEG battue' };
     expect(match(football, { categories: ['energie'], agent_exclusions: ['football'] })).toBeNull();
     expect(match(football, { keywords: ['seeg'], agent_exclusions: ['football'] })).not.toBeNull();
+    // Mot-clé du client hors du titre : l'exclusion l'emporte
+    expect(match({ title: 'Football : Oyem gagne', summary: 'La formation domine.' }, { keywords: ['formation'], agent_exclusions: ['football'] })).toBeNull();
   });
   it('ignore un mot cité en passant dans le corps de l’article', () => {
     const suivi = { keywords: ['formation'], categories: ['education'] };

@@ -127,6 +127,17 @@ describe('agent de veille', () => {
     await as(request(app).put(`/alerts/${VEILLE}`)).send({ other_activity: 'Pharmacie' });
     expect(mockDb.user_alerts[0]).toMatchObject({ agent_terms: [], agent_reviewed_at: null });
   });
+  it('écarte un article hors sujet, qui n’est plus ni montré ni annoncé de nouveau', async () => {
+    mockDb.alert_matches = [{ id: 'm', alert_id: VEILLE, user_id: MOI, article_id: ARTICLE, matching_type: 'keyword', matched_keywords: ['Boulangerie'], created_at: new Date().toISOString(), articles: { title: 'Le prix de la farine augmente' }, user_alerts: { name: 'Boulangerie' } }];
+    const liste = async () => (await as(request(app).get('/alerts/recent-matches'))).body.matches.length;
+    expect(await liste()).toBe(1);
+    const ecarter = () => agent(request(app).post(`/agent/veilles/${VEILLE}/ecarter`)).send({ articles: [ARTICLE] });
+    expect((await ecarter()).body).toMatchObject({ ecartes: 1 });
+    expect((await ecarter()).body).toMatchObject({ ecartes: 0 });
+    expect(await liste()).toBe(0);
+    expect((await agent(request(app).get('/agent/veilles'))).body.veilles[0].derniers_articles).toEqual([]);
+    expect((await agent(request(app).post(`/agent/veilles/${VEILLE}/articles`)).send({ articles: [ARTICLE] })).body).toMatchObject({ retenus: 0 });
+  });
   it('annonce un article une seule fois, avec un texte fixé par le serveur', async () => {
     const send = () => agent(request(app).post(`/agent/veilles/${VEILLE}/articles`)).send({ articles: [ARTICLE], message: 'texte de l’agent' });
     expect((await send()).body).toMatchObject({ retenus: 1 });

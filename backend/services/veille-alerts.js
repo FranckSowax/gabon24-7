@@ -221,7 +221,7 @@ async function sendMorningRecaps({ supabase = defaultSupabase, now = new Date(),
       const since = new Date(Math.max(previous ? Date.parse(previous) : now - 24 * HOUR, now - 48 * HOUR));
       const matches = check(await supabase.from('alert_matches')
         .select('created_at, user_alerts!inner(name), articles!inner(id, title, summary, summary_ai, source, media_name)')
-        .eq('user_id', recipient.user_id).gt('created_at', since.toISOString())
+        .eq('user_id', recipient.user_id).is('rejected_at', null).gt('created_at', since.toISOString())
         .order('created_at', { ascending: false }).limit(300));
 
       const seen = new Set();

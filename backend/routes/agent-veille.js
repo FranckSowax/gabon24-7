@@ -2,7 +2,7 @@
  * Accès de l'agent de veille (clé VEILLE_AGENT_KEY, en-tête X-Veille-Key ou X-Agent-Key).
  *
  * L'agent lit ce que suivent les clients, tient leurs critères de recherche et
- * signale les articles que la recherche automatique a manqués. Il ne voit ni nom
+ * signale les articles que la recherche automatique a manqués ou retenus à tort. Il ne voit ni nom
  * ni adresse, et n'écrit aucun message : le titre et le texte des notifications
  * sont fixés par le serveur. Des plafonds limitent les envois.
  */
@@ -26,6 +26,8 @@ const criteriaSchema = z.object({
   essai: z.boolean().optional().default(false),
 });
 const articlesSchema = z.object({ articles: z.array(z.uuid()).min(1).max(5) });
+
+const rejectSchema = z.object({ articles: z.array(z.uuid()).min(1).max(20) });
 
 const ok = ({ data, error }) => { if (error) throw new Error(error.message); return data || []; };
 const handle = (action) => async (req, res) => {
@@ -54,8 +56,10 @@ async function findAlert(id) {
 }
 const notFound = (res) => res.status(404).json({ success: false, error: 'Veille introuvable, en pause ou terminée' });
 
+const excerpt = (row) => String(row?.summary_ai || row?.summary || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 300);
+
 const recentMatches = async (alertIds, since) => (alertIds.length ? ok(await supabase.from('alert_matches')
-  .select('alert_id, article_id, matching_type, created_at, articles(title)').in('alert_id', alertIds)
+  .select('alert_id, article_id, matching_type, matched_keywords, rejected_at, created_at, articles(title, category, summary, summary_ai)').in('alert_id', alertIds)
   .gt('created_at', new Date(Date.now() - since).toISOString()).order('created_at', { ascending: false }).limit(1000)) : []);
 
 // GET /veilles?a_traiter=1 — ce que suivent les clients ; a_traiter : critères jamais revus
@@ -67,7 +71,7 @@ router.get('/veilles', handle(async (req, res) => {
   res.json({
     success: true,
     veilles: alerts.map((alert) => {
-      const own = matches.filter((match) => match.alert_id === alert.id);
+      const own = matches.filter((match) => match.alert_id === alert.id && !match.rejected_at);
       return {
         id: alert.id,
         activites: (alert.categories || []).map((key) => SECTORS[key]?.label).filter(Boolean),
@@ -79,7 +83,10 @@ router.get('/veilles', handle(async (req, res) => {
         exclusions: alert.agent_exclusions,
         criteres_revus_le: alert.agent_reviewed_at,
         articles_retenus_7_jours: own.length,
-        derniers_articles: own.slice(0, 10).map((match) => ({ id: match.article_id, titre: match.articles?.title, ajoute_par_agent: match.matching_type === 'agent' })),
+        derniers_articles: own.slice(0, 20).map((match) => ({
+          id: match.article_id, titre: match.articles?.title, rubrique: match.articles?.category, resume: excerpt(match.articles),
+          retenu_pour: match.matched_keywords, ajoute_par_agent: match.matching_type === 'agent',
+        })),
       };
     }),
   });
@@ -94,7 +101,7 @@ router.get('/articles', handle(async (req, res) => {
     success: true,
     articles: rows.map((row) => ({
       id: row.id, titre: row.title, rubrique: row.category, source: row.media_name || row.source, publie_le: row.published_at,
-      resume: String(row.summary_ai || row.summary || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 300),
+      resume: excerpt(row),
     })),
   });
 }));
@@ -136,6 +143,17 @@ router.post('/veilles/:id/articles', handle(async (req, res) => {
   const list = fresh.filter((article) => ids.has(article.id));
   const notified = list.length ? await announce({ supabase, userId: alert.user_id, articles: list }) : false;
   return res.json({ success: true, retenus: list.length, ignores: parsed.data.articles.length - list.length, notification_recue: notified });
+}));
+
+// POST /veilles/:id/ecarter — articles retenus à tort : retirés de la liste et de l'e-mail du matin
+router.post('/veilles/:id/ecarter', handle(async (req, res) => {
+  const parsed = rejectSchema.safeParse(req.body);
+  if (!parsed.success) return invalid(res, parsed.error);
+  const alert = await findAlert(req.params.id);
+  if (!alert) return notFound(res);
+  const rows = ok(await supabase.from('alert_matches').update({ rejected_at: new Date().toISOString() })
+    .eq('alert_id', alert.id).in('article_id', parsed.data.articles).is('rejected_at', null).select('article_id'));
+  return res.json({ success: true, ecartes: rows.length });
 }));
 
 module.exports = router;

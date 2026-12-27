@@ -114,8 +114,9 @@ function matchArticle(indexed, alert) {
     score = Math.max(score, term && contains(indexed.title, term) ? 100 : term && contains(indexed.head, term) ? 85 : 65);
   };
   for (const [keyword, term] of termsOf(alert.keywords || [])) if (contains(text, term)) add(keyword, term);
-  // Les exclusions de l'agent ne privent jamais le client d'un mot-clé qu'il a choisi lui-même.
-  if (!matched.length && termsOf(alert.agent_exclusions || []).some(([, term]) => contains(indexed.head, term))) return null;
+  // Exclusions de l'agent (faux sens d'un mot, comme « formation » au football) : elles
+  // valent aussi pour les mots-clés du client, sauf quand l'un d'eux est dans le titre.
+  if (score < 100 && termsOf(alert.agent_exclusions || []).some(([, term]) => contains(indexed.head, term))) return null;
 
   const activity = [...splitActivity(alert.other_activity), ...(alert.agent_terms || [])];
   for (const [label, term] of termsOf(activity)) {

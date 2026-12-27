@@ -102,6 +102,7 @@ router.get('/matches/:alertId', requireAlertOwner, async (req, res) => {
         )
       `)
       .eq('alert_id', alertId)
+      .is('rejected_at', null)
       .order('created_at', { ascending: false })
       .range(offset, offset + limit - 1);
 
@@ -262,6 +263,7 @@ router.get('/recent-matches', requireAuth, async (req, res) => {
         )
       `)
       .in('alert_id', alertIds)
+      .is('rejected_at', null)
       .order('created_at', { ascending: false })
       .limit(limit);
 
