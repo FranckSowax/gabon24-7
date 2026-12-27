@@ -71,10 +71,7 @@ export default function LevelIntro({ level }: { level: number }) {
   return (
     <div className="min-h-screen bg-slate-50">
       {/* Hero présentation */}
-      <section className="relative overflow-hidden text-white">
-        <video src={`/covers/formations/niveau-${level}.mp4`} autoPlay muted loop playsInline preload="metadata"
-          className="absolute inset-0 w-full h-full object-cover" />
-        <div className={`absolute inset-0 bg-gradient-to-br ${meta.color} opacity-90`} />
+      <section className="relative overflow-hidden bg-gradient-to-br from-[#697357] via-[#4d553e] to-[#3a4030] text-white">
         <div className="relative max-w-5xl mx-auto px-4 sm:px-6 py-12 sm:py-16">
           <Link href="/formations" className="inline-flex items-center gap-1.5 text-white/80 hover:text-white text-sm mb-4">
             <ArrowLeft className="w-4 h-4" /> Programme
