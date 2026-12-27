@@ -2,11 +2,12 @@
 
 import React, { useState, useEffect, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Bookmark, Calendar, ArrowLeft, ExternalLink, Target, Sparkles, ChevronDown, Rocket, GraduationCap, FileText, Play, Zap, Award, TrendingUp, AlertCircle, MessageSquare, Trash2, Edit2, Send, RefreshCw, X, Briefcase, Clock, DollarSign, Building2, Star, Users, LayoutDashboard, User, StickyNote, CheckCircle, Menu, Database, Upload, Mail, Link, Copy, MessageCircle, Newspaper, RotateCcw, BookOpen, Palette, Image as ImageIcon, PieChart, Download, Loader2 } from 'lucide-react'
+import { Bookmark, Calendar, ArrowLeft, ExternalLink, Target, Sparkles, ChevronDown, Rocket, GraduationCap, FileText, Play, Zap, Award, TrendingUp, AlertCircle, MessageSquare, Trash2, Edit2, Send, RefreshCw, X, Briefcase, Clock, DollarSign, Building2, Star, Users, LayoutDashboard, User, StickyNote, CheckCircle, Menu, Database, Upload, Mail, Link, Copy, MessageCircle, Newspaper, RotateCcw, BookOpen, Palette, Image as ImageIcon, PieChart, Download, Loader2, PenTool, Megaphone, FileSignature, Contact, Presentation, ClipboardCheck, Scale, LineChart } from 'lucide-react'
 import Sidebar from '@/components/layout/Sidebar'
 import Header from '@/components/layout/Header'
 import FinanceBackdrop from '@/components/financement/FinanceBackdrop'
 import FinanceSection from '@/components/business/FinanceSection'
+import CardHeader from '@/components/business/CardHeader'
 import FinanceToolsMenu from '@/components/business/FinanceToolsMenu'
 import FinanceDocSection, { DocTypeDef } from '@/components/business/FinanceDocSection'
 import ActionPlanGenerationModal from '@/components/business/ActionPlanGenerationModal'
@@ -335,7 +336,7 @@ const QUICK_ACTIONS = [
     title: 'Ébauche de Business Plan',
     description: 'Document de référence demandé par les financeurs. Structure votre projet en 10 sections : marché, finances, équipe, marketing, etc.',
     useCase: "Ex : générez un business plan d'élevage de poulets de chair à Owendo prêt à présenter à votre conseiller.",
-    icon: FileText,
+    icon: BookOpen,
     color: 'from-[#697357] to-[#4d553e]',
     credits: 80
   },
@@ -353,7 +354,7 @@ const QUICK_ACTIONS = [
     title: 'Générer un logo',
     description: 'Logo professionnel de votre projet, généré par IA — moderne, mémorable, aux couleurs adaptées.',
     useCase: 'Ex : un logo prêt à l\'emploi pour votre dossier, vos supports et vos réseaux.',
-    icon: Palette,
+    icon: PenTool,
     color: 'from-[#8a9576] to-[#697357]',
     credits: 25
   },
@@ -362,7 +363,7 @@ const QUICK_ACTIONS = [
     title: 'Flyer de présentation',
     description: 'Prospectus illustré (A4) présentant votre offre — prêt à imprimer et à partager.',
     useCase: 'Ex : un flyer pour présenter votre activité à vos premiers clients et partenaires.',
-    icon: ImageIcon,
+    icon: Megaphone,
     color: 'from-[#697357] to-[#4d553e]',
     credits: 30
   },
@@ -380,27 +381,25 @@ const QUICK_ACTIONS = [
     title: 'Papier à en-tête',
     description: 'Modèle de courrier vierge au format Word, avec votre logo, votre en-tête et votre pied de page.',
     useCase: 'Ex : ouvrez le modèle dans Word et écrivez tous vos courriers à l\'image de votre entreprise.',
-    icon: FileText,
+    icon: FileSignature,
     color: 'from-[#697357] to-[#4d553e]',
-    credits: 10,
-    cover: 'generate-letter'
+    credits: 10
   },
   {
     id: 'cv',
     title: 'CV moderne',
     description: 'Répondez à quelques questions : votre CV est rédigé et mis en page. Modifiable à volonté, en Word et en PDF.',
     useCase: 'Ex : préparez votre CV de porteur de projet, ou celui d\'un futur collaborateur.',
-    icon: Users,
+    icon: Contact,
     color: 'from-[#8a9576] to-[#697357]',
-    credits: 25,
-    cover: 'skill-test'
+    credits: 25
   },
   {
     id: 'pitch-deck',
     title: 'Pitch investisseur',
     description: 'Présentation percutante en 10 slides pour convaincre une banque ou des investisseurs.',
     useCase: 'Ex : préparez votre pitch de 5 minutes pour un comité de crédit.',
-    icon: TrendingUp,
+    icon: Presentation,
     color: 'from-[#697357] to-[#4d553e]',
     credits: 30,
     comingSoon: true
@@ -410,7 +409,7 @@ const QUICK_ACTIONS = [
     title: 'Test de compétences',
     description: 'Évaluez vos forces et faiblesses face aux exigences de votre projet — utile pour le dossier de financement.',
     useCase: 'Ex : vérifiez si vous maîtrisez la gestion comptable avant de lancer votre boutique.',
-    icon: Award,
+    icon: ClipboardCheck,
     color: 'from-[#697357] to-[#4d553e]',
     credits: 30
   },
@@ -428,7 +427,7 @@ const QUICK_ACTIONS = [
     title: 'Formalités juridiques',
     description: 'Checklist complète pour créer votre entreprise au Gabon (RCCM, NIF, CNSS, statuts…).',
     useCase: 'Ex : suivez les 12 étapes pour obtenir votre RCCM en 3 semaines.',
-    icon: CheckCircle,
+    icon: Scale,
     color: 'from-[#697357] to-[#4d553e]',
     credits: 15,
     comingSoon: true
@@ -438,7 +437,7 @@ const QUICK_ACTIONS = [
     title: 'Projections financières',
     description: 'Prévisions chiffrées sur 3 ans : revenus, charges, marges, point mort. Essentiel pour le dossier de financement.',
     useCase: 'Ex : simulez le chiffre d\'affaires de votre boulangerie sur 36 mois pour prouver la rentabilité.',
-    icon: DollarSign,
+    icon: LineChart,
     color: 'from-[#8a9576] to-[#697357]',
     credits: 35,
     comingSoon: true
@@ -2546,7 +2545,6 @@ export default function MesProjetsPage() {
         {/* Actions Grid avec cartes */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {QUICK_ACTIONS.map((action, idx) => {
-            const Icon = action.icon
             const actionCount = projectActionsData.filter(a => a.action_type === action.id).length
             const hasCompleted = projectActionsData.some(a => a.action_type === action.id && a.action_status === 'completed')
 
@@ -2577,66 +2575,44 @@ export default function MesProjetsPage() {
                 transition={{ delay: idx * 0.1 }}
                 className="bg-white rounded-2xl p-6 shadow-md hover:shadow-xl transition-all border border-gray-100 group relative overflow-hidden"
               >
-                {/* Cover vidéo 21:9 avec titre en overlay  */}
-                <div className={`relative -mx-6 -mt-6 mb-5 aspect-[21/9] overflow-hidden rounded-t-2xl bg-gradient-to-br from-[#697357] to-[#4d553e] ${(action as any).comingSoon ? 'grayscale-[35%]' : ''}`}>
-                  <video
-                    src={`/covers/${(action as any).cover ?? action.id}.mp4`}
-                    autoPlay
-                    loop
-                    muted
-                    playsInline
-                    preload="metadata"
-                    className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-                  />
-                  {/* Overlay dégradé pour la lisibilité du titre */}
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-black/5" />
-                  <h3 className="absolute bottom-0 left-0 right-0 px-5 pb-4 pt-8 text-white text-xl font-bold leading-tight drop-shadow-[0_2px_4px_rgba(0,0,0,0.6)]">
-                    {action.title}
-                  </h3>
-                </div>
-
-                {/* Halo vert au hover */}
-                <div className="absolute inset-0 bg-gradient-to-br from-[#697357]/0 to-[#4d553e]/0 group-hover:from-[#697357]/5 group-hover:to-[#4d553e]/5 transition-all duration-500 rounded-2xl"></div>
-
-                <div className="relative z-10">
-                  {/* Header avec icône et badge */}
-                  <div className="flex items-start justify-between mb-4">
-                    <div className={`w-14 h-14 bg-gradient-to-br ${(action as any).comingSoon ? 'from-slate-300 to-slate-400' : 'from-[#697357] to-[#4d553e]'} rounded-xl flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform`}>
-                      <Icon className="w-7 h-7 text-white" />
+                <CardHeader
+                  title={action.title}
+                  icon={action.icon}
+                  tone={(action as any).comingSoon ? 'muted' : 'light'}
+                  badge={(action as any).comingSoon ? (
+                    <div className="flex items-center gap-1.5 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200">
+                      <Clock className="w-3.5 h-3.5 text-amber-600" />
+                      <span className="text-xs font-semibold text-amber-700">Bientôt</span>
                     </div>
-                    {(action as any).comingSoon ? (
-                      <div className="flex items-center gap-1.5 bg-amber-50 px-3 py-1.5 rounded-full border border-amber-200">
-                        <Clock className="w-4 h-4 text-amber-600" />
-                        <span className="text-xs font-semibold text-amber-700">Bientôt</span>
-                      </div>
-                    ) : bpComplete ? (
-                      <div className="flex items-center gap-1.5 bg-green-50 px-3 py-1.5 rounded-full border border-green-200">
-                        <CheckCircle className="w-4 h-4 text-green-600" />
-                        <span className="text-xs font-semibold text-green-700">Généré ✓</span>
-                      </div>
-                    ) : bpPartial ? (
-                      <div className="flex items-center gap-1.5 bg-amber-50 px-3 py-1.5 rounded-full border border-amber-200">
-                        <Clock className="w-4 h-4 text-amber-600" />
-                        <span className="text-xs font-semibold text-amber-700">Partiel {bpCount}/{BP_TOTAL}</span>
-                      </div>
-                    ) : isIllustrationCard && illusGenerating ? (
-                      <div className="flex items-center gap-1.5 bg-amber-50 px-3 py-1.5 rounded-full border border-amber-200">
-                        <RefreshCw className="w-4 h-4 text-amber-600 animate-spin" />
-                        <span className="text-xs font-semibold text-amber-700">En cours…</span>
-                      </div>
-                    ) : isIllustrationCard && illusCount > 0 ? (
-                      <div className="flex items-center gap-1.5 bg-green-50 px-3 py-1.5 rounded-full border border-green-200">
-                        <CheckCircle className="w-4 h-4 text-green-600" />
-                        <span className="text-xs font-semibold text-green-700">{illusCount} généré{illusCount > 1 ? 's' : ''} ✓</span>
-                      </div>
-                    ) : hasCompleted && (
-                      <div className="flex items-center gap-1.5 bg-green-50 px-3 py-1.5 rounded-full border border-green-200">
-                        <CheckCircle className="w-4 h-4 text-green-600" />
-                        <span className="text-xs font-semibold text-green-700">Complété</span>
-                      </div>
-                    )}
-                  </div>
+                  ) : bpComplete ? (
+                    <div className="flex items-center gap-1.5 bg-green-50 px-2.5 py-0.5 rounded-full border border-green-200">
+                      <CheckCircle className="w-3.5 h-3.5 text-green-600" />
+                      <span className="text-xs font-semibold text-green-700">Généré ✓</span>
+                    </div>
+                  ) : bpPartial ? (
+                    <div className="flex items-center gap-1.5 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200">
+                      <Clock className="w-3.5 h-3.5 text-amber-600" />
+                      <span className="text-xs font-semibold text-amber-700">Partiel {bpCount}/{BP_TOTAL}</span>
+                    </div>
+                  ) : isIllustrationCard && illusGenerating ? (
+                    <div className="flex items-center gap-1.5 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200">
+                      <RefreshCw className="w-3.5 h-3.5 text-amber-600 animate-spin" />
+                      <span className="text-xs font-semibold text-amber-700">En cours…</span>
+                    </div>
+                  ) : isIllustrationCard && illusCount > 0 ? (
+                    <div className="flex items-center gap-1.5 bg-green-50 px-2.5 py-0.5 rounded-full border border-green-200">
+                      <CheckCircle className="w-3.5 h-3.5 text-green-600" />
+                      <span className="text-xs font-semibold text-green-700">{illusCount} généré{illusCount > 1 ? 's' : ''} ✓</span>
+                    </div>
+                  ) : hasCompleted && (
+                    <div className="flex items-center gap-1.5 bg-green-50 px-2.5 py-0.5 rounded-full border border-green-200">
+                      <CheckCircle className="w-3.5 h-3.5 text-green-600" />
+                      <span className="text-xs font-semibold text-green-700">Complété</span>
+                    </div>
+                  )}
+                />
 
+                <div className="relative">
                   {/* Description */}
                   <p className="text-slate-600 text-sm leading-relaxed mb-3 min-h-[40px]">
                     {action.description}
