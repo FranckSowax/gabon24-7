@@ -80,7 +80,7 @@ const PLANS = [
       '1 000 crédits / mois (Best Value)',
       'Déblocage complet Outils (Veille, Actu+)',
       'Accès Publicités & Sondages',
-      'Réception WhatsApp des veilles et Alerte',
+      'Veilles et alertes dans l\'application',
       'Analyse d\'Opportunités de marché'
     ],
     limitations: [],
@@ -181,7 +181,7 @@ export default function PricingPage() {
             </h1>
             <p className="text-xl text-gray-600 mb-8 leading-relaxed">
               Accédez librement à tous nos articles et à la section <b>Business</b>.<br/>
-              Passez Pro pour débloquer les <b>Outils IA</b> et recevoir vos alertes sur <b>WhatsApp</b>.
+              Passez Pro pour débloquer les <b>Outils IA</b> et recevoir vos alertes dans <b>l&apos;application</b>.
             </p>
             
             {/* Billing Toggle */}
@@ -383,7 +383,7 @@ export default function PricingPage() {
             },
             {
               q: "Quels sont les avantages du forfait Professionnel ?",
-              a: "Le forfait Professionnel débloque l'intégralité des outils IA, inclut la réception des veilles et alertes directement sur WhatsApp, et offre le meilleur rapport qualité/prix en crédits."
+              a: "Le forfait Professionnel débloque l'intégralité des outils IA, inclut la réception des veilles et alertes dans l’application, et offre le meilleur rapport qualité/prix en crédits."
             },
             {
               q: "Puis-je annuler à tout moment ?",

@@ -41,7 +41,8 @@ export default function PolitiqueDeConfidentialite() {
             <p className="text-gray-700 leading-relaxed">Nous collectons les donn&eacute;es suivantes :</p>
             <ul className="list-disc pl-6 text-gray-700 space-y-1">
               <li><strong>Donn&eacute;es d&apos;identification</strong> : nom, pr&eacute;nom, adresse e-mail</li>
-              <li><strong>Num&eacute;ro WhatsApp</strong> : utilis&eacute; pour l&apos;envoi de notifications et r&eacute;sum&eacute;s d&apos;actualit&eacute;s</li>
+              <li><strong>Num&eacute;ro WhatsApp</strong> : si vous le donnez, pour les messages li&eacute;s &agrave; vos achats et le service WhatsApp</li>
+              <li><strong>Donn&eacute;es de veille</strong> : activit&eacute;s, mots-cl&eacute;s et zone suivis, adresses e-mail du r&eacute;capitulatif, identifiant technique des appareils qui re&ccedil;oivent les notifications</li>
               <li><strong>Donn&eacute;es de connexion</strong> : adresse IP, navigateur, appareil, pages visit&eacute;es</li>
               <li><strong>Donn&eacute;es de compte</strong> : pr&eacute;f&eacute;rences, favoris, historique de consultation</li>
               <li><strong>Donn&eacute;es de paiement</strong> : trait&eacute;es par nos prestataires de paiement s&eacute;curis&eacute;s (nous ne stockons pas vos informations bancaires)</li>
@@ -54,7 +55,7 @@ export default function PolitiqueDeConfidentialite() {
             <ul className="list-disc pl-6 text-gray-700 space-y-1">
               <li>Cr&eacute;er et g&eacute;rer votre compte utilisateur</li>
               <li>Personnaliser votre exp&eacute;rience (recommandations)</li>
-              <li>Envoyer des notifications WhatsApp sur les actualit&eacute;s gabonaises</li>
+              <li>Envoyer les notifications que vous avez activ&eacute;es et le r&eacute;capitulatif de votre veille par e-mail</li>
               <li>G&eacute;rer les abonnements et paiements</li>
               <li>Am&eacute;liorer nos services gr&acirc;ce &agrave; l&apos;analyse d&apos;usage</li>
               <li>Assurer la s&eacute;curit&eacute; de la plateforme</li>

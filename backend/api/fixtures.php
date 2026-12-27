@@ -21,7 +21,12 @@ if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
 }
 
 // Configuration de l'API RapidAPI
-$apiKey = getenv('RAPIDAPI_FOOTBALL_KEY') ?: 'c681296a52mshc2c73586baf893bp135671jsn76eb375db9e7';
+$apiKey = getenv('RAPIDAPI_FOOTBALL_KEY');
+if (!$apiKey) {
+    http_response_code(503);
+    echo json_encode(['error' => 'RAPIDAPI_FOOTBALL_KEY non configurée']);
+    exit();
+}
 $apiHost = 'api-football-v1.p.rapidapi.com';
 $apiUrl = "https://{$apiHost}/v3/fixtures?date={$date}";
 

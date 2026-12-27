@@ -116,7 +116,6 @@ export default function MonProfilPage() {
   const [notifications, setNotifications] = useState({
     email: true,
     push: false,
-    whatsapp: true,
     newsletter: true
   })
 
@@ -1044,7 +1043,6 @@ export default function MonProfilPage() {
                       {[
                         { key: 'email', label: 'Notifications par email', desc: 'Recevez des mises à jour par email' },
                         { key: 'push', label: 'Notifications push', desc: 'Notifications sur votre appareil' },
-                        { key: 'whatsapp', label: 'WhatsApp', desc: 'Alertes et veilles sur WhatsApp' },
                         { key: 'newsletter', label: 'Newsletter', desc: 'Actualités hebdomadaires' },
                       ].map((item) => (
                         <div key={item.key} className="flex items-center justify-between py-4 border-b border-gray-100 last:border-0">

@@ -36,6 +36,22 @@ export function isDismissed(key: string): boolean {
   try { return Number(localStorage.getItem(key) || 0) > Date.now() } catch { return false }
 }
 
+// Le navigateur ne propose l'installation qu'une fois par chargement : l'invite est
+// gardée ici pour les bandeaux du site comme pour l'inscription à la veille.
+export type InstallPromptEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }> }
+let installPrompt: InstallPromptEvent | null = null
+const listeners = new Set<() => void>()
+
+export const getInstallPrompt = () => installPrompt
+export function setInstallPrompt(event: InstallPromptEvent | null): void {
+  installPrompt = event
+  listeners.forEach((listener) => listener())
+}
+export function onInstallPromptChange(listener: () => void): () => void {
+  listeners.add(listener)
+  return () => { listeners.delete(listener) }
+}
+
 function urlBase64ToUint8Array(base64: string): Uint8Array {
   const padded = (base64 + '='.repeat((4 - (base64.length % 4)) % 4)).replace(/-/g, '+').replace(/_/g, '/')
   const raw = atob(padded)

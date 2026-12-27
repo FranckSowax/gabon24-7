@@ -1,36 +1,27 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect } from 'react';
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
 import axios from '@/lib/axios';
-import { 
-  Sun, Moon, Cloud, CloudRain, CloudLightning, Wind, 
-  Droplets, Thermometer, MapPin, RefreshCw, ChevronRight
-} from 'lucide-react';
-
-interface WeatherData {
-  temp: number;
-  feels_like: number;
-  humidity: number;
-  description: string;
-  icon: string;
-  city: string;
-  wind_speed: number;
-  pressure: number;
-  visibility?: number;
-  uvIndex?: number;
-  lastUpdate: number;
-  isOffline?: boolean;
-}
+import { Sun, Moon, Cloud, CloudRain, CloudLightning, MapPin, RefreshCw } from 'lucide-react';
 
 interface ForecastItem {
   dt: number;
-  temp: number;
-  temp_max?: number;
-  temp_min?: number;
+  temp_max: number;
+  temp_min: number;
   description: string;
   icon: string;
-  pop: number;
+}
+
+interface WeatherData {
+  temperature: number;
+  feels_like: number;
+  humidity: number;
+  weather_description: string;
+  weather_icon: string;
+  wind_speed: number;
+  updated_at: string;
+  forecast: ForecastItem[];
 }
 
 const GABON_CITIES = [
@@ -69,130 +60,37 @@ const WeatherIcon = ({ icon, size = 'lg' }: { icon: string; size?: 'sm' | 'md' |
   return iconMap[icon] || <Sun className={`${sizeClasses[size]} text-amber-400`} />;
 };
 
-const GABON_DEFAULT_WEATHER: { [key: string]: WeatherData } = {
-  'Libreville': {
-    temp: 27, feels_like: 30, humidity: 85, description: 'Partiellement nuageux',
-    icon: '02d', city: 'Libreville', wind_speed: 3.2, pressure: 1012, lastUpdate: Date.now(), isOffline: true
-  },
-  'Port-Gentil': {
-    temp: 26, feels_like: 29, humidity: 88, description: 'Temps humide',
-    icon: '10d', city: 'Port-Gentil', wind_speed: 4.1, pressure: 1011, lastUpdate: Date.now(), isOffline: true
-  },
-  'Oyem': {
-    temp: 24, feels_like: 27, humidity: 82, description: 'Averses éparses',
-    icon: '09d', city: 'Oyem', wind_speed: 2.8, pressure: 1015, lastUpdate: Date.now(), isOffline: true
-  },
-  'Franceville': {
-    temp: 25, feels_like: 28, humidity: 78, description: 'Ciel dégagé',
-    icon: '01d', city: 'Franceville', wind_speed: 2.5, pressure: 1016, lastUpdate: Date.now(), isOffline: true
-  }
+const freshness = (updatedAt: string): string => {
+  const minutes = Math.floor((Date.now() - Date.parse(updatedAt)) / 60000);
+  if (minutes < 5) return 'à l’instant';
+  return minutes < 60 ? `il y a ${minutes} min` : `il y a ${Math.floor(minutes / 60)} h`;
 };
 
-// Configuration API - Utilise le backend pour proxy les requêtes météo
-// La clé API est stockée côté serveur pour la sécurité
-const API_CONFIG = {
-  useBackendProxy: true, // Utiliser le backend au lieu d'appeler directement RapidAPI
-  host: 'open-weather13.p.rapidapi.com',
-  baseUrl: 'https://open-weather13.p.rapidapi.com'
-};
+const formatTemperature = (temp: number): string => Math.round(temp) + '°';
 
 export function WeatherWidget() {
   const [selectedCity, setSelectedCity] = useState('Libreville');
-  // Initialiser avec les données par défaut pour afficher immédiatement
-  const [weatherData, setWeatherData] = useState<WeatherData>(GABON_DEFAULT_WEATHER['Libreville']);
-  const [forecast, setForecast] = useState<ForecastItem[]>([
-    { dt: Date.now() / 1000, temp: 27, temp_max: 29, temp_min: 24, description: 'Ensoleillé', icon: '01d', pop: 0.1 },
-    { dt: (Date.now() / 1000) + 86400, temp: 26, temp_max: 28, temp_min: 23, description: 'Partiellement nuageux', icon: '02d', pop: 0.3 },
-    { dt: (Date.now() / 1000) + 172800, temp: 25, temp_max: 27, temp_min: 22, description: 'Averses', icon: '10d', pop: 0.7 },
-    { dt: (Date.now() / 1000) + 259200, temp: 28, temp_max: 30, temp_min: 25, description: 'Orageux', icon: '11d', pop: 0.8 },
-    { dt: (Date.now() / 1000) + 345600, temp: 26, temp_max: 28, temp_min: 24, description: 'Nuageux', icon: '04d', pop: 0.2 }
-  ]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [weatherData, setWeatherData] = useState<WeatherData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [reload, setReload] = useState(0);
 
-  const formatTemperature = (temp: number): string => Math.round(temp) + '°';
-
-  const getDataFreshnessInfo = (lastUpdate: number) => {
-    const now = Date.now();
-    const diffMinutes = Math.floor((now - lastUpdate) / (1000 * 60));
-    
-    if (diffMinutes < 5) {
-      return { status: 'fresh', message: 'maintenant', color: '#27ae60' };
-    } else if (diffMinutes < 60) {
-      return { status: 'recent', message: `${diffMinutes}min`, color: '#f39c12' };
-    } else if (diffMinutes < 1440) {
-      const hours = Math.floor(diffMinutes / 60);
-      return { status: 'old', message: `${hours}h`, color: '#e74c3c' };
-    } else {
-      const days = Math.floor(diffMinutes / 1440);
-      return { status: 'stale', message: `${days}j`, color: '#95a5a6' };
-    }
-  };
-
-  const fetchWeatherData = async () => {
-    setLoading(true);
-    // Mettre les données par défaut immédiatement pour affichage instantané
-    const defaultData = GABON_DEFAULT_WEATHER[selectedCity] || GABON_DEFAULT_WEATHER['Libreville'];
-    setWeatherData(defaultData);
-    
-    try {
-      // Récupérer les données depuis l'API backend
-      const response = await axios.get(`${API_URL}/api/weather/${selectedCity}`, { timeout: 10000 });
-      
-      if (response.data.success && response.data.data) {
-        const data = response.data.data;
-        const processedData: WeatherData = {
-          temp: data.temperature,
-          feels_like: data.feels_like || data.temperature,
-          description: data.weather_description,
-          humidity: data.humidity,
-          wind_speed: data.wind_speed,
-          pressure: data.pressure,
-          visibility: Math.round((data.visibility || 10000) / 1000),
-          uvIndex: data.uv_index,
-          icon: data.weather_icon || '01d',
-          city: selectedCity,
-          lastUpdate: Date.now()
-        };
-        
-        setWeatherData(processedData);
-        
-        // Mettre à jour les prévisions si disponibles
-        if (response.data.forecast && Array.isArray(response.data.forecast)) {
-          setForecast(response.data.forecast);
-        }
-      } else {
-        // Utiliser les données de fallback du serveur
-        const fallbackData = response.data.fallback;
-        const processedData: WeatherData = {
-          temp: fallbackData.temperature,
-          feels_like: fallbackData.temperature,
-          description: fallbackData.weather_description,
-          humidity: fallbackData.humidity,
-          wind_speed: fallbackData.wind_speed,
-          pressure: 1013,
-          visibility: 10,
-          uvIndex: 0,
-          icon: fallbackData.weather_icon || '01d',
-          city: selectedCity,
-          lastUpdate: Date.now(),
-          isOffline: true
-        };
-        
-        setWeatherData(processedData);
-      }
-    } catch (error) {
-      // Fallback silencieux sur les données par défaut (déjà définies en début de fonction)
-    } finally {
-      setLoading(false);
-    }
-  };
-
+  // En cas de panne, le module le dit : jamais de météo inventée.
   useEffect(() => {
-    fetchWeatherData();
-  }, [selectedCity]);
+    const controller = new AbortController();
+    setLoading(true);
+    axios.get(`${API_URL}/api/weather/${encodeURIComponent(selectedCity)}`, { timeout: 15000, signal: controller.signal })
+      .then(({ data }) => setWeatherData(data.success ? data.data : null))
+      .catch(() => { if (!controller.signal.aborted) setWeatherData(null); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [selectedCity, reload]);
 
-  const freshnessInfo = weatherData ? getDataFreshnessInfo(weatherData.lastUpdate) : null;
+  const selectCity = (city: string) => {
+    if (city === selectedCity) return;
+    setWeatherData(null);
+    setSelectedCity(city);
+  };
+  const forecast = weatherData?.forecast || [];
 
   // État pour les styles dynamiques basés sur l'heure (évite hydration mismatch)
   const [timeBasedStyles, setTimeBasedStyles] = useState({
@@ -240,12 +138,13 @@ export function WeatherWidget() {
             <div className="min-w-0">
               <h3 className="text-sm font-semibold opacity-90">Météo Gabon</h3>
               <p className={`text-xs ${timeBasedStyles.isNight ? 'text-white/60' : 'text-gray-500'} truncate`}>
-                {freshnessInfo?.message ? `Mis à jour ${freshnessInfo.message}` : 'Chargement...'}
+                {weatherData ? `Mis à jour ${freshness(weatherData.updated_at)}` : loading ? 'Chargement…' : 'Indisponible'}
               </p>
             </div>
           </div>
           <button
-            onClick={() => fetchWeatherData()}
+            aria-label="Actualiser la météo"
+            onClick={() => setReload((n) => n + 1)}
             disabled={loading}
             className={`p-1.5 sm:p-2 rounded-xl flex-shrink-0 ml-2
               ${timeBasedStyles.isNight ? 'bg-white/10 hover:bg-white/20' : 'bg-white/50 hover:bg-white/70'} 
@@ -255,11 +154,22 @@ export function WeatherWidget() {
           </button>
         </div>
 
-        {error && (
-          <div className="bg-red-500/20 backdrop-blur-sm border border-red-300/30 rounded-xl p-3 mb-3">
-            <p className="text-sm text-red-200">{error}</p>
-          </div>
-        )}
+        {/* Sélection des villes */}
+        <div className="grid grid-cols-2 gap-2 mb-3">
+          {GABON_CITIES.map((city) => (
+            <button
+              key={city.name}
+              onClick={() => selectCity(city.name)}
+              className={`p-2 rounded-xl text-xs font-medium transition-all
+                ${selectedCity === city.name
+                  ? `${timeBasedStyles.isNight ? 'bg-white/20' : 'bg-white/70'} shadow-lg`
+                  : `${timeBasedStyles.isNight ? 'bg-white/5 hover:bg-white/10' : 'bg-white/30 hover:bg-white/50'}`
+                }`}
+            >
+              {city.name}
+            </button>
+          ))}
+        </div>
 
         {weatherData && (
           <div>
@@ -267,13 +177,13 @@ export function WeatherWidget() {
               <div className={`rounded-2xl p-3 mb-3 ${timeBasedStyles.isNight ? 'bg-white/5' : 'bg-white/40'}`}>
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-3">
-                    <WeatherIcon icon={weatherData.icon} size="xl" />
+                    <WeatherIcon icon={weatherData.weather_icon} size="xl" />
                     <div>
                       <div className="text-3xl font-light">
-                        {formatTemperature(weatherData.temp)}
+                        {formatTemperature(weatherData.temperature)}
                       </div>
                       <p className={`text-sm ${timeBasedStyles.isNight ? 'text-white/70' : 'text-gray-600'}`}>
-                        {weatherData.description}
+                        {weatherData.weather_description}
                       </p>
                     </div>
                   </div>
@@ -302,23 +212,6 @@ export function WeatherWidget() {
                 </div>
               </div>
 
-              {/* Sélection des villes */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3">
-                {GABON_CITIES.map((city) => (
-                  <button
-                    key={city.name}
-                    onClick={() => setSelectedCity(city.name)}
-                    className={`p-2 rounded-xl text-xs font-medium transition-all
-                      ${selectedCity === city.name
-                        ? `${timeBasedStyles.isNight ? 'bg-white/20' : 'bg-white/70'} shadow-lg`
-                        : `${timeBasedStyles.isNight ? 'bg-white/5 hover:bg-white/10' : 'bg-white/30 hover:bg-white/50'}`
-                      }`}
-                  >
-                    {city.name}
-                  </button>
-                ))}
-              </div>
-
               {/* Prévisions 5 jours */}
               {forecast.length > 0 && (
                 <div className={`rounded-2xl p-3 ${timeBasedStyles.isNight ? 'bg-white/5' : 'bg-white/40'}`}>
@@ -340,7 +233,7 @@ export function WeatherWidget() {
                             <WeatherIcon icon={item.icon} size="sm" />
                           </div>
                           <p className="text-sm font-semibold">
-                            {formatTemperature(item.temp_max || item.temp)}
+                            {formatTemperature(item.temp_max)}
                           </p>
                         </div>
                       );
@@ -351,12 +244,19 @@ export function WeatherWidget() {
           </div>
         )}
 
-        {/* Loading state */}
-        {loading && !weatherData && (
-          <div className="text-center py-8">
-            <Sun className="w-12 h-12 text-amber-400 animate-spin mx-auto" />
+        {!weatherData && (
+          <div className="text-center py-12" role="status">
+            {loading
+              ? <RefreshCw className="w-8 h-8 animate-spin mx-auto opacity-60" />
+              : <p className="text-sm">La météo est momentanément indisponible. Réessayez dans quelques minutes.</p>}
           </div>
         )}
+
+        {/* Mention exigée par la licence des données */}
+        <p className={`text-[11px] mt-2 ${timeBasedStyles.isNight ? 'text-white/70' : 'text-gray-600'}`}>
+          Données : <a href="https://www.met.no/en" target="_blank" rel="noopener noreferrer" className="underline">MET Norway</a>,{' '}
+          <a href="https://creativecommons.org/licenses/by/4.0/deed.fr" target="_blank" rel="noopener noreferrer" className="underline">CC BY 4.0</a>
+        </p>
       </div>
     </div>
   );

@@ -547,7 +547,7 @@ class EBillingPaymentService {
       packageId, credits, bonusCredits,
       planSlug, planName, planDuration,
       quizId, quizName, campaignIds,
-      veillePlanSlug, veilleWhatsappNumber, veilleKeywords,
+      veillePlanSlug, veilleAlert,
       userEmail, userName,
     } = params;
 
@@ -572,12 +572,19 @@ class EBillingPaymentService {
         quiz_id: quizId || null,
         campaign_ids: campaignIds || null,
         veille_plan_slug: veillePlanSlug || null,
-        veille_whatsapp_number: veilleWhatsappNumber || null,
       };
 
       // Double clic : on rouvre la facture du même achat au lieu d'en créer une seconde
       const recent = await this.findRecentPending({ userId, type, amount, purchase });
-      if (recent) return this.describeInvoice(recent, recent.bill_id);
+      if (recent) {
+        // Le client a pu changer ce qu'il veut suivre entre les deux clics
+        if (veilleAlert) {
+          const { error } = await this.supabase.from('ebilling_payments')
+            .update({ metadata: { ...recent.metadata, veille_alert: veilleAlert } }).eq('id', recent.id);
+          if (error) throw new Error(error.message);
+        }
+        return this.describeInvoice(recent, recent.bill_id);
+      }
 
       // 1. Enregistrer le paiement AVANT de créer la facture : une facture payable
       //    sans paiement enregistré serait encaissée sans pouvoir être livrée.
@@ -596,7 +603,7 @@ class EBillingPaymentService {
           metadata: {
             provider: PROVIDER, type, plan_name: planName, quiz_name: quizName,
             user_email: userEmail, user_name: userName,
-            ...(veilleKeywords ? { veille_keywords: veilleKeywords } : {}),
+            ...(veilleAlert ? { veille_alert: veilleAlert } : {}),
           },
         })
         .select('id, reference, amount')
@@ -754,7 +761,7 @@ class EBillingPaymentService {
     if (!data.already) {
       console.log(`✅ Paiement ${payment.reference} (${payment.payment_type}) livré`);
       // Sans attendre : la confirmation ne doit ni bloquer ni faire échouer la livraison
-      this.notifyDelivery(payment, data).catch((err) => console.warn('⚠️ Confirmation WhatsApp échouée:', err.message));
+      this.notifyDelivery(payment, data).catch((err) => console.warn('⚠️ Confirmation non envoyée:', err.message));
     }
     return true;
   }
@@ -763,12 +770,13 @@ class EBillingPaymentService {
     const until = details.ends_at ? new Date(details.ends_at).toLocaleDateString('fr-FR') : null;
 
     if (payment.payment_type === 'veille_subscription') {
-      const keywords = payment.metadata?.veille_keywords || [];
-      const next = keywords.length > 0
-        ? `Vos mots-cles de veille :\n${keywords.map((k) => `  • ${k}`).join('\n')}\n\nVous recevrez des alertes WhatsApp des qu'un article correspondant sera detecte.`
-        : 'Configurez vos alertes sur :\nhttps://gaboninsight.com/veille';
-      await whapiService.sendWhatsAppMessage(payment.veille_whatsapp_number,
-        `*Gabon Insight - Veille & Alertes*\n\nVotre abonnement "${details.plan}" est actif !\nValable jusqu'au ${until}.\n\n${next}\n\nTableau de bord : https://gaboninsight.com/veille\n\nMerci pour votre confiance !`);
+      const { error } = await this.supabase.from('notifications').insert({
+        user_id: payment.user_id, type: 'payment', category: 'veille', priority: 'normal',
+        title: `Votre veille ${details.plan} est active`,
+        message: `Valable jusqu'au ${until}. Activez les notifications sur votre téléphone pour être prévenu dès la parution d'un article.`,
+        action_url: '/veille', action_label: 'Ouvrir ma veille',
+      });
+      if (error) throw new Error(error.message);
       return;
     }
     if (!['credits', 'subscription'].includes(payment.payment_type)) return;

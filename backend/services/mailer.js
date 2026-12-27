@@ -15,18 +15,24 @@ const escapeHtml = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => (
   { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 /**
- * @param {{to: string|string[], subject: string, html?: string, text?: string, from?: string}} message
+ * @param {{to: string|string[], subject: string, html?: string, text?: string, from?: string,
+ *   headers?: Record<string, string>, idempotencyKey?: string}} message `idempotencyKey` : un nouvel
+ *   essai avec la même clé dans les 24 h ne renvoie pas le message
  * @returns {Promise<{id: string}>}
  * @throws si le service n'est pas configuré ou refuse le message
  */
-async function send({ to, subject, html, text, from }) {
+async function send({ to, subject, html, text, from, headers, idempotencyKey }) {
   if (!isConfigured()) throw new Error('RESEND_API_KEY non configurée');
   const recipients = [].concat(to || []).map((t) => String(t).trim()).filter(Boolean);
   if (!recipients.length) throw new Error('Destinataire manquant');
 
   const response = await fetch(RESEND_URL, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+    headers: {
+      Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+      'Content-Type': 'application/json',
+      ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
+    },
     body: JSON.stringify({
       from: from || process.env.RESEND_FROM_EMAIL || DEFAULT_FROM,
       to: recipients,
@@ -34,6 +40,7 @@ async function send({ to, subject, html, text, from }) {
       subject: String(subject || '').replace(/[\r\n]+/g, ' '),
       html,
       text,
+      ...(headers ? { headers } : {}),
     }),
     signal: AbortSignal.timeout(15000),
   });

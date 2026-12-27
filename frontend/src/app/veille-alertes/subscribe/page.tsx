@@ -1,302 +1,123 @@
 'use client'
 
-import PurchaseConsent from '@/components/legal/PurchaseConsent'
-import { Suspense, useState, useEffect } from 'react'
-import { useSearchParams, useRouter } from 'next/navigation'
+/** Inscription : installer l'application, choisir ses articles, puis essayer ou s'abonner. */
+import { Suspense, useEffect, useState } from 'react'
 import Link from 'next/link'
-import { ArrowLeft, Shield, X, Plus } from 'lucide-react'
+import { useRouter, useSearchParams } from 'next/navigation'
+import PurchaseConsent from '@/components/legal/PurchaseConsent'
+import AlertFields from '@/components/veille/AlertFields'
+import DeviceSetup from '@/components/veille/DeviceSetup'
+import VeilleShell from '@/components/veille/VeilleShell'
 import { useAuth } from '@/contexts/AuthContext'
-import { supabase } from '@/lib/auth'
 import { goToPayment } from '@/lib/payment'
+import { EMPTY_ALERT, formatPrice, isChosen, readDraft, saveDraft, useVeillePlans, VeilleAlert, veilleApi } from '@/lib/veille'
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://gabon24-7-production.up.railway.app'
+interface Status { subscribed: boolean; trialAvailable: boolean; subscription: { status: string } | null }
+const TRIAL = 'essai'
+const HERE = '/veille-alertes/subscribe'
 
-interface VeillePlan {
-  id: string
-  slug: string
-  name: string
-  price_monthly: number
-  features: string[]
-}
-
-export default function VeilleSubscribePage() {
+function Step({ number, title, children }: { number: number; title: string; children: React.ReactNode }) {
   return (
-    <Suspense fallback={
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="animate-spin w-8 h-8 border-2 border-orange-500 border-t-transparent rounded-full" />
-      </div>
-    }>
-      <VeilleSubscribeContent />
-    </Suspense>
+    <section className="py-8" aria-labelledby={`etape-${number}`}>
+      <h2 id={`etape-${number}`} className="mb-5 text-xl font-bold text-slate-900">{number}. {title}</h2>
+      {children}
+    </section>
   )
 }
 
-function VeilleSubscribeContent() {
-  const searchParams = useSearchParams()
+function Subscribe() {
   const router = useRouter()
-  const { user, loading: authLoading } = useAuth()
-
-  const planSlug = searchParams?.get('plan') || 'particulier'
-
-  const [plans, setPlans] = useState<VeillePlan[]>([])
-  const [selectedPlan, setSelectedPlan] = useState(planSlug)
-  const [whatsappNumber, setWhatsappNumber] = useState('')
-  const [keywords, setKeywords] = useState<string[]>([])
-  const [keywordInput, setKeywordInput] = useState('')
-  const [loading, setLoading] = useState(false)
+  const { user, loading } = useAuth()
+  const requested = useSearchParams()?.get('plan')
+  const plans = useVeillePlans()
+  const [alert, setAlert] = useState<VeilleAlert>(EMPTY_ALERT)
+  const [offer, setOffer] = useState(requested || TRIAL)
+  const [status, setStatus] = useState<Status | null>(null)
+  const [accepted, setAccepted] = useState(false)
+  const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
-  // Charger les plans
+  useEffect(() => { const draft = readDraft(); if (draft) setAlert(draft) }, [])
+  const change = (next: VeilleAlert) => { setAlert(next); saveDraft(next) }
+
   useEffect(() => {
-    fetch(`${API_URL}/api/veille/plans`)
-      .then(r => r.json())
-      .then(data => {
-        if (data.success && data.plans) setPlans(data.plans)
-      })
-      .catch(() => {})
-  }, [])
+    if (!user) return
+    const controller = new AbortController()
+    veilleApi<unknown>('/api/veille/subscription', 'GET', undefined, controller.signal).then((d) => setStatus(d as Status)).catch(() => {})
+    return () => controller.abort()
+  }, [user])
 
-  // Rediriger si pas connecte
-  useEffect(() => {
-    if (!authLoading && !user) {
-      router.push(`/auth/signin?redirectTo=${encodeURIComponent(`/veille-alertes/subscribe?plan=${planSlug}`)}`)
-    }
-  }, [authLoading, user, router, planSlug])
+  const trialOpen = !status || status.trialAvailable
+  const selected = offer === TRIAL && !trialOpen ? 'particulier' : offer
+  const plan = plans.find((item) => item.slug === selected)
+  const max = selected === TRIAL ? 3 : plan?.max_keywords_per_alert ?? 3
+  const tooMany = max !== -1 && (alert.keywords.length > max || alert.categories.length > max)
+  const renewing = Boolean(status?.subscribed)
 
-  const currentPlan = plans.find(p => p.slug === selectedPlan) || plans[0]
-
-  const [accepted, setAccepted] = useState(false)
-
-  const addKeyword = () => {
-    const kw = keywordInput.trim().toLowerCase()
-    if (!kw || kw.length < 2) return
-    if (keywords.length >= 3) return
-    if (keywords.includes(kw)) return
-    setKeywords([...keywords, kw])
-    setKeywordInput('')
-  }
-
-  const removeKeyword = (index: number) => {
-    setKeywords(keywords.filter((_, i) => i !== index))
-  }
-
-  const handleSubscribe = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setError('')
-
-    if (!whatsappNumber.trim()) {
-      setError('Veuillez entrer votre numero WhatsApp')
-      return
-    }
-
-    const cleanNumber = whatsappNumber.replace(/[\s\-()]/g, '')
-    if (!/^\+[1-9]\d{6,14}$/.test(cleanNumber)) {
-      setError('Format invalide. Utilisez le format international: +241...')
-      return
-    }
-
-    if (keywords.length < 2) {
-      setError('Veuillez ajouter au moins 2 mots-cles pour votre veille')
-      return
-    }
-
-    setLoading(true)
-
+  const submit = async () => {
+    setBusy(true); setError('')
     try {
-      const { data: { session: currentSession } } = await supabase.auth.getSession()
-      if (!currentSession?.access_token) {
-        setError('Vous devez etre connecte pour vous abonner')
-        setLoading(false)
-        return
+      if (selected === TRIAL) {
+        await veilleApi('/api/veille/trial', 'POST', { alert })
+        saveDraft(null)
+        router.push('/veille')
+      } else {
+        const payment = await veilleApi<{ reference: string; payment_url?: string }>('/api/veille/subscribe', 'POST', { planSlug: selected, alert })
+        goToPayment(payment, 'veille')
       }
-
-      const res = await fetch(`${API_URL}/api/veille/subscribe`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${currentSession.access_token}`
-        },
-        body: JSON.stringify({
-          planSlug: selectedPlan,
-          whatsappNumber: cleanNumber,
-          keywords
-        })
-      })
-
-      const data = await res.json()
-
-      if (!res.ok || !data.success) {
-        setError(data.error || 'Erreur lors de l\'initiation du paiement')
-        return
-      }
-
-      goToPayment(data, 'veille')
-
-    } catch {
-      setError('Erreur de connexion. Veuillez reessayer.')
-    } finally {
-      setLoading(false)
-    }
+    } catch (e) { setError((e as Error).message); setBusy(false) }
   }
 
-  if (!user) {
-    return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="animate-spin w-8 h-8 border-2 border-orange-500 border-t-transparent rounded-full" />
-      </div>
-    )
-  }
+  const back = encodeURIComponent(requested ? `${HERE}?plan=${requested}` : HERE)
+  const offers = [
+    ...(trialOpen ? [{ slug: TRIAL, name: 'Essai gratuit', price: '24 heures, sans paiement' }] : []),
+    ...plans.map((item) => ({ slug: item.slug, name: item.name, price: `${formatPrice(item.price_monthly)} par mois` })),
+  ]
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <div className="max-w-xl mx-auto px-4 py-10 sm:py-16">
-        <Link
-          href="/veille-alertes"
-          className="inline-flex items-center gap-2 text-sm text-gray-500 hover:text-gray-800 mb-8"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          Retour
-        </Link>
-
-        <h1 className="text-2xl font-bold text-gray-900 mb-2">
-          S&apos;abonner a Veille & Alertes
-        </h1>
-        <p className="text-gray-500 mb-8">
-          Connecte en tant que <strong>{user.email}</strong>
-        </p>
-
-        <form onSubmit={handleSubscribe} className="space-y-6">
-          {/* Plan Selection */}
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-3">
-              Plan choisi
-            </label>
-            <div className="grid grid-cols-2 gap-3">
-              {plans.map(plan => (
-                <button
-                  key={plan.slug}
-                  type="button"
-                  onClick={() => setSelectedPlan(plan.slug)}
-                  className={`p-4 rounded-xl border-2 text-left transition-all ${
-                    selectedPlan === plan.slug
-                      ? 'border-orange-500 bg-orange-50'
-                      : 'border-gray-200 bg-white hover:border-gray-300'
-                  }`}
-                >
-                  <div className="font-semibold text-gray-900">{plan.name}</div>
-                  <div className="text-sm text-gray-500">
-                    {plan.price_monthly.toLocaleString('fr-FR')} FCFA/mois
-                  </div>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* WhatsApp Number */}
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Numero WhatsApp *
-            </label>
-            <input
-              type="tel"
-              value={whatsappNumber}
-              onChange={e => setWhatsappNumber(e.target.value)}
-              placeholder="+241 XX XX XX XX"
-              required
-              className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-orange-500 focus:border-orange-500 outline-none"
-            />
-            <p className="text-xs text-gray-400 mt-1">
-              Format international requis (ex: +24177123456)
-            </p>
-          </div>
-
-          {/* Keywords */}
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Mots-cles de veille * <span className="text-gray-400 font-normal">(2 a 3)</span>
-            </label>
-            <p className="text-xs text-gray-400 mb-2">
-              Recevez des alertes WhatsApp quand un article correspond a vos mots-cles.
-            </p>
-            <div className="flex gap-2 mb-2">
-              <input
-                type="text"
-                value={keywordInput}
-                onChange={e => setKeywordInput(e.target.value)}
-                onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addKeyword() } }}
-                placeholder="Ex: petrole, mines, budget..."
-                maxLength={30}
-                disabled={keywords.length >= 3}
-                className="flex-1 px-4 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-orange-500 focus:border-orange-500 outline-none text-sm disabled:bg-gray-50 disabled:text-gray-400"
-              />
-              <button
-                type="button"
-                onClick={addKeyword}
-                disabled={keywords.length >= 3 || keywordInput.trim().length < 2}
-                className="px-3 py-2.5 bg-orange-500 text-white rounded-xl hover:bg-orange-600 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-              >
-                <Plus className="w-4 h-4" />
-              </button>
-            </div>
-            {keywords.length > 0 && (
-              <div className="flex flex-wrap gap-2">
-                {keywords.map((kw, i) => (
-                  <span key={i} className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-orange-50 text-orange-700 text-sm rounded-full font-medium">
-                    {kw}
-                    <button type="button" onClick={() => removeKeyword(i)} className="hover:text-orange-900">
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  </span>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Summary */}
-          {currentPlan && (
-            <div className="bg-gray-50 rounded-xl p-5">
-              <h3 className="font-semibold text-gray-900 mb-3">Resume</h3>
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-gray-600">Plan {currentPlan.name}</span>
-                <span className="font-semibold text-gray-900">
-                  {currentPlan.price_monthly.toLocaleString('fr-FR')} FCFA
-                </span>
-              </div>
-              <div className="flex items-center justify-between text-sm text-gray-500 mb-3">
-                <span>Duree</span>
-                <span>1 mois</span>
-              </div>
-              <div className="border-t border-gray-200 pt-3">
-                <div className="flex items-center justify-between">
-                  <span className="font-semibold text-gray-900">Total</span>
-                  <span className="text-xl font-bold text-gray-900">
-                    {currentPlan.price_monthly.toLocaleString('fr-FR')} FCFA
-                  </span>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {error && (
-            <p className="text-sm text-red-600">{error}</p>
-          )}
-
-          <PurchaseConsent checked={accepted} onChange={setAccepted} />
-
-          <button
-            type="submit"
-            disabled={loading || !accepted}
-            className="w-full py-3.5 px-6 bg-gradient-to-r from-orange-500 to-red-500 text-white font-semibold rounded-xl hover:shadow-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {loading ? 'Preparation...' : `Payer ${currentPlan?.price_monthly?.toLocaleString('fr-FR') || ''} FCFA`}
-          </button>
-
-          <div className="flex items-center gap-2 justify-center text-xs text-gray-400">
-            <Shield className="w-3 h-3" />
-            Paiement securise via E-Billing (Airtel Money, Moov Money)
-          </div>
-        </form>
+    <div className="mx-auto max-w-2xl divide-y divide-slate-200 px-4 py-8 sm:px-6 sm:py-12">
+      <div className="pb-8">
+        <h1 className="text-3xl font-bold tracking-tight text-slate-900">Créez votre veille</h1>
+        <p className="mt-2 text-slate-700">Trois étapes, et seuls les articles qui vous concernent arrivent sur votre téléphone.</p>
       </div>
+      <Step number={1} title="Installez l’application"><DeviceSetup signedIn={Boolean(user)} /></Step>
+      <Step number={2} title="Choisissez vos articles"><AlertFields value={alert} onChange={change} max={max} /></Step>
+      <Step number={3} title="Démarrez">
+        {!isChosen(alert) && <p className="mb-5 text-slate-700">Choisissez d’abord au moins une activité ou un mot-clé.</p>}
+        <fieldset className="space-y-3">
+          <legend className="sr-only">Offre</legend>
+          {offers.map((item) => (
+            <label key={item.slug} className={`flex !flex-nowrap cursor-pointer items-center gap-3 rounded-lg border p-4 ${selected === item.slug ? 'border-orange-700 bg-orange-50' : 'border-slate-300'}`}>
+              <input type="radio" name="offre" checked={selected === item.slug} onChange={() => setOffer(item.slug)} className="h-4 w-4 flex-shrink-0 accent-orange-700" />
+              <span className="flex-1 font-medium text-slate-900">{item.name}</span><span className="text-right text-slate-700">{item.price}</span>
+            </label>
+          ))}
+        </fieldset>
+        {tooMany && <p role="alert" className="mt-4 text-sm text-red-700">Cette offre permet {max} activités et {max} mots-clés. Retirez-en ou choisissez l’offre Entreprise.</p>}
+        {renewing && selected !== TRIAL && <p className="mt-4 text-sm text-slate-700">Votre veille actuelle est conservée. Vous pourrez la modifier à tout moment.</p>}
+        {!user ? (
+          <div className="mt-6">
+            <p className="text-slate-700">Vos choix sont gardés pendant que vous créez votre compte.</p>
+            <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
+              <Link aria-disabled={loading} href={`/auth/signup?redirectTo=${back}`} className="rounded-lg bg-orange-700 px-6 py-3.5 font-semibold text-white hover:bg-orange-800">Créer un compte gratuit</Link>
+              <Link href={`/auth/signin?redirectTo=${back}`} className="font-semibold text-orange-800 underline underline-offset-4">J’ai déjà un compte</Link>
+            </div>
+          </div>
+        ) : (
+          <div className="mt-6 space-y-4">
+            {selected !== TRIAL && <PurchaseConsent checked={accepted} onChange={setAccepted} />}
+            {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+            <button type="button" onClick={submit} disabled={busy || !isChosen(alert) || tooMany || (selected !== TRIAL && (!accepted || !plan))} className="w-full rounded-lg bg-orange-700 px-6 py-3.5 font-semibold text-white hover:bg-orange-800 disabled:opacity-50">
+              {busy ? 'Un instant…' : selected === TRIAL ? 'Démarrer mon essai gratuit' : `Payer ${plan ? formatPrice(plan.price_monthly) : ''}`}
+            </button>
+            <p className="text-sm text-slate-700">Le récapitulatif du matin sera envoyé à {user.email}.{selected !== TRIAL && ' Paiement par Airtel Money ou Moov Money, sans renouvellement automatique.'}</p>
+          </div>
+        )}
+      </Step>
     </div>
   )
+}
+
+export default function Page() {
+  return <VeilleShell><Suspense fallback={<div className="min-h-[60vh]" />}><Subscribe /></Suspense></VeilleShell>
 }

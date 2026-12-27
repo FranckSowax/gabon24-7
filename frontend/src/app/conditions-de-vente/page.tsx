@@ -22,7 +22,7 @@ export default function ConditionsDeVente() {
         <ul>
           <li><strong>Packs de crédits</strong> : à utiliser dans les outils du site.</li>
           <li><strong>Abonnements Premium et Professionnel</strong> : accès à des services et crédits ajoutés chaque mois.</li>
-          <li><strong>Veille et alertes</strong> : surveillance de vos mots-clés et envoi par WhatsApp.</li>
+          <li><strong>Veille et alertes</strong> : sélection des articles sur vos activités et mots-clés, notifications dans l&apos;application et récapitulatif par e-mail chaque matin.</li>
           <li><strong>Campagnes publicitaires</strong> : diffusion d&apos;une annonce après validation.</li>
           <li><strong>Quiz payants</strong> : participation selon le règlement affiché avant l&apos;inscription.</li>
         </ul>

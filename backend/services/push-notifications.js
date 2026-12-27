@@ -142,7 +142,7 @@ function buildNotifications(articles, { maxIndividual = MAX_INDIVIDUAL } = {}) {
       const category = GENERIC_CATEGORIES.has(_normalize(article.category)) ? '' : _clip(article.category, 30);
       return {
         title: category ? `${source} · ${category}` : source,
-        body: _clip(_completeTitle(article), MAX_HEADLINE),
+        body: articleHeadline(article),
         url: `/article/${article.id}/`,
         image: _articleImage(article),
         tag: `article-${article.id}`,
@@ -182,8 +182,17 @@ function toPayload(notification) {
   });
 }
 
-/** Enregistre (ou met à jour) l'abonnement d'un navigateur. */
-async function saveSubscription({ supabase, subscription, userAgent = '' }) {
+/** Titre entier d'un article, pour le corps d'une notification. */
+function articleHeadline(article) {
+  return _clip(_completeTitle(article), MAX_HEADLINE);
+}
+
+/**
+ * Enregistre (ou met à jour) l'abonnement d'un navigateur. `userId` rattache
+ * l'appareil à un compte (null : appareil sans compte connecté) ; non fourni, le
+ * rattachement existant ne change pas.
+ */
+async function saveSubscription({ supabase, subscription, userAgent = '', userId }) {
   const { error } = await supabase
     .from('push_subscriptions')
     .upsert({
@@ -192,6 +201,7 @@ async function saveSubscription({ supabase, subscription, userAgent = '' }) {
       auth: subscription.keys.auth,
       user_agent: _clip(userAgent, 300),
       updated_at: new Date().toISOString(),
+      ...(userId === undefined ? {} : { user_id: userId }),
     }, { onConflict: 'endpoint' });
   if (error) throw error;
 }
@@ -213,52 +223,69 @@ async function _runLimited(items, limit, task) {
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
 }
 
-/**
- * Envoie les notifications à tous les abonnés. Un abonnement que le service de
- * notification déclare expiré (404 ou 410) est supprimé.
- */
-async function sendToAll({ supabase, notifications, config = getPushConfig(), send = webpush.sendNotification }) {
-  const stats = { subscribers: 0, sent: 0, failed: 0, removed: 0 };
-  if (!config.enabled || notifications.length === 0) return stats;
-
+/** Envoie `notifications` aux abonnements `rows` et supprime ceux qui ont expiré (404 ou 410). */
+async function _deliver({ supabase, rows, notifications, config, send, stats }) {
   const options = {
     TTL: NOTIFICATION_TTL_SECONDS,
     urgency: 'normal',
     vapidDetails: { subject: config.subject, publicKey: config.publicKey, privateKey: config.privateKey },
   };
   const payloads = notifications.map(toPayload);
+  const expired = [];
+  stats.subscribers += rows.length;
+
+  await _runLimited(rows.filter((row) => isAllowedEndpoint(row.endpoint)), SEND_CONCURRENCY, async (row) => {
+    const target = { endpoint: row.endpoint, keys: { p256dh: row.p256dh, auth: row.auth } };
+    for (const payload of payloads) {
+      try {
+        await send(target, payload, options);
+        stats.sent += 1;
+      } catch (error) {
+        if (error && (error.statusCode === 404 || error.statusCode === 410)) {
+          expired.push(row.endpoint);
+          return;
+        }
+        stats.failed += 1;
+      }
+    }
+  });
+
+  if (expired.length > 0) {
+    const { error } = await supabase.from('push_subscriptions').delete().in('endpoint', expired);
+    if (!error) stats.removed += expired.length;
+  }
+}
+
+/** Envoie des notifications aux seuls appareils d'un compte. */
+async function sendToUser({ supabase, userId, notifications, config = getPushConfig(), send = webpush.sendNotification }) {
+  const stats = { subscribers: 0, sent: 0, failed: 0, removed: 0 };
+  if (!config.enabled || notifications.length === 0) return stats;
+  const { data, error } = await supabase.from('push_subscriptions').select('endpoint, p256dh, auth').eq('user_id', userId);
+  if (error) throw error;
+  await _deliver({ supabase, rows: data || [], notifications, config, send, stats });
+  return stats;
+}
+
+/**
+ * Envoie les notifications à tous les abonnés. Un abonnement que le service de
+ * notification déclare expiré (404 ou 410) est supprimé. `excludedUserIds` : comptes
+ * qui ne reçoivent que leur veille.
+ */
+async function sendToAll({ supabase, notifications, config = getPushConfig(), send = webpush.sendNotification, excludedUserIds = [] }) {
+  const stats = { subscribers: 0, sent: 0, failed: 0, removed: 0 };
+  if (!config.enabled || notifications.length === 0) return stats;
+
+  const excluded = new Set(excludedUserIds);
 
   for (let from = 0; ; from += SUBSCRIPTION_PAGE_SIZE) {
     const { data, error } = await supabase
       .from('push_subscriptions')
-      .select('endpoint, p256dh, auth')
+      .select('endpoint, p256dh, auth, user_id')
       .order('created_at', { ascending: true })
       .range(from, from + SUBSCRIPTION_PAGE_SIZE - 1);
     if (error) throw error;
     const page = data || [];
-    stats.subscribers += page.length;
-    const expired = [];
-
-    await _runLimited(page.filter((row) => isAllowedEndpoint(row.endpoint)), SEND_CONCURRENCY, async (row) => {
-      const target = { endpoint: row.endpoint, keys: { p256dh: row.p256dh, auth: row.auth } };
-      for (const payload of payloads) {
-        try {
-          await send(target, payload, options);
-          stats.sent += 1;
-        } catch (error) {
-          if (error && (error.statusCode === 404 || error.statusCode === 410)) {
-            expired.push(row.endpoint);
-            return;
-          }
-          stats.failed += 1;
-        }
-      }
-    });
-
-    if (expired.length > 0) {
-      const { error: deleteError } = await supabase.from('push_subscriptions').delete().in('endpoint', expired);
-      if (!deleteError) stats.removed += expired.length;
-    }
+    await _deliver({ supabase, rows: page.filter((row) => !excluded.has(row.user_id)), notifications, config, send, stats });
     if (page.length < SUBSCRIPTION_PAGE_SIZE) break;
   }
   return stats;
@@ -274,6 +301,7 @@ async function notifyNewArticles({
   config = getPushConfig(),
   send = webpush.sendNotification,
   now = new Date(),
+  excludedUserIds = [],
 } = {}) {
   if (!config.enabled) return { skipped: 'non configuré' };
 
@@ -311,7 +339,7 @@ async function notifyNewArticles({
   if (!claimed || claimed.length === 0) return { skipped: 'déjà traité par un autre passage' };
 
   const notifications = buildNotifications(articles);
-  const stats = await sendToAll({ supabase, notifications, config, send });
+  const stats = await sendToAll({ supabase, notifications, config, send, excludedUserIds });
   return { articles: articles.length, notifications: notifications.length, ...stats };
 }
 
@@ -323,6 +351,8 @@ module.exports = {
   saveSubscription,
   removeSubscription,
   sendToAll,
+  sendToUser,
+  articleHeadline,
   notifyNewArticles,
   MAX_INDIVIDUAL,
 };

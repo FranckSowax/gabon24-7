@@ -4,7 +4,8 @@
  *   POST /api/push/subscribe    enregistre l'abonnement d'un navigateur
  *   POST /api/push/unsubscribe  le supprime
  *
- * Routes publiques (un visiteur non connecté peut s'abonner). L'adresse reçue
+ * Routes publiques (un visiteur non connecté peut s'abonner). Si un compte est
+ * connecté, l'appareil lui est rattaché : il reçoit alors sa veille. L'adresse reçue
  * doit être celle d'un service de notification connu : voir push-notifications.js.
  */
 
@@ -12,6 +13,7 @@ const express = require('express');
 const rateLimit = require('express-rate-limit');
 const { z } = require('zod');
 const { supabase } = require('../supabase-config');
+const { optionalAuth, extractToken } = require('../middleware/auth');
 const { getPushConfig, isAllowedEndpoint, saveSubscription, removeSubscription } = require('../services/push-notifications');
 
 const router = express.Router();
@@ -41,14 +43,16 @@ router.get('/config', (req, res) => {
   res.json({ success: true, enabled: config.enabled, publicKey: config.enabled ? config.publicKey : null });
 });
 
-router.post('/subscribe', pushLimiter, async (req, res) => {
+router.post('/subscribe', pushLimiter, optionalAuth, async (req, res) => {
   if (!getPushConfig().enabled) {
     return res.status(503).json({ success: false, error: 'Notifications non configurées sur ce serveur' });
   }
   const parsed = subscribeSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ success: false, error: 'Abonnement invalide' });
   try {
-    await saveSubscription({ supabase, subscription: parsed.data.subscription, userAgent: req.headers['user-agent'] });
+    // Jeton présent mais refusé (session expirée) : on ne détache pas l'appareil.
+    const userId = req.user?.id ?? (extractToken(req) ? undefined : null);
+    await saveSubscription({ supabase, subscription: parsed.data.subscription, userAgent: req.headers['user-agent'], userId });
     return res.status(201).json({ success: true });
   } catch (error) {
     console.error('❌ push/subscribe :', error.message);

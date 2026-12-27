@@ -4,14 +4,14 @@ import { SITE_URL } from '@/lib/article-seo'
 // La page est un composant navigateur : elle ne peut pas déclarer ses propres
 // métadonnées. Sans ce fichier, elle reprenait le titre de l'accueil.
 export const metadata: Metadata = {
-  title: { absolute: 'Veille actualité Gabon sur WhatsApp — dès 2 000 FCFA/mois' },
+  title: { absolute: 'Veille et alertes actualité Gabon — dès 2 000 FCFA/mois' },
   description:
-    'Recevez les alertes de l\'actualité gabonaise qui vous concernent, directement sur WhatsApp. Essai gratuit 24 h, à partir de 2 000 FCFA/mois.',
+    'Recevez les alertes de l\'actualité gabonaise qui vous concernent : notification dans l\'application et e-mail chaque matin. Essai gratuit 24 h, à partir de 2 000 FCFA/mois.',
   alternates: { canonical: '/veille-alertes' },
   openGraph: {
-    title: 'Veille actualité Gabon sur WhatsApp — dès 2 000 FCFA/mois',
+    title: 'Veille et alertes actualité Gabon — dès 2 000 FCFA/mois',
     description:
-      'Recevez les alertes de l\'actualité gabonaise qui vous concernent, directement sur WhatsApp. Essai gratuit 24 h.',
+      'Recevez les alertes de l\'actualité gabonaise qui vous concernent : notification dans l\'application et e-mail chaque matin. Essai gratuit 24 h.',
     url: '/veille-alertes',
     type: 'website',
   },
@@ -22,7 +22,7 @@ export const metadata: Metadata = {
 const serviceJsonLd = {
   '@context': 'https://schema.org',
   '@type': 'Service',
-  name: 'Veille & alertes actualité Gabon sur WhatsApp',
+  name: 'Veille et alertes actualité Gabon',
   provider: { '@id': `${SITE_URL}/#organization` },
   areaServed: { '@type': 'Country', name: 'Gabon' },
   offers: [

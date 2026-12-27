@@ -263,11 +263,10 @@ const {
   campaignCreationLimiter,
   searchLimiter,
   publicReadLimiter,
-  webhookLimiter,
-  veilleDemoLimiter
+  webhookLimiter
 } = require('./middleware/rate-limiter');
 
-const { requireAuth, requireAdmin, requireOwnUser, requireCronOrAdmin, INTERNAL_CALL_TOKEN } = require('./middleware/auth');
+const { requireAuth, requireAdmin, requireOwnUser, requireCronOrAdmin } = require('./middleware/auth');
 
 // Appliquer les limiteurs par type d'endpoint
 app.use('/api/', generalLimiter);                          // Général: 1000/15min
@@ -359,7 +358,6 @@ const { requireProjectScope } = require('./middleware/project-access');
 // 3. Outils d'administration qui n'étaient protégés que côté interface.
 [
   '/api/image-extraction/extract',
-  '/api/veille/demo/reset',
   '/api/ai/admin',
   '/api/game/generate-daily',
   '/api/game/generate-questions',
@@ -375,10 +373,6 @@ app.post('/api/game/sessions/:id/complete', requireAdmin, (req, res, next) => ne
 // Liste des inscrits d'une session : noms, numéros WhatsApp et e-mails des
 // joueurs. Réservée à l'administration (l'écran de jeu ne l'utilise pas).
 app.get('/api/game/sessions/:id/registrations', requireAdmin, (req, res, next) => next());
-
-// Démo de veille : publique par conception, mais 5 demandes par heure et par IP
-// (elle envoie un message WhatsApp au numéro fourni).
-app.post('/api/veille/demo', veilleDemoLimiter, (req, res, next) => next());
 
 // 4. Génération IA de sondages : au minimum un compte connecté.
 app.use('/api/polls/generate-ai', guard(requireAuth));
@@ -4310,60 +4304,6 @@ app.post('/api/articles/:id/share', trendingRoutes);
 
 console.log('📈 Routes tendances chargées');
 
-// ==================== CRON MATCHING ALERTES (HORAIRE 7h-22h GABON) ====================
-console.log('⏰ Démarrage du matching automatique des alertes (horaire, 7h-22h Gabon)...');
-
-async function processAlertsAutomatically() {
-  // Vérifier la plage horaire (7h-22h heure Gabon = UTC+1)
-  const gabonHour = (new Date().getUTCHours() + 1) % 24;
-  if (gabonHour < 7 || gabonHour >= 22) {
-    console.log(`⏰ Hors plage horaire (${gabonHour}h Gabon), skip alertes.`);
-    return;
-  }
-
-  try {
-    console.log(`🔔 Traitement automatique des alertes (${gabonHour}h Gabon)...`);
-    const response = await fetch('http://localhost:3001/api/alerts/process', {
-      method: 'POST',
-      // Appel du serveur à lui-même : authentifié par le jeton interne du processus
-      headers: { 'Content-Type': 'application/json', 'X-Internal-Token': INTERNAL_CALL_TOKEN }
-    });
-
-    if (response.ok) {
-      const result = await response.json();
-      console.log(`✅ Alertes traitées: ${result.processed} matches sur ${result.articlesScanned} articles`);
-    } else {
-      console.error('❌ Erreur traitement alertes:', response.status);
-    }
-  } catch (error) {
-    console.error('❌ Erreur appel /api/alerts/process:', error.message);
-  }
-}
-
-// Exécuter toutes les heures (3600000 ms)
-setInterval(processAlertsAutomatically, 60 * 60 * 1000);
-
-// Exécuter immédiatement au démarrage (après 30 secondes)
-setTimeout(processAlertsAutomatically, 30000);
-
-console.log('✅ Matching automatique des alertes activé (toutes les heures, 7h-22h Gabon)');
-
-// ==================== CRON EXPIRATION DEMOS VEILLE ====================
-async function expireVeilleTrials() {
-  try {
-    const veilleService = require('./services/veille-subscription.service');
-    const result = await veilleService.expireTrials();
-    if (result.expired > 0) {
-      console.log(`⏰ ${result.expired} demo(s) veille expirée(s)`);
-    }
-  } catch (error) {
-    console.error('❌ Erreur expiration demos veille:', error.message);
-  }
-}
-
-setInterval(expireVeilleTrials, 60 * 60 * 1000); // Toutes les heures
-setTimeout(expireVeilleTrials, 60000); // 1 minute après démarrage
-
 // ==================== CRON RÉCONCILIATION DES PAIEMENTS ====================
 // Toutes les 5 min : paiements récents ; une fois par heure : expirés et à vérifier de 3 jours.
 let paymentRuns = 0;
@@ -4550,6 +4490,25 @@ cron.schedule('0 */6 * * *', async () => {
   }
 }, { timezone: 'Africa/Libreville' });
 
+// 🔔 CRON: VEILLE (détection et notifications toutes les 5 minutes, e-mail le matin)
+if (process.env.NODE_ENV !== 'test') {
+  const veille = require('./services/veille-alerts');
+  const { expireTrials } = require('./services/veille-subscription.service');
+  const run = (label, task) => async () => {
+    try {
+      const result = await task();
+      if (Object.values(result).some((value) => value > 0)) console.log(`🔔 ${label} :`, JSON.stringify(result));
+    } catch (error) {
+      console.error(`❌ ${label} :`, error.message);
+    }
+  };
+  const timezone = 'Africa/Libreville';
+  cron.schedule('2-59/5 * * * *', run('Veille', () => veille.processAlerts()), { timezone });
+  // De 7 h à 11 h : un envoi en échec est repris l'heure suivante, un envoi réussi ne l'est pas.
+  cron.schedule('0 7-11 * * *', run('Récapitulatif de veille', () => veille.sendMorningRecaps()), { timezone });
+  cron.schedule('10 * * * *', run('Essais de veille terminés', expireTrials), { timezone });
+}
+
 // 🔔 CRON: NOTIFICATIONS PUSH DES NOUVELLES ACTUALITÉS (toutes les 5 minutes)
 // Inactif tant que VAPID_PUBLIC_KEY et VAPID_PRIVATE_KEY ne sont pas posées.
 if (process.env.NODE_ENV !== 'test') {
@@ -4558,7 +4517,9 @@ if (process.env.NODE_ENV !== 'test') {
     console.log('⏰ Planification notifications push (toutes les 5 minutes)...');
     cron.schedule('*/5 * * * *', async () => {
       try {
-        const result = await pushService.notifyNewArticles();
+        // Un client qui a une veille ne reçoit que les articles de sa veille.
+        const excludedUserIds = await require('./services/veille-alerts').usersWithRunningAlerts();
+        const result = await pushService.notifyNewArticles({ excludedUserIds });
         if (result.notifications) {
           console.log(`🔔 Push : ${result.articles} article(s), ${result.notifications} notification(s), ${result.sent} envoi(s), ${result.failed} échec(s), ${result.removed} abonnement(s) expiré(s)`);
         }
@@ -5066,7 +5027,7 @@ try {
 }
 
 if (!process.env.RAPIDAPI_KEY && !process.env.RAPIDAPI_FOOTBALL_KEY) {
-  console.warn('⚠️  RAPIDAPI_KEY manquante ! Le fallback sera utilisé pour Foot/Météo.');
+  console.warn('⚠️  RAPIDAPI_KEY manquante ! Football (RapidAPI) et TikTok indisponibles.');
 } else {
   console.log('✅ RAPIDAPI_KEY détectée.');
 }

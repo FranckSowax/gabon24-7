@@ -168,7 +168,7 @@ function SuccesContent() {
                     </h2>
                     <p className="text-gray-600">
                       {paymentType === 'veille'
-                        ? 'Vous recevrez les alertes sur votre numéro WhatsApp.'
+                        ? 'Dernière étape : activez les notifications sur votre téléphone.'
                         : 'Notre équipe va la vérifier avant de la diffuser.'}
                     </p>
                   </div>

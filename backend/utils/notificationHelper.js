@@ -57,28 +57,6 @@ class NotificationHelper {
   }
 
   /**
-   * Notification pour correspondance d'alerte veille
-   */
-  async notifyAlertMatch(userId, alertName, articleTitle, articleUrl, matchedKeywords, confidenceScore) {
-    return this.createNotification({
-      userId,
-      type: 'alert_match',
-      category: 'veille',
-      title: `🔔 Nouvelle correspondance: ${alertName}`,
-      message: `L'article "${articleTitle}" correspond à votre alerte avec ${confidenceScore}% de confiance`,
-      metadata: {
-        alert_name: alertName,
-        article_title: articleTitle,
-        matched_keywords: matchedKeywords,
-        confidence_score: confidenceScore
-      },
-      actionUrl: articleUrl,
-      actionLabel: 'Lire l\'article',
-      priority: confidenceScore > 80 ? 'high' : 'normal'
-    });
-  }
-
-  /**
    * Notification pour document généré
    */
   async notifyDocumentGenerated(userId, projectId, documentType, documentTitle) {

@@ -24,7 +24,7 @@ export default function ConditionsUtilisation() {
         <ul>
           <li>Lecture et recherche d&apos;actualités gabonaises issues de sources publiques et de médias.</li>
           <li>Outils pour les projets : analyses, plans, formations et documents créés avec l&apos;aide de l&apos;intelligence artificielle.</li>
-          <li>Veille et alertes par WhatsApp, sondages, quiz et espaces publicitaires.</li>
+          <li>Veille et alertes, sondages, quiz et espaces publicitaires.</li>
         </ul>
         <p>Une partie des services est gratuite ; les autres demandent des crédits ou un abonnement.</p>
       </Section>
@@ -77,10 +77,12 @@ export default function ConditionsUtilisation() {
           lien de partage, toute personne qui a ce lien peut consulter ce que vous partagez.
         </p>
       </Section>
-      <Section title="8. Messages WhatsApp">
+      <Section title="8. Notifications et e-mails de veille">
         <p>
-          Les alertes sont envoyées au numéro que vous indiquez. Pour ne plus en recevoir, désactivez-les dans votre
-          espace ou écrivez à <ContactLink />. Leur livraison dépend aussi de WhatsApp et de votre opérateur.
+          Les notifications arrivent sur les appareils où vous les activez, et le récapitulatif aux adresses que vous
+          indiquez. N&apos;ajoutez l&apos;adresse d&apos;une autre personne qu&apos;avec son accord. Vous pouvez tout arrêter depuis
+          votre veille, les réglages de votre appareil ou le lien présent dans chaque e-mail. La réception dépend aussi
+          de votre appareil, de votre connexion et de votre messagerie.
         </p>
       </Section>
       <Section title="9. Disponibilité et responsabilité">

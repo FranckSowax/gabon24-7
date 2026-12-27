@@ -2,7 +2,7 @@
  * SERVICE VEILLE & ALERTES - Gestion des abonnements
  *
  * Gere les abonnements Veille (Particulier/Entreprise),
- * les demos 24h, et l'application des limites par tier.
+ * les essais de 24 h et les limites de chaque offre.
  */
 
 const supabaseService = require('../supabase-config');
@@ -54,19 +54,9 @@ async function checkSubscriptionStatus(userId) {
 }
 
 /**
- * Verifier si un utilisateur a un abonnement veille actif
- * @param {string} userId
- * @returns {boolean}
- */
-async function isUserSubscribed(userId) {
-  const sub = await checkSubscriptionStatus(userId);
-  return sub !== null;
-}
-
-/**
  * Obtenir les limites du plan de l'utilisateur
  * @param {string} userId
- * @returns {object} { allowed, maxAlerts, maxKeywordsPerAlert, maxWhatsappNumbers, planSlug, status, expiresAt }
+ * @returns {object} { allowed, maxAlerts, maxKeywordsPerAlert, maxRecapEmails, planSlug, status, expiresAt }
  */
 async function getUserLimits(userId) {
   const sub = await checkSubscriptionStatus(userId);
@@ -76,7 +66,7 @@ async function getUserLimits(userId) {
       subscribed: false,
       maxAlerts: 0,
       maxKeywordsPerAlert: 0,
-      maxWhatsappNumbers: 0,
+      maxRecapEmails: 0,
       planSlug: null,
       status: null,
       expiresAt: null
@@ -88,7 +78,7 @@ async function getUserLimits(userId) {
     subscribed: true,
     maxAlerts: plan.max_alerts,
     maxKeywordsPerAlert: plan.max_keywords_per_alert,
-    maxWhatsappNumbers: plan.max_whatsapp_numbers,
+    maxRecapEmails: plan.max_recap_emails,
     planSlug: plan.slug,
     planName: plan.name,
     status: sub.status,
@@ -98,113 +88,103 @@ async function getUserLimits(userId) {
 }
 
 /**
- * Verifier si la creation d'une alerte est autorisee
+ * Une veille respecte-t-elle l'offre du client ?
  * @param {string} userId
- * @param {number} keywordCount - nombre de keywords dans la nouvelle alerte
- * @returns {{ allowed: boolean, message?: string }}
+ * @param {{keywords?: string[], categories?: string[]}} alert
+ * @param {{isNew?: boolean}} [options] à la modification, le nombre de veilles n'est pas recompté
+ * @returns {Promise<{ allowed: boolean, message?: string, requiresSubscription?: boolean }>}
  */
-async function enforceAlertLimits(userId, keywordCount) {
+async function enforceAlertLimits(userId, alert, { isNew = true } = {}) {
   const limits = await getUserLimits(userId);
-
   if (!limits.subscribed) {
-    return { allowed: false, message: 'Abonnement Veille requis', requiresSubscription: true };
+    return { allowed: false, message: 'Un abonnement Veille est nécessaire', requiresSubscription: true };
   }
-
-  // Compter les alertes existantes
-  const { count, error } = await supabase
-    .from('user_alerts')
-    .select('*', { count: 'exact', head: true })
-    .eq('user_id', userId);
-
-  if (error) {
-    return { allowed: false, message: 'Erreur de verification' };
+  const max = limits.maxKeywordsPerAlert; // -1 = illimité ; vaut aussi pour les activités
+  if (max !== -1 && ((alert.keywords || []).length > max || (alert.categories || []).length > max)) {
+    return { allowed: false, message: `Votre offre ${limits.planName} permet ${max} mots-clés et ${max} activités par veille.` };
   }
-
-  // Verifier limite d'alertes (-1 = illimite)
-  if (limits.maxAlerts !== -1 && count >= limits.maxAlerts) {
-    return {
-      allowed: false,
-      message: `Limite atteinte: ${limits.maxAlerts} alertes max (plan ${limits.planName}). Passez a Entreprise pour des alertes illimitees.`
-    };
+  if (isNew && limits.maxAlerts !== -1) {
+    const { count, error } = await supabase
+      .from('user_alerts').select('id', { count: 'exact', head: true }).eq('user_id', userId);
+    if (error) throw new Error(error.message);
+    if (count >= limits.maxAlerts) {
+      return { allowed: false, message: `Votre offre ${limits.planName} permet ${limits.maxAlerts} veilles. Supprimez-en une ou passez à l'offre Entreprise.` };
+    }
   }
-
-  // Verifier limite de keywords (-1 = illimite)
-  if (limits.maxKeywordsPerAlert !== -1 && keywordCount > limits.maxKeywordsPerAlert) {
-    return {
-      allowed: false,
-      message: `Limite: ${limits.maxKeywordsPerAlert} mots-cles max par alerte (plan ${limits.planName}). Passez a Entreprise pour des mots-cles illimites.`
-    };
-  }
-
   return { allowed: true };
 }
 
 /**
- * Expirer les demos 24h terminees
- * Appele par cron toutes les heures
+ * Essai gratuit de 24 h, une seule fois par compte.
+ * @returns {Promise<{ success: boolean, trialEnd?: string, code?: string }>}
  */
+async function startTrial({ userId, email, alert }) {
+  const address = String(email).trim().toLowerCase();
+  const [{ count: trials, error: e1 }, { count: subscriptions, error: e2 }, { count: sameEmail, error: e3 }] = await Promise.all([
+    supabase.from('veille_demo_trials').select('id', { count: 'exact', head: true }).eq('user_id', userId),
+    supabase.from('veille_subscriptions').select('id', { count: 'exact', head: true }).eq('user_id', userId),
+    supabase.from('veille_demo_trials').select('id', { count: 'exact', head: true }).eq('email', address),
+  ]);
+  if (e1 || e2 || e3) throw new Error((e1 || e2 || e3).message);
+  if (trials || subscriptions || sameEmail) return { success: false, code: 'already_used' };
+
+  const { data: plan, error: planError } = await supabase.from('veille_plans').select('id').eq('slug', 'particulier').single();
+  if (planError) throw new Error(planError.message);
+
+  const now = new Date();
+  const trialEnd = new Date(now.getTime() + 24 * 60 * 60 * 1000).toISOString();
+  const { data: trial, error: trialError } = await supabase.from('veille_demo_trials')
+    .insert({ user_id: userId, email: address, trial_start: now.toISOString(), trial_end: trialEnd }).select('id').single();
+  if (trialError?.code === '23505') return { success: false, code: 'already_used' }; // double clic
+  if (trialError) throw new Error(trialError.message);
+
+  const write = async (query) => { const { error } = await query; if (error) throw new Error(error.message); };
+  try {
+    await write(supabase.from('user_alerts').insert({ user_id: userId, is_active: true, ...alert }));
+    await write(supabase.from('veille_recap_recipients')
+      .upsert({ user_id: userId, email: address }, { onConflict: 'user_id,email', ignoreDuplicates: true }));
+    await write(supabase.from('veille_subscriptions').insert({
+      user_id: userId, plan_id: plan.id, status: 'trial', payment_method: 'trial',
+      current_period_start: now.toISOString(), current_period_end: trialEnd, trial_end: trialEnd, metadata: { demo: true },
+    }));
+  } catch (error) {
+    // L'essai n'a pas commencé : le client doit pouvoir recommencer.
+    await supabase.from('veille_demo_trials').delete().eq('id', trial.id);
+    throw error;
+  }
+  return { success: true, trialEnd };
+}
+
+/** Clôt les essais terminés et invite à s'abonner. Appelé toutes les heures. */
 async function expireTrials() {
   const now = new Date().toISOString();
+  const { data: ended, error } = await supabase
+    .from('veille_demo_trials').update({ is_expired: true })
+    .eq('is_expired', false).lt('trial_end', now)
+    .select('user_id, converted_to_subscription');
+  if (error) throw new Error(error.message);
 
-  // Trouver les demos expirees
-  const { data: expiredTrials, error } = await supabase
-    .from('veille_demo_trials')
-    .select('*')
-    .eq('is_expired', false)
-    .lt('trial_end', now);
-
-  if (error || !expiredTrials || expiredTrials.length === 0) {
-    return { expired: 0 };
+  for (const { user_id: userId, converted_to_subscription: converted } of ended || []) {
+    if (!userId) continue;
+    const { error: updateError } = await supabase.from('veille_subscriptions')
+      .update({ status: 'expired', updated_at: now }).eq('user_id', userId).eq('status', 'trial');
+    if (updateError) console.error('❌ Fin d\'essai de veille :', updateError.message);
+    if (converted) continue;
+    const { error: notifyError } = await supabase.from('notifications').insert({
+      user_id: userId, type: 'info', category: 'veille', priority: 'normal',
+      title: 'Votre essai de veille est terminé',
+      message: 'Abonnez-vous pour continuer à recevoir les articles qui vous concernent.',
+      action_url: '/veille-alertes#tarifs', action_label: 'Voir les offres',
+    });
+    if (notifyError) console.error('❌ Fin d\'essai de veille :', notifyError.message);
   }
-
-  let expiredCount = 0;
-
-  for (const trial of expiredTrials) {
-    try {
-      // Marquer le trial comme expire
-      await supabase
-        .from('veille_demo_trials')
-        .update({ is_expired: true })
-        .eq('id', trial.id);
-
-      // Expirer l'abonnement trial
-      await supabase
-        .from('veille_subscriptions')
-        .update({ status: 'expired', updated_at: now })
-        .eq('user_id', trial.user_id)
-        .eq('status', 'trial');
-
-      // Desactiver les alertes de l'utilisateur trial
-      if (trial.user_id) {
-        await supabase
-          .from('user_alerts')
-          .update({ is_active: false })
-          .eq('user_id', trial.user_id);
-      }
-
-      // Envoyer WhatsApp de fin de demo
-      try {
-        const whapiService = require('./whapiService');
-        const message = `Votre demo Veille & Alertes Gabon Insight est terminee.\n\nAbonnez-vous pour continuer a recevoir vos alertes :\nhttps://gaboninsight.com/veille-alertes\n\nA partir de 2 000 FCFA/mois.`;
-        await whapiService.sendWhatsAppMessage(trial.whatsapp_number, message);
-      } catch (whatsappErr) {
-        console.warn('WhatsApp fin demo echoue:', whatsappErr.message);
-      }
-
-      expiredCount++;
-    } catch (err) {
-      console.error(`Erreur expiration trial ${trial.id}:`, err.message);
-    }
-  }
-
-  console.log(`⏰ ${expiredCount} demo(s) veille expiree(s)`);
-  return { expired: expiredCount };
+  return { expired: (ended || []).length };
 }
 
 module.exports = {
   checkSubscriptionStatus,
-  isUserSubscribed,
   getUserLimits,
   enforceAlertLimits,
-  expireTrials
+  startTrial,
+  expireTrials,
 };

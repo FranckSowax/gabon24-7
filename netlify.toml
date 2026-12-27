@@ -51,10 +51,6 @@
 [functions."process-ticker-news"]
   schedule = "0 */3 * * *"
 
-# Alertes - Toutes les heures de 6h UTC a 21h UTC (7h-22h Gabon)
-[functions."scheduled-alert-processor"]
-  schedule = "0 6-21 * * *"
-
 # Sondage quotidien - 18h UTC (19h Gabon)
 [functions."generate-daily-poll"]
   schedule = "0 18 * * *"

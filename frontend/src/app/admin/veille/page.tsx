@@ -22,25 +22,18 @@ import {
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/contexts/AuthContext';
-import AlertModal from '@/components/admin/AlertModal';
+import AlertEditor from '@/components/veille/AlertEditor';
+import { sectorLabel, useVeilleOptions, veilleApi } from '@/lib/veille';
 
 interface UserAlert {
   id: string;
   name: string;
-  description: string;
   keywords: string[];
-  extracted_keywords: string[];
   categories: string[];
-  sources: string[];
+  scope: 'precis' | 'large';
+  zone: string | null;
   is_active: boolean;
-  delivery_frequency: string;
-  delivery_channels: {
-    email: boolean;
-    whatsapp: boolean;
-  };
-  last_processed_at: string | null;
   created_at: string;
-  updated_at: string;
 }
 
 interface AlertStats {
@@ -75,6 +68,7 @@ interface ClientData {
 
 export default function AdminVeillePage() {
   const { user: authUser, loading: authLoading } = useAuth();
+  const options = useVeilleOptions();
   
   const user = authUser;
   const [clients, setClients] = useState<ClientData[]>([]);
@@ -317,12 +311,7 @@ export default function AdminVeillePage() {
 
   const toggleAlertStatus = async (alertId: string, currentStatus: boolean) => {
     try {
-      const { error } = await supabase
-        .from('user_alerts')
-        .update({ is_active: !currentStatus })
-        .eq('id', alertId);
-
-      if (error) throw error;
+      await veilleApi(`/api/alerts/${alertId}`, 'PATCH', { is_active: !currentStatus });
       loadAlerts();
     } catch (error) {
       console.error('Erreur lors de la mise à jour du statut:', error);
@@ -333,12 +322,7 @@ export default function AdminVeillePage() {
     if (!confirm('Êtes-vous sûr de vouloir supprimer cette alerte ?')) return;
 
     try {
-      const { error } = await supabase
-        .from('user_alerts')
-        .delete()
-        .eq('id', alertId);
-
-      if (error) throw error;
+      await veilleApi(`/api/alerts/${alertId}`, 'DELETE');
       loadAlerts();
       loadStats();
     } catch (error) {
@@ -352,15 +336,6 @@ export default function AdminVeillePage() {
     const matchesFilter = filterActive === null || alert.is_active === filterActive;
     return matchesSearch && matchesFilter;
   });
-
-  const getFrequencyLabel = (frequency: string) => {
-    const labels: Record<string, string> = {
-      immediate: 'Immédiat',
-      daily: 'Quotidien',
-      weekly: 'Hebdomadaire'
-    };
-    return labels[frequency] || frequency;
-  };
 
   if (authLoading || loading) {
     return (
@@ -707,12 +682,9 @@ export default function AdminVeillePage() {
                                 {alert.is_active ? 'Active' : 'Inactive'}
                               </span>
                             </div>
-                            
-                            {alert.description && (
-                              <p className="text-gray-600 text-sm mb-3">{alert.description}</p>
-                            )}
 
                             <div className="flex flex-wrap gap-2 mb-3">
+                              {alert.categories.map((key) => <span key={key} className="bg-slate-200 text-slate-800 px-2 py-1 rounded-full text-xs">{sectorLabel(options, key)}</span>)}
                               {alert.keywords.slice(0, 5).map((keyword, idx) => (
                                 <span 
                                   key={idx}
@@ -728,21 +700,6 @@ export default function AdminVeillePage() {
                               )}
                             </div>
 
-                            <div className="flex items-center gap-4 text-sm text-gray-500">
-                              <div className="flex items-center gap-1">
-                                <Clock size={14} />
-                                {getFrequencyLabel(alert.delivery_frequency)}
-                              </div>
-                              <div className="flex items-center gap-1">
-                                {alert.delivery_channels.email && <Mail size={14} className="text-blue-500" />}
-                                {alert.delivery_channels.whatsapp && <MessageCircle size={14} className="text-green-500" />}
-                              </div>
-                              {alert.last_processed_at && (
-                                <span>
-                                  Dernière vérification: {new Date(alert.last_processed_at).toLocaleDateString('fr-FR')}
-                                </span>
-                              )}
-                            </div>
                           </div>
 
                           <div className="flex items-center gap-2 ml-4">
@@ -815,7 +772,7 @@ export default function AdminVeillePage() {
                             {match.article_title}
                           </h4>
                           <span className="text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded-full ml-2 flex-shrink-0">
-                            {Math.round(match.confidence_score * 100)}%
+                            {Math.round(match.confidence_score)}%
                           </span>
                         </div>
                         
@@ -860,19 +817,15 @@ export default function AdminVeillePage() {
       )}
 
       {/* Create/Edit Alert Modal */}
-      <AlertModal
-        isOpen={showCreateModal || selectedAlert !== null}
-        onClose={() => {
-          setShowCreateModal(false);
-          setSelectedAlert(null);
-        }}
-        alert={selectedAlert}
-        onSave={() => {
-          loadAlerts();
-          loadStats();
-          loadRecentMatches();
-        }}
-      />
+      {(showCreateModal || selectedAlert) && selectedClient && (
+        <AlertEditor
+          alert={selectedAlert}
+          userId={selectedClient.id}
+          max={-1}
+          onClose={() => { setShowCreateModal(false); setSelectedAlert(null); }}
+          onSaved={() => { setShowCreateModal(false); setSelectedAlert(null); loadAlerts(); loadStats(); }}
+        />
+      )}
     </div>
   );
 }

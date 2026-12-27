@@ -16,18 +16,19 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { usePathname } from 'next/navigation'
 import { Bell, Download, Share, PlusSquare, X } from 'lucide-react'
 import {
-  dismissFor, fetchPushPublicKey, isDismissed, isIos, isPushSupported, isStandalone, subscribeToPush,
+  dismissFor, fetchPushPublicKey, getInstallPrompt, InstallPromptEvent, isDismissed, isIos, isPushSupported,
+  isStandalone, setInstallPrompt, subscribeToPush,
 } from '@/lib/pwa'
 import { GA_ID, useAnalyticsConsent } from '@/lib/analytics-consent'
 
 type Mode = 'install' | 'install-ios' | 'notify' | null
-type InstallPromptEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }> }
 
 const INSTALL_DISMISS_KEY = 'gi_pwa_install_dismissed_until'
 const NOTIFY_DISMISS_KEY = 'gi_pwa_notify_dismissed_until'
 const SHOW_DELAY_MS = 4000
-// Pages où un bandeau gênerait (connexion, paiement, administration).
-const HIDDEN_ON = /^\/(auth|admin|paiement|checkout)/
+// Pages où un bandeau gênerait (connexion, paiement, administration) ou ferait
+// double emploi (la veille a sa propre installation guidée).
+const HIDDEN_ON = /^\/(auth|admin|paiement|checkout|veille(\/|$)|veille-alertes\/)/
 
 export default function PwaPrompts() {
   const pathname = usePathname() || '/'
@@ -35,14 +36,13 @@ export default function PwaPrompts() {
   const [mode, setMode] = useState<Mode>(null)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
-  const installEvent = useRef<InstallPromptEvent | null>(null)
   const publicKey = useRef<string | null>(null)
 
   const decide = useCallback(async () => {
     const standalone = isStandalone()
 
     if (!standalone && !isDismissed(INSTALL_DISMISS_KEY)) {
-      if (installEvent.current) return setMode('install')
+      if (getInstallPrompt()) return setMode('install')
       if (isIos()) return setMode('install-ios')
     }
 
@@ -64,11 +64,11 @@ export default function PwaPrompts() {
   useEffect(() => {
     const onInstallPrompt = (event: Event) => {
       event.preventDefault()
-      installEvent.current = event as InstallPromptEvent
+      setInstallPrompt(event as InstallPromptEvent)
       void decide()
     }
     const onInstalled = () => {
-      installEvent.current = null
+      setInstallPrompt(null)
       void decide()
     }
     window.addEventListener('beforeinstallprompt', onInstallPrompt)
@@ -82,13 +82,13 @@ export default function PwaPrompts() {
   }, [decide])
 
   const install = async () => {
-    const event = installEvent.current
+    const event = getInstallPrompt()
     if (!event) return
     setBusy(true)
     try {
       await event.prompt()
       const choice = await event.userChoice
-      installEvent.current = null
+      setInstallPrompt(null)
       if (choice.outcome === 'dismissed') dismissFor(INSTALL_DISMISS_KEY, 14)
     } finally {
       setBusy(false)
