@@ -9,6 +9,7 @@
  */
 
 const geminiService = require('./gemini-service');
+const { withAiService } = require('./ai-usage-log');
 const smartEnrichmentCache = require('./smart-enrichment-cache');
 const { fetchArticlePageText } = require('./article-page-text');
 
@@ -147,10 +148,10 @@ Réponds UNIQUEMENT avec le JSON, aucun texte supplémentaire:`;
       const systemPrompt = 'Tu es un assistant OBJECTIF et NEUTRE spécialisé en analyse de presse gabonaise. Tu extrais uniquement les FAITS du texte fourni sans jamais inventer de détails, interpréter ou prendre parti. Tu réponds UNIQUEMENT avec du JSON valide.';
 
       // Appel via GeminiService (qui gère Gemini 3 Pro -> Fallback OpenAI)
-      const enrichment = await geminiService.generateJSON(prompt, {
+      const enrichment = await withAiService('resume_article', () => geminiService.generateJSON(prompt, {
         systemPrompt,
         temperature: 0.1 // Température basse = plus déterministe et objectif
-      });
+      }));
       
       // Validation et normalisation
       const result = {

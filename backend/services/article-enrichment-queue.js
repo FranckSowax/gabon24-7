@@ -70,9 +70,7 @@ function buildEnrichedFields(article, enrichment, now = new Date()) {
 function _defaultEnricher() {
   const ArticleAIEnrichment = require('./article-ai-enrichment');
   const service = new ArticleAIEnrichment();
-  const { withAiService } = require('./ai-usage-log');
-  return (article) => withAiService('resume_article',
-    () => service.enrichWithAI(article.title || '', article.content || '', article.summary || '', article.url || ''));
+  return (article) => service.enrichWithAI(article.title || '', article.content || '', article.summary || '', article.url || '');
 }
 
 let running = false;

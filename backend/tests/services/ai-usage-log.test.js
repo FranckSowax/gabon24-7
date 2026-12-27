@@ -91,3 +91,15 @@ it('additionne par service au-delà de 1 000 lignes', async () => {
   expect(out.services.map((s) => [s.service, s.calls, s.unpriced])).toEqual([['a', 1200, 1], ['b', 300, 0]]);
   expect(out.cost_usd).toBeCloseTo(1.499);
 });
+
+it('classe un résumé d\'article sous son nom, quel que soit le point d\'entrée', async () => {
+  const key = process.env.OPENROUTER_API_KEY;
+  process.env.OPENROUTER_API_KEY = 'x';
+  mockCreate.mockResolvedValue({ ...answer, choices: [{ message: { content: '{"summary":"Un fait.","category":"Économie","keywords":[],"tldr_points":[]}' } }] });
+  let Enrichment;
+  jest.isolateModules(() => { Enrichment = require('../../services/article-ai-enrichment'); });
+  await new Enrichment().enrichWithAI('Titre', 'Un texte assez long pour être résumé. '.repeat(30));
+  await tick();
+  expect(mockRows.map((r) => r.service_name)).toEqual(['resume_article']);
+  if (key === undefined) delete process.env.OPENROUTER_API_KEY; else process.env.OPENROUTER_API_KEY = key;
+});
