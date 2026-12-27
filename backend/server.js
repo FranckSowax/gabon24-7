@@ -4527,6 +4527,19 @@ if (process.env.NODE_ENV !== 'test') {
         console.error('❌ Notifications push :', error.message);
       }
     }, { timezone: 'Africa/Libreville' });
+
+    // Vidéo du jour : annoncée à 8 h, ou dès sa mise en ligne si elle arrive plus tard.
+    const { notifyDailyRecap, RECAP_NOTIFICATION_CRON } = require('./services/recap-notification');
+    cron.schedule(RECAP_NOTIFICATION_CRON, async () => {
+      try {
+        const result = await notifyDailyRecap();
+        if (result.videoId) {
+          console.log(`🔔 Vidéo du jour annoncée : ${result.sent} envoi(s), ${result.failed} échec(s), ${result.removed} abonnement(s) expiré(s)`);
+        }
+      } catch (error) {
+        console.error('❌ Notification de la vidéo du jour :', error.message);
+      }
+    }, { timezone: 'Africa/Libreville' });
   } else {
     console.log('🔕 Notifications push désactivées (clés VAPID absentes)');
   }

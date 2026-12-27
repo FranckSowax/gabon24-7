@@ -2,9 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, Play } from 'lucide-react'
-import { fetchRecapVideo, recapHeadlines, type RecapVideo } from '@/lib/recap-video'
+import { fetchRecapVideo, recapHeadlines, trackRecapView, type RecapVideo } from '@/lib/recap-video'
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001'
 const DESKTOP_QUERY = '(min-width: 1024px)'
 
 // Les récaps produits par l'agent sont verticaux (720 × 1280, format téléphone).
@@ -101,11 +100,7 @@ export default function RecapVideoModule({ variant }: RecapVideoModuleProps) {
   const trackView = () => {
     if (viewTracked.current) return
     viewTracked.current = true
-    try {
-      const url = `${API_URL}/api/hero-videos/${video.id}/view`
-      if (navigator.sendBeacon) navigator.sendBeacon(url)
-      else fetch(url, { method: 'POST', keepalive: true }).catch(() => {})
-    } catch { /* le suivi d'audience ne doit jamais gêner la lecture */ }
+    trackRecapView(video.id)
   }
 
   const label = <p className="text-xs font-semibold uppercase tracking-wide text-orange-600">Le récap vidéo</p>

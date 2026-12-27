@@ -76,6 +76,15 @@ async function loadRecapVideo(): Promise<RecapVideo | null> {
   }
 }
 
+/** Compte une lecture. Le suivi d'audience ne doit jamais gêner la lecture. */
+export function trackRecapView(videoId: string): void {
+  try {
+    const url = `${API_URL}/api/hero-videos/${videoId}/view`
+    if (navigator.sendBeacon) navigator.sendBeacon(url)
+    else fetch(url, { method: 'POST', keepalive: true }).catch(() => {})
+  } catch { /* sans conséquence pour le lecteur */ }
+}
+
 /** Récap du jour. Une seule requête, même si plusieurs modules le demandent. */
 export function fetchRecapVideo(): Promise<RecapVideo | null> {
   if (!pending) pending = loadRecapVideo()
