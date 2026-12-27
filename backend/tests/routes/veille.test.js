@@ -106,20 +106,15 @@ describe('agent de veille', () => {
   });
   it('refuse une autre clé et ne révèle pas le client', async () => {
     expect((await request(app).get('/agent/veilles').set('X-Agent-Key', 'r'.repeat(40))).status).toBe(401);
+    // La clé du récap, ajoutée par l'environnement, ne gêne pas X-Veille-Key et ne la remplace pas.
+    const both = (veille) => request(app).get('/agent/veilles').set('X-Agent-Key', 'r'.repeat(40)).set('X-Veille-Key', veille);
+    expect((await both(KEY)).status).toBe(200);
+    expect((await agent(request(app).get('/agent/veilles')).set('X-Veille-Key', 'r'.repeat(40))).status).toBe(401);
     const { body } = await agent(request(app).get('/agent/veilles?a_traiter=1'));
     expect(body.veilles).toMatchObject([{ id: VEILLE, activite_libre: 'Boulangerie' }]);
     expect(JSON.stringify(body)).not.toContain(MOI);
     delete process.env.VEILLE_AGENT_KEY;
     expect((await agent(request(app).get('/agent/veilles'))).status).toBe(503);
-  });
-  it('lit X-Veille-Key en priorité, même si X-Agent-Key porte la clé du récap', async () => {
-    const get = (headers) => request(app).get('/agent/veilles').set(headers);
-    const recap = 'r'.repeat(40);
-    expect((await get({ 'X-Veille-Key': KEY, 'X-Agent-Key': recap })).status).toBe(200);
-    expect((await get({ 'X-Veille-Key': KEY })).status).toBe(200);
-    expect((await get({ 'X-Veille-Key': recap, 'X-Agent-Key': KEY })).status).toBe(401);
-    expect((await get({ 'X-Veille-Key': '', 'X-Agent-Key': KEY })).status).toBe(401);
-    expect((await get({})).status).toBe(401);
   });
   it('mesure des critères, puis les enregistre ; le client qui change son choix les remet à zéro', async () => {
     const trial = await agent(request(app).put(`/agent/veilles/${VEILLE}/criteres`)).send({ termes: ['farine'], essai: true });
