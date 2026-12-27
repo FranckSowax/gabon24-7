@@ -6,6 +6,7 @@ import {
   FileText, Briefcase, MessageSquare, Target, Users, ArrowRight,
   Sparkles, Award, CheckCircle2
 } from 'lucide-react'
+import CardHeader from './CardHeader'
 
 interface Module {
   id: string
@@ -160,7 +161,6 @@ export default function FinanceToolsMenu({
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {MODULES.map((mod, i) => {
-          const Icon = mod.icon
           const hint = usageHint(mod.id)
 
           return (
@@ -172,53 +172,26 @@ export default function FinanceToolsMenu({
               transition={{ delay: 0.05 * i, type: 'spring', stiffness: 100 }}
               whileHover={{ y: -3 }}
               whileTap={{ scale: 0.99 }}
-              className={`group relative overflow-hidden rounded-2xl text-left p-6 transition-all ${
+              className={`group relative flex flex-col overflow-hidden rounded-2xl text-left p-6 transition-all ${
                 mod.primary
                   ? 'bg-gradient-to-br from-[#697357] to-[#4d553e] text-white shadow-xl shadow-[#697357]/30 hover:shadow-2xl'
                   : 'bg-white border border-slate-200 hover:border-[#697357]/40 shadow-md hover:shadow-xl'
               }`}
             >
-              {/* Cover vidéo 21:9 avec titre en overlay */}
-              <div className="relative -mx-6 -mt-6 mb-4 aspect-[21/9] overflow-hidden rounded-t-2xl bg-gradient-to-br from-[#697357] to-[#4d553e]">
-                <video
-                  src={`/covers/modules/${mod.id}.mp4${mod.id === 'collaboration' ? '?v=2' : ''}`}
-                  autoPlay
-                  loop
-                  muted
-                  playsInline
-                  preload="metadata"
-                  className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-black/5" />
-                <h3 className="absolute bottom-0 left-0 right-0 px-5 pb-3 pt-8 text-white text-lg font-bold leading-tight drop-shadow-[0_2px_4px_rgba(0,0,0,0.6)]">
-                  {mod.title}
-                </h3>
-              </div>
-
-              {mod.primary && (
-                <div className="absolute -top-8 -right-8 w-32 h-32 rounded-full bg-amber-300/10 blur-3xl" />
-              )}
+              <CardHeader
+                title={mod.title}
+                icon={mod.icon}
+                tone={mod.primary ? 'dark' : 'light'}
+                badge={hint && (
+                  <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                    mod.primary ? 'bg-amber-300 text-[#3a4030]' : 'bg-white text-[#4d553e] ring-1 ring-[#e6dfca]'
+                  }`}>
+                    {hint}
+                  </span>
+                )}
+              />
 
               <div className="relative">
-                <div className="flex items-start justify-between mb-3">
-                  <div className={`w-12 h-12 rounded-xl flex items-center justify-center ring-1 ${
-                    mod.primary
-                      ? 'bg-white/15 backdrop-blur text-amber-200 ring-white/20'
-                      : 'bg-[#697357]/10 text-[#697357] ring-[#697357]/20'
-                  }`}>
-                    <Icon className="w-6 h-6" />
-                  </div>
-                  {hint && (
-                    <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded-full ${
-                      mod.primary
-                        ? 'bg-amber-300/20 text-amber-100 ring-1 ring-amber-300/30'
-                        : 'bg-[#697357]/10 text-[#697357]'
-                    }`}>
-                      {hint}
-                    </span>
-                  )}
-                </div>
-
                 <p className={`text-sm leading-relaxed mb-4 ${mod.primary ? 'opacity-85' : 'text-slate-600'}`}>
                   {mod.description}
                 </p>
