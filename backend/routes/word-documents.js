@@ -10,8 +10,10 @@ const { requireAuth } = require('../middleware/auth');
 const { validateBody } = require('../middleware/validation');
 const { assertProjectAccess } = require('../middleware/project-access');
 const { bill } = require('../middleware/bill');
+const { setAiService } = require('../services/ai-usage-log');
 const { LAYOUTS } = require('../services/letterhead-designs');
-const { buildFile, writeCv, summary } = require('../services/word-documents');
+const { TEMPLATES, templateOf } = require('../services/cv-designs');
+const { buildFile, writeCv, improveText, IMPROVE, summary } = require('../services/word-documents');
 
 const router = express.Router();
 router.use(requireAuth);
@@ -32,7 +34,7 @@ const letterheadSchema = z.object({
 });
 
 const identity = {
-  template: z.enum(['moderne', 'epure']), color,
+  template: z.preprocess(templateOf, z.enum(TEMPLATES)), color,
   fullName: need(100), phone: opt(60), email: opt(120), city: opt(100), link: opt(150),
   education: z.array(z.object({ degree: need(150), school: opt(150), place: opt(100), year: opt(40) })).max(10),
   languages: z.array(z.object({ name: need(50), level: opt(60) })).max(10),
@@ -50,6 +52,9 @@ const cvSchema = z.object({
 
 const image = z.string().max(9_000_000).optional().nullable(); // data:image/…;base64
 const createSchema = (data, projectId = z.string().uuid()) => z.object({ projectId, data, image, logoDocumentId: z.string().uuid().optional().nullable() });
+
+const improveSchema = z.object({ field: z.enum(Object.keys(IMPROVE)), text: need(3000), context: opt(300) });
+const MAX_IMPROVEMENTS = 40; // reformulations comprises dans le prix d'un CV
 
 const fail = (status, message) => Object.assign(new Error(message), { status });
 const handle = (fn) => (req, res, next) => fn(req, res, next).catch((error) => {
@@ -173,6 +178,19 @@ router.param('id', (req, res, next, id) => handle(async () => {
 })(req, res, next));
 
 router.get('/:id', handle(async (req, res) => res.json({ success: true, document: await view(req.doc) })));
+
+/** Reformulation d'un champ, comprise dans le prix du CV. Rien n'est enregistré : la personne choisit. */
+router.post('/cv/:id/improve', validateBody(improveSchema), handle(async (req, res) => {
+  const { doc } = req;
+  if (doc.document_type !== 'cv') throw fail(404, 'Document introuvable');
+  const used = Number(doc.metadata.improvements) || 0;
+  if (used >= MAX_IMPROVEMENTS) throw fail(429, `Vous avez utilisé les ${MAX_IMPROVEMENTS} reformulations comprises avec ce CV.`);
+  setAiService('cv');
+  const text = await improveText(req.body.field, req.body.text, req.body.context);
+  const { error } = await supabase.from('project_documents').update({ metadata: { ...doc.metadata, improvements: used + 1 } }).eq('id', doc.id).select('id').single();
+  if (error) throw new Error(error.message);
+  res.json({ success: true, text, left: MAX_IMPROVEMENTS - used - 1 });
+}));
 
 router.put('/:id', handle(async (req, res) => {
   const { doc } = req;

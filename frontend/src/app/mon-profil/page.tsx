@@ -7,6 +7,7 @@ import { supabase } from '@/lib/supabase'
 import Header from '@/components/layout/Header'
 import Sidebar from '@/components/layout/Sidebar'
 import AvatarUpload from '@/components/profile/AvatarUpload'
+import MyCvs, { OpenCv } from '@/components/business/MyCvs'
 import TransactionHistory from '@/components/profile/TransactionHistory'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
@@ -88,6 +89,7 @@ const TABS = [
   { id: 'subscription', label: 'Abonnement', icon: CreditCard, disabled: false },
   { id: 'credits', label: 'Crédits', icon: Coins, disabled: false },
   { id: 'projets', label: 'Mes Projets', icon: FolderOpen, disabled: false },
+  { id: 'documents', label: 'Mes documents', icon: FileText, disabled: false },
   { id: 'history', label: 'Historique', icon: History, disabled: false },
   { id: 'notifications', label: 'Notifications', icon: Bell, disabled: true, comingSoon: true },
   { id: 'appearance', label: 'Apparence', icon: Palette, disabled: false },
@@ -101,6 +103,7 @@ export default function MonProfilPage() {
   const router = useRouter()
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
   const [activeTab, setActiveTab] = useState<TabId>('profile')
+  const [openCv, setOpenCv] = useState<OpenCv>(null)
   const [mobileTabsOpen, setMobileTabsOpen] = useState(false)
 
   const [profile, setProfile] = useState<UserProfile | null>(null)
@@ -127,6 +130,13 @@ export default function MonProfilPage() {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const [deleteConfirmText, setDeleteConfirmText] = useState('')
   const [deleting, setDeleting] = useState(false)
+
+  // Onglet demandé dans l'adresse (/mon-profil?tab=documents)
+  useEffect(() => {
+    const wanted = new URLSearchParams(window.location.search).get('tab')
+    const tab = TABS.find((t) => t.id === wanted && !t.disabled)
+    if (tab) setActiveTab(tab.id)
+  }, [])
 
   useEffect(() => {
     if (!authLoading && !user) {
@@ -991,6 +1001,21 @@ export default function MonProfilPage() {
                         </a>
                       </div>
                     </div>
+                  </div>
+                )}
+
+                {/* ========== DOCUMENTS TAB ========== */}
+                {activeTab === 'documents' && user && (
+                  <div className="space-y-6">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <h2 className="text-xl font-bold text-gray-900">Mes documents</h2>
+                        <p className="text-sm text-gray-600">Vos CV sont enregistrés ici dès leur création. Vous seul les voyez, sauf ceux créés dans un projet partagé.</p>
+                      </div>
+                      <button type="button" onClick={() => setOpenCv({})} className="px-5 py-2.5 rounded-lg bg-orange-700 text-white text-sm font-semibold hover:bg-orange-800">Créer un CV</button>
+                    </div>
+                    <MyCvs userId={user.id} open={openCv} setOpen={setOpenCv} />
+                    <p className="text-sm text-gray-600">Les business plans, courriers et papiers à en-tête restent rangés dans <a href="/business/mes-projets" className="underline">vos projets</a>.</p>
                   </div>
                 )}
 

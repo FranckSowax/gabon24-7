@@ -1,21 +1,21 @@
 'use client'
 
 import React, { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, Download, Plus, Printer, Save, Sparkles, Trash2 } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Download, Loader2, Plus, Printer, Save, Sparkles, Trash2 } from 'lucide-react'
+import { useAuth } from '@/contexts/AuthContext'
 import { useServicePrices } from '@/lib/service-prices'
-import { createWordDocument, CvAnswers, CvData, CvEducation, downloadWordDocument, getWordDocument, saveWordDocument, WordDocument } from '@/lib/word-documents'
-import { Button, Choice, ColorPicker, Field, ImagePicker, Shell, useTask } from './WordDocumentShell'
+import { createWordDocument, CvAnswers, CvData, CvEducation, CvField, CvTemplate, downloadWordDocument, getWordDocument, improveCvText, saveWordDocument, WordDocument } from '@/lib/word-documents'
+import { CvSheet, Fit, printableHtml, TemplatePicker } from './CvPreview'
+import { Button, ColorPicker, Field, ImagePicker, Shell, useTask } from './WordDocumentShell'
 
 const EMPTY: CvAnswers = {
-  template: 'moderne', color: '#1e3a5f', fullName: '', phone: '', email: '', city: '', link: '',
+  template: 'direction', color: '#1e3a5f', fullName: '', phone: '', email: '', city: '', link: '',
   target: '', offer: '', strengths: '', skills: '', experiences: [], education: [], languages: [{ name: 'Français', level: '' }], extras: [],
 }
 const JOB = { role: '', company: '', place: '', start: '', end: '' }
 const STEPS = ['Vous', 'Poste visé', 'Expériences', 'Formation', 'Compétences', 'Style']
-const TEMPLATES: { value: CvData['template']; label: string }[] = [{ value: 'moderne', label: 'Moderne (colonne colorée)' }, { value: 'epure', label: 'Épuré (une colonne)' }]
 const lines = (value: string) => value.split('\n')
 const clean = (values: string[]) => values.map((v) => v.trim()).filter(Boolean)
-const years = (x: { start: string; end: string }) => [x.start, x.end].filter(Boolean).join(' – ')
 
 /** Liste d'éléments que l'on ajoute, modifie ou retire. */
 function Items<T>({ label, items, empty, max = 10, onChange, render }: {
@@ -85,88 +85,52 @@ const Languages = ({ d, set }: { d: Common; set: Patch }) => (
     )} />
 )
 
-/** Aperçu du CV, aussi utilisé pour l'impression : styles en ligne uniquement. */
-function Preview({ d, image }: { d: CvData; image: string | null }) {
-  const modern = d.template === 'moderne'
-  const h = (label: string, light = false) => (
-    <h2 style={{ fontSize: 14, fontWeight: 700, textTransform: 'uppercase', color: light ? '#fff' : d.color, borderBottom: `1px solid ${light ? '#fff' : d.color}`, margin: '18px 0 7px', paddingBottom: 3 }}>{label}</h2>
-  )
-  const contact = clean([d.phone, d.email, d.city, d.link])
-  const languages = d.languages.map((l) => [l.name, l.level].filter(Boolean).join(' : ')).filter(Boolean)
-  const skills = clean(d.skills)
-  const extras = clean(d.extras)
-  // eslint-disable-next-line @next/next/no-img-element
-  const photo = image && <img src={image} alt="" style={{ width: 120, height: 120, objectFit: 'cover', display: 'block', margin: modern ? '0 auto 10px' : 0 }} />
-  const aside = (label: string, values: string[]) => values.length > 0 && <>{h(label, true)}{values.map((v, i) => <div key={i} style={{ marginBottom: 4 }}>{v}</div>)}</>
-  const row = (label: string, values: string[]) => values.length > 0 && <>{h(label)}<div>{values.join('  •  ')}</div></>
+/** Champ avec une proposition de l'IA, que la personne accepte ou refuse. */
+function AiField({ id, field, context, value, onChange, onError, ...props }: {
+  id: string; field: CvField; context: string; label: string; value: string; rows?: number; max?: number
+  onChange: (value: string) => void; onError: (message: string | null) => void
+}) {
+  const [state, setState] = useState<{ busy?: boolean; proposal?: string; source?: string }>({})
+  const ask = async () => {
+    setState({ busy: true })
+    onError(null)
+    try { setState({ proposal: await improveCvText(id, field, value, context), source: value }) } catch (e) { setState({}); onError(e instanceof Error ? e.message : 'La reformulation a échoué. Réessayez.') }
+  }
+  const small = 'px-3 py-1.5 rounded-lg text-sm font-semibold'
   return (
-    <div style={{ width: 794, minHeight: 1120, background: '#fff', color: '#1f2937', font: '13px/1.45 Calibri, Carlito, Arial, sans-serif', display: 'flex', overflowWrap: 'anywhere' }}>
-      {modern && (
-        <div style={{ width: 230, flexShrink: 0, background: d.color, color: '#fff', padding: 20 }}>
-          {photo}{aside('Contact', contact)}{aside('Compétences', skills)}{aside('Langues', languages)}{aside('À savoir', extras)}
-        </div>
-      )}
-      <div style={{ flex: 1, minWidth: 0, padding: modern ? '20px 28px' : '44px 52px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 16 }}>
-          <div>
-            <h1 style={{ fontSize: 31, fontWeight: 700, color: d.color, margin: 0, lineHeight: 1.15 }}>{d.fullName}</h1>
-            <div style={{ fontSize: 17, color: '#555' }}>{d.headline}</div>
-            {!modern && <div style={{ color: '#555' }}>{contact.join('  •  ')}</div>}
-          </div>
-          {!modern && photo}
-        </div>
-        {d.profile && <>{h('Profil')}<p style={{ margin: 0 }}>{d.profile}</p></>}
-        {d.experiences.length > 0 && h('Expérience professionnelle')}
-        {d.experiences.map((x, i) => (
-          <div key={i} style={{ marginBottom: 9, breakInside: 'avoid' }}>
-            <div><strong>{x.role}</strong> <span style={{ color: '#666', fontSize: 12 }}>{years(x)}</span></div>
-            <div style={{ color: d.color, fontStyle: 'italic' }}>{[x.company, x.place].filter(Boolean).join(', ')}</div>
-            <ul style={{ margin: '3px 0 0', paddingLeft: 20, listStyle: 'disc' }}>{clean(x.bullets).map((b, j) => <li key={j}>{b}</li>)}</ul>
-          </div>
-        ))}
-        {d.education.length > 0 && h('Formation')}
-        {d.education.map((e, i) => (
-          <div key={i} style={{ marginBottom: 6, breakInside: 'avoid' }}>
-            <div><strong>{e.degree}</strong> <span style={{ color: '#666', fontSize: 12 }}>{e.year}</span></div>
-            <div style={{ color: '#555' }}>{[e.school, e.place].filter(Boolean).join(', ')}</div>
-          </div>
-        ))}
-        {!modern && <>{row('Compétences', skills)}{row('Langues', languages)}{row('Informations complémentaires', extras)}</>}
-      </div>
+    <div>
+      <Field {...props} value={value} onChange={onChange} />
+      {state.proposal === undefined || state.source !== value
+        ? <button type="button" disabled={state.busy || !value.trim()} onClick={ask} className="mt-1.5 inline-flex items-center gap-1.5 text-sm font-semibold text-[#4d553e] hover:underline disabled:opacity-50 disabled:no-underline">
+            {state.busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}{state.busy ? 'Reformulation…' : "Reformuler avec l'IA"}
+          </button>
+        : <div role="status" className="mt-2 p-3 rounded-lg border border-[#697357] bg-[#f6f7f2]">
+            <p className="text-xs font-semibold text-[#4d553e]">Proposition de l&apos;IA, à relire</p>
+            <p className="mt-1 text-sm text-slate-900 whitespace-pre-line">{state.proposal}</p>
+            <div className="mt-2 flex gap-2">
+              <button type="button" onClick={() => { onChange(state.proposal as string); setState({}) }} className={`${small} bg-[#4d553e] text-white hover:bg-[#3a4030]`}>Utiliser</button>
+              <button type="button" onClick={() => setState({})} className={`${small} border border-slate-300 bg-white text-slate-700 hover:bg-slate-100`}>Garder mon texte</button>
+            </div>
+          </div>}
     </div>
   )
 }
 
-/** Réduit la page A4 à la largeur disponible. */
-function Fit({ children, innerRef }: { children: React.ReactNode; innerRef: React.RefObject<HTMLDivElement | null> }) {
-  const box = useRef<HTMLDivElement>(null)
-  const [size, setSize] = useState({ scale: 0.5, height: 560 })
-  useEffect(() => {
-    const update = () => {
-      if (!box.current || !innerRef.current) return
-      const scale = Math.min(1, box.current.clientWidth / 794)
-      setSize({ scale, height: innerRef.current.offsetHeight * scale })
-    }
-    const observer = new ResizeObserver(update)
-    if (box.current) observer.observe(box.current)
-    if (innerRef.current) observer.observe(innerRef.current)
-    return () => observer.disconnect()
-  }, [innerRef])
-  return (
-    <div ref={box} className="w-full max-w-[794px] mx-auto overflow-hidden shadow-lg" style={{ height: size.height }}>
-      <div ref={innerRef} style={{ width: 794, transform: `scale(${size.scale})`, transformOrigin: 'top left' }}>{children}</div>
-    </div>
-  )
+/** Réponses gardées dans l'onglet : quitter la page ne les efface plus. */
+const readDraft = (key: string): CvAnswers | null => {
+  try { const saved = JSON.parse(sessionStorage.getItem(key) || 'null'); return saved ? { ...EMPTY, ...saved } : null } catch { return null }
 }
 
-export default function CvModal({ projectId, documentId, onClose, onSaved }: {
-  projectId?: string; documentId?: string | null; onClose: () => void; onSaved: () => void
+export default function CvModal({ projectId, documentId, template, color, onClose, onSaved }: {
+  projectId?: string; documentId?: string | null; template?: CvTemplate; color?: string; onClose: () => void; onSaved: () => void
 }) {
   const prices = useServicePrices()
   const price = prices.cv ?? 25
   const { busy, error, setError, run } = useTask()
   const [step, setStep] = useState(0)
-  const [a, setA] = useState<CvAnswers>(EMPTY)
+  const { user } = useAuth()
+  const draftKey = `cv-reponses-${user?.id}-${projectId || 'perso'}`
+  const [a, setA] = useState<CvAnswers>(() => ({ ...((!documentId && readDraft(draftKey)) || EMPTY), ...(template && { template }), ...(color && { color }) }))
   const [doc, setDoc] = useState<WordDocument<CvData> | null>(null)
   const [cv, setCv] = useState<CvData | null>(null)
   const [image, setImage] = useState<string | null>(null)
@@ -181,10 +145,32 @@ export default function CvModal({ projectId, documentId, onClose, onSaved }: {
   }, [documentId])
 
   const dirty = !!doc && !!cv && (JSON.stringify(cv) !== JSON.stringify(doc.data) || image !== doc.image)
-  const started = !doc && JSON.stringify(a) !== JSON.stringify(EMPTY)
+  useEffect(() => {
+    if (documentId || doc) return
+    try { sessionStorage.setItem(draftKey, JSON.stringify(a)) } catch { /* stockage plein ou refusé */ }
+  }, [a, doc, documentId, draftKey])
+
+  // Le bouton « retour » du navigateur ferme cette fenêtre au lieu de quitter la page.
+  const leave = useRef<() => void>(() => {})
+  const confirmed = useRef(false)
+  const mayClose = () => !dirty || window.confirm('Fermer sans enregistrer vos modifications ?')
+  const mark = () => window.history.pushState({ ...window.history.state, giDialog: true }, '')
+  leave.current = () => {
+    if (busy && !confirmed.current) { mark(); return }
+    if (confirmed.current || mayClose()) onClose()
+    else mark()
+  }
+  useEffect(() => {
+    if (!window.history.state?.giDialog) mark()
+    const onPop = () => { if (!window.history.state?.giDialog) leave.current() }
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [])
   const close = () => {
-    const warning = dirty ? 'Fermer sans enregistrer vos modifications ?' : started ? 'Fermer et perdre vos réponses ?' : ''
-    if (!warning || window.confirm(warning)) onClose()
+    if (!mayClose()) return
+    confirmed.current = true
+    if (window.history.state?.giDialog) window.history.back()
+    else onClose()
   }
 
   const generate = () => run('Rédaction de votre CV… cela peut prendre une minute.', async () => {
@@ -192,6 +178,7 @@ export default function CvModal({ projectId, documentId, onClose, onSaved }: {
       projectId, image,
       data: { ...a, languages: a.languages.filter((l) => l.name.trim()), education: a.education.filter((e) => e.degree.trim()), experiences: a.experiences.filter((x) => x.role.trim()), extras: clean(a.extras) },
     }))
+    try { sessionStorage.removeItem(draftKey) } catch { /* sans effet */ }
     onSaved()
   })
 
@@ -212,8 +199,8 @@ export default function CvModal({ projectId, documentId, onClose, onSaved }: {
   const print = () => {
     const html = page.current?.innerHTML
     const w = html && window.open('', '_blank')
-    if (!w) { setError('Autorisez les fenêtres pop-up pour enregistrer le PDF.'); return }
-    w.document.write(`<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title></title><style>@page{size:A4;margin:0}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}body{margin:0}</style></head><body>${html}</body></html>`)
+    if (!w || !cv) { setError('Autorisez les fenêtres pop-up pour enregistrer le PDF.'); return }
+    w.document.write(printableHtml(html, cv))
     w.document.title = doc?.title || 'CV'
     w.document.close()
     setTimeout(() => { w.focus(); w.print() }, 300)
@@ -221,7 +208,7 @@ export default function CvModal({ projectId, documentId, onClose, onSaved }: {
 
   if (doc && cv) {
     return (
-      <Shell title="Votre CV" subtitle="Relisez et modifiez tout ce que vous voulez : c'est gratuit." busy={busy} error={error} onClose={close}
+      <Shell title="Votre CV" subtitle="Enregistré dans Mon profil, onglet Mes documents. Modifications gratuites." busy={busy} error={error} onClose={close}
         footer={<>
           <Button secondary onClick={() => run('Enregistrement…', async () => { await persist() })} disabled={!dirty || !cv.fullName.trim()}><Save className="w-4 h-4" />{dirty ? 'Enregistrer' : 'Enregistré'}</Button>
           <Button secondary onClick={print}><Printer className="w-4 h-4" />PDF</Button>
@@ -229,23 +216,26 @@ export default function CvModal({ projectId, documentId, onClose, onSaved }: {
         </>}>
         <div className="grid grid-cols-1 lg:grid-cols-2">
           <div className="p-4 sm:p-6 space-y-5 order-2 lg:order-1">
-            <Choice label="Modèle" value={cv.template} options={TEMPLATES} onChange={(template) => edit({ template })} />
+            <details open className="group">
+              <summary className="cursor-pointer text-sm font-medium text-slate-700 mb-3">Modèle</summary>
+              <TemplatePicker d={cv} image={image} value={cv.template} onChange={(next) => edit({ template: next })} className="grid-cols-3" />
+            </details>
             <ColorPicker value={cv.color} onChange={(color) => edit({ color })} />
             <ImagePicker label="Photo (facultative)" image={image} onChange={setImage} onError={setError} />
             <Identity d={cv} set={edit} />
-            <Field label="Titre du CV" max={150} value={cv.headline} onChange={(headline) => edit({ headline })} />
-            <Field label="Profil" rows={4} max={1500} value={cv.profile} onChange={(profile) => edit({ profile })} />
+            <AiField id={doc.id} field="headline" context={cv.headline} onError={setError} label="Titre du CV" max={150} value={cv.headline} onChange={(headline) => edit({ headline })} />
+            <AiField id={doc.id} field="profile" context={cv.headline} onError={setError} label="Profil" rows={4} max={1500} value={cv.profile} onChange={(profile) => edit({ profile })} />
             <Items label="Expérience" items={cv.experiences} empty={{ ...JOB, bullets: [] as string[] }} onChange={(experiences) => edit({ experiences })}
               render={(x, up) => <>
                 <JobFields x={x} set={up} />
-                <Field label="Missions (une par ligne)" rows={4} max={3000} value={x.bullets.join('\n')} onChange={(v) => up({ bullets: lines(v).slice(0, 10) })} />
+                <AiField id={doc.id} field="bullets" context={x.role} onError={setError} label="Missions (une par ligne)" rows={4} max={3000} value={x.bullets.join('\n')} onChange={(v) => up({ bullets: lines(v).slice(0, 10) })} />
               </>} />
             <Education d={cv} set={edit} />
-            <Field label="Compétences (une par ligne)" rows={5} max={1500} value={cv.skills.join('\n')} onChange={(v) => edit({ skills: lines(v).slice(0, 20) })} />
+            <AiField id={doc.id} field="skills" context={cv.headline} onError={setError} label="Compétences (une par ligne)" rows={5} max={1500} value={cv.skills.join('\n')} onChange={(v) => edit({ skills: lines(v).slice(0, 20) })} />
             <Languages d={cv} set={edit} />
             <Field label="Autres informations (une par ligne)" rows={3} max={1000} value={cv.extras.join('\n')} onChange={(v) => edit({ extras: lines(v).slice(0, 10) })} />
           </div>
-          <div className="bg-slate-200 p-3 sm:p-6 order-1 lg:order-2"><Fit innerRef={page}><Preview d={cv} image={image} /></Fit></div>
+          <div className="bg-slate-200 p-3 sm:p-6 order-1 lg:order-2"><Fit innerRef={page} className="shadow-lg lg:sticky lg:top-6"><CvSheet d={cv} image={image} /></Fit></div>
         </div>
       </Shell>
     )
@@ -284,9 +274,9 @@ export default function CvModal({ projectId, documentId, onClose, onSaved }: {
           <Field label="Autres informations (une par ligne)" rows={3} max={1000} placeholder={'Permis B\nBénévolat'} value={a.extras.join('\n')} onChange={(v) => ask({ extras: lines(v).slice(0, 10) })} />
         </>}
         {step === 5 && <>
-          <Choice label="Modèle" value={a.template} options={TEMPLATES} onChange={(template) => ask({ template })} />
+          <TemplatePicker value={a.template} color={a.color} onChange={(next) => ask({ template: next })} />
           <ColorPicker value={a.color} onChange={(color) => ask({ color })} />
-          <p className="text-sm text-slate-600">Vous pourrez tout changer ensuite, y compris le modèle et la couleur. Votre nom et vos coordonnées ne sont pas envoyés à l&apos;IA.</p>
+          <p className="text-sm text-slate-600">Vous pourrez tout changer ensuite, y compris le modèle et la couleur, et demander à l&apos;IA de reformuler chaque texte. Votre nom et vos coordonnées ne sont pas envoyés à l&apos;IA.</p>
         </>}
       </div>
     </Shell>
