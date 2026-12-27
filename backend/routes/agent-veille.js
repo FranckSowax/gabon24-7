@@ -1,5 +1,5 @@
 /**
- * Accès de l'agent de veille (clé VEILLE_AGENT_KEY, en-tête X-Agent-Key).
+ * Accès de l'agent de veille (clé VEILLE_AGENT_KEY, en-tête X-Veille-Key ou X-Agent-Key).
  *
  * L'agent lit ce que suivent les clients, tient leurs critères de recherche et
  * signale les articles que la recherche automatique a manqués. Il ne voit ni nom
