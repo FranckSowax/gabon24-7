@@ -10,6 +10,7 @@ const { requireAuth } = require('../middleware/auth');
 const { validateBody } = require('../middleware/validation');
 const { assertProjectAccess } = require('../middleware/project-access');
 const { bill } = require('../middleware/bill');
+const { LAYOUTS } = require('../services/letterhead-designs');
 const { buildFile, writeCv, summary } = require('../services/word-documents');
 
 const router = express.Router();
@@ -27,7 +28,7 @@ const color = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 const letterheadSchema = z.object({
   company: need(100), tagline: opt(150), legalForm: opt(120), rccm: opt(60), nif: opt(60),
   address: opt(200), phone: opt(60), email: opt(120), website: opt(120), footerNote: opt(200),
-  color, layout: z.enum(['gauche', 'centre', 'bandeau']),
+  color, layout: z.enum(LAYOUTS),
 });
 
 const identity = {

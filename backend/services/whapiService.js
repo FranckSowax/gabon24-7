@@ -375,7 +375,19 @@ function isQuietHours() {
   }
 }
 
+/**
+ * Diffusion des articles sur la chaîne : suspendue par défaut.
+ * WHATSAPP_BROADCAST=on (Railway) la relance. Les alertes de veille, les messages
+ * de paiement et le bot ne passent pas par ici et continuent.
+ */
+const isBroadcastEnabled = () => process.env.WHATSAPP_BROADCAST === 'on';
+
 async function sendPendingArticles(limit = 5, options = {}) {
+  // Avant tout le reste : aucune idée business n'est générée, aucun article n'est marqué envoyé.
+  if (!isBroadcastEnabled()) {
+    return { sent: 0, errors: 0, skipped: true, reason: 'suspended', message: 'Diffusion WhatsApp suspendue' };
+  }
+
   if (!WHAPI_TOKEN) {
     console.error('Token Whapi manquant, impossible d\'envoyer les messages');
     return { sent: 0, errors: 0, message: 'Token Whapi manquant' };
@@ -688,6 +700,7 @@ async function sendAlertCarousel(phoneNumber, alertName, articles, frontendUrl) 
 }
 
 module.exports = {
+  isBroadcastEnabled,
   sendWhatsAppMessage,
   sendInteractiveMessage,
   sendChannelPost,

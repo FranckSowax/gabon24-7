@@ -1,6 +1,6 @@
 import { API_URL } from '@/lib/api-config'
 
-export type LetterheadLayout = 'gauche' | 'centre' | 'bandeau'
+export type LetterheadLayout = 'horizon' | 'vague' | 'diagonale' | 'colonne' | 'minimal' | 'cercles' | 'prestige' | 'mosaique'
 export interface LetterheadData {
   company: string; tagline: string; legalForm: string; rccm: string; nif: string
   address: string; phone: string; email: string; website: string; footerNote: string

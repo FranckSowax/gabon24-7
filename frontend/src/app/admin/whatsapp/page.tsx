@@ -35,6 +35,7 @@ export default function WhatsAppAdminPage() {
   const [limit, setLimit] = useState(5);
   const [triggerResult, setTriggerResult] = useState<any>(null);
   const [pendingCount, setPendingCount] = useState<number | null>(null);
+  const [suspended, setSuspended] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [botEnabled, setBotEnabled] = useState<boolean | null>(null);
   const [botToggling, setBotToggling] = useState(false);
@@ -44,6 +45,7 @@ export default function WhatsAppAdminPage() {
       setLoading(true);
       const response = await axios.get(`${API_URL}/api/whatsapp/status`);
       setStatus(response.data);
+      setSuspended(response.data?.data?.broadcastEnabled === false);
       if (response.data?.data?.pendingArticles !== undefined) {
         setPendingCount(response.data.data.pendingArticles);
       }
@@ -294,6 +296,11 @@ export default function WhatsAppAdminPage() {
           </div>
         </div>
 
+        {suspended && (
+          <p className="p-4 mb-4 rounded-xl bg-amber-50 border border-amber-200 text-sm text-amber-900">
+            La diffusion des articles est suspendue. Pour la relancer, ajoutez <code>WHATSAPP_BROADCAST=on</code> dans Railway.
+          </p>
+        )}
         <div className="p-4 bg-gray-50 rounded-xl mb-4">
           <div className="flex items-start gap-3">
             <Image className="w-5 h-5 text-gray-400 mt-0.5 shrink-0" />
@@ -320,9 +327,9 @@ export default function WhatsAppAdminPage() {
           </div>
           <button
             onClick={handleTrigger}
-            disabled={triggering || !status?.success || pendingCount === 0}
+            disabled={triggering || suspended || !status?.success || pendingCount === 0}
             className={`flex-1 flex items-center justify-center gap-2 px-6 py-2.5 rounded-lg font-medium text-white transition-all ${
-              triggering || !status?.success || pendingCount === 0
+              triggering || suspended || !status?.success || pendingCount === 0
                 ? 'bg-gray-400 cursor-not-allowed'
                 : 'bg-gradient-to-r from-green-600 to-green-500 hover:from-green-700 hover:to-green-600 shadow-md hover:shadow-lg'
             }`}

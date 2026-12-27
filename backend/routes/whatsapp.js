@@ -57,6 +57,7 @@ router.get('/status', async (req, res) => {
       success: true,
       data: {
         status: 'connected',
+        broadcastEnabled: whapiService.isBroadcastEnabled(),
         pendingArticles: pending.count
       },
       message: 'WhatsApp service actif'
@@ -97,6 +98,9 @@ router.get('/pending', requireAdmin, async (req, res) => {
 // Déclencher l'envoi manuel des articles en attente (admin)
 router.post('/trigger', requireAdmin, validateBody(triggerSchema), async (req, res) => {
   try {
+    if (!whapiService.isBroadcastEnabled()) {
+      return res.status(409).json({ success: false, error: 'La diffusion WhatsApp est suspendue.' });
+    }
     const { limit } = req.body;
     console.log(`Déclenchement manuel envoi WhatsApp (limite: ${limit}) par admin ${req.user.id}`);
 
@@ -242,6 +246,9 @@ router.post('/test-carousel', async (req, res) => {
       // Nettoyer le numéro: enlever +, espaces, tirets
       destination = phone.replace(/[\s\-\+]/g, '') + '@s.whatsapp.net';
     } else {
+      if (!whapiService.isBroadcastEnabled()) {
+        return res.status(409).json({ success: false, error: 'La diffusion WhatsApp est suspendue.' });
+      }
       destination = process.env.WHAPI_CHANNEL_ID;
       if (!destination) {
         return res.status(400).json({ success: false, error: 'WHAPI_CHANNEL_ID non configuré et aucun phone fourni' });

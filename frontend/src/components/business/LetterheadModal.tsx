@@ -2,13 +2,14 @@
 
 import React, { useEffect, useState } from 'react'
 import { Download } from 'lucide-react'
+import { artwork, DESIGNS, footerLines, headerContacts, LAYOUTS, nameSize, palette, sideWidth } from '@/lib/letterhead-designs'
 import { useServicePrices } from '@/lib/service-prices'
-import { createWordDocument, downloadWordDocument, getWordDocument, LetterheadData, saveWordDocument, WordDocument } from '@/lib/word-documents'
+import { createWordDocument, downloadWordDocument, getWordDocument, LetterheadData, LetterheadLayout, saveWordDocument, WordDocument } from '@/lib/word-documents'
 import { Button, Choice, ColorPicker, Field, ImagePicker, Shell, useTask } from './WordDocumentShell'
 
 const EMPTY: LetterheadData = {
   company: '', tagline: '', legalForm: '', rccm: '', nif: '', address: '', phone: '', email: '', website: '', footerNote: '',
-  color: '#4d553e', layout: 'gauche',
+  color: '#4d553e', layout: 'horizon',
 }
 
 const FIELDS: { key: keyof LetterheadData; label: string; placeholder?: string; max?: number; required?: boolean }[] = [
@@ -24,30 +25,62 @@ const FIELDS: { key: keyof LetterheadData; label: string; placeholder?: string; 
   { key: 'footerNote', label: 'Autre mention en pied de page', placeholder: 'Ex : numéro de compte', max: 200 },
 ]
 
+const artUrl = (layout: LetterheadLayout, color: string) => `data:image/svg+xml,${encodeURIComponent(artwork(layout, color))}`
+const mm = (value: number) => `${(value / 210) * 100}cqw`
+const pt = (value: number) => mm(value * 0.3528)
+
+/** Aperçu à l'échelle de la page Word (1 % de la largeur = 2,1 mm). */
 function Preview({ d, image, note }: { d: LetterheadData; image: string | null; note?: string }) {
-  const band = d.layout === 'bandeau'
-  const center = d.layout === 'centre'
-  const footer = [
-    [d.company, d.legalForm, d.rccm && `RCCM : ${d.rccm}`, d.nif && `NIF : ${d.nif}`],
-    [d.address, d.phone && `Tél. : ${d.phone}`, d.email, d.website],
-    [d.footerNote],
-  ].map((p) => p.filter(Boolean).join('  •  ')).filter(Boolean)
+  const design = DESIGNS[d.layout]
+  const p = palette(d.color)
+  const center = design.align === 'center'
+  const company = d.company || "Nom de l'entreprise"
+  const contacts = headerContacts(d)
+  const side = sideWidth(d)
+  const soft = design.on ? p.on : '#5b6472'
+  const logo = image || note
+  const picture = image
+    // eslint-disable-next-line @next/next/no-img-element
+    ? <img src={image} alt="Logo" style={center ? { maxWidth: mm(50), maxHeight: mm(18), margin: `0 auto ${mm(1.8)}` } : { maxWidth: mm(31.7), maxHeight: mm(20) }} className="object-contain" />
+    : note && <span className="text-[10px] text-slate-500">{note}</span>
   return (
-    <div className="bg-white shadow-lg mx-auto w-full max-w-md aspect-[210/297] p-[7%] flex flex-col text-slate-900">
-      <div className={center ? 'text-center border-b-2 pb-2' : band ? 'flex items-stretch' : 'flex items-center gap-3 border-b-2 pb-2'} style={{ borderColor: d.color }}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        {image && <img src={image} alt="Logo" className={`max-h-14 max-w-24 object-contain ${center ? 'mx-auto mb-1' : 'self-center'} ${band ? 'mr-2' : ''}`} />}
-        {note && <span className="text-[10px] text-slate-500 self-center">{note}</span>}
-        <div className={band ? 'flex-1 p-3 text-white' : ''} style={band ? { backgroundColor: d.color } : undefined}>
-          <div className="font-bold text-lg leading-tight break-words" style={band ? undefined : { color: d.color }}>{d.company || "Nom de l'entreprise"}</div>
-          {d.tagline && <div className={`text-xs ${band ? '' : 'text-slate-500'}`}>{d.tagline}</div>}
+    <div className="mx-auto w-full max-w-lg lg:max-w-[min(32rem,calc((92dvh-11rem)*0.707))] shadow-lg" style={{ containerType: 'inline-size' }}>
+      <div className="relative w-full aspect-[210/297] bg-white bg-cover overflow-hidden" style={{ backgroundImage: `url("${artUrl(d.layout, d.color)}")`, fontFamily: design.serif ? 'Georgia, serif' : 'Calibri, Carlito, sans-serif', lineHeight: 1.22 }}>
+        <div className={`absolute flex items-center ${center ? 'flex-col text-center' : ''}`} style={{ top: mm(design.header), left: mm(design.left), right: mm(design.right) }}>
+          {logo && (center ? picture : <div className="shrink-0 flex justify-center" style={{ width: mm(36), padding: mm(1), backgroundColor: design.on ? '#fff' : undefined }}>{picture}</div>)}
+          <div className="min-w-0 flex-1 break-words" style={center ? undefined : { paddingLeft: logo ? mm(3.5) : 0, paddingRight: side ? mm(design.gap || 0) : 0 }}>
+            <div style={{ color: design.on ? p.on : p.ink, fontSize: pt(nameSize(company, design)), fontWeight: design.caps ? 400 : 700, letterSpacing: design.caps ? pt(2.5) : undefined }}>{design.caps ? company.toUpperCase() : company}</div>
+            {d.tagline && <div style={{ color: soft, fontSize: pt(9.5), marginTop: pt(2), fontStyle: design.serif ? 'italic' : undefined }}>{d.tagline}</div>}
+          </div>
+          {side > 0 && (
+            <div className="shrink-0 text-right break-words" style={{ width: mm(side), fontSize: pt(8.5), color: design.on ? p.onDark : soft }}>
+              {contacts.map((c, i) => <div key={i}>{c}</div>)}
+            </div>
+          )}
+        </div>
+        <div className={`absolute break-words ${center ? 'text-center' : ''}`} style={{ bottom: mm(design.footer), left: mm(design.left), right: mm(design.right), fontSize: pt(8), color: '#5b6472' }}>
+          {footerLines({ ...d, company }).map((f, i) => <div key={i} style={i === 0 ? { fontWeight: 700, color: '#374151' } : undefined}>{f}</div>)}
         </div>
       </div>
-      <div className="flex-1" />
-      <div className="border-t-2 pt-1 text-center text-[8px] leading-snug text-slate-600 break-words" style={{ borderColor: d.color }}>
-        {footer.map((f, i) => <div key={i} className={i === 0 ? 'font-semibold' : ''}>{f}</div>)}
-      </div>
     </div>
+  )
+}
+
+function DesignPicker({ value, color, onChange }: { value: LetterheadLayout; color: string; onChange: (layout: LetterheadLayout) => void }) {
+  return (
+    <fieldset>
+      <legend className="text-sm font-medium text-slate-700 mb-1">Modèle</legend>
+      <div className="grid grid-cols-4 gap-2 sm:gap-3">
+        {(LAYOUTS as LetterheadLayout[]).map((layout) => (
+          <button key={layout} type="button" aria-pressed={value === layout} onClick={() => onChange(layout)}
+            className={`rounded-lg border-2 p-1 text-center focus:outline-none focus-visible:ring-2 focus-visible:ring-[#697357] ${value === layout ? 'border-[#4d553e] bg-[#4d553e]/10' : 'border-slate-200 hover:border-slate-400'}`}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={artUrl(layout, color)} alt="" className="w-full aspect-[210/297] bg-white border border-slate-200 rounded" />
+            <span className="block mt-1 text-[11px] sm:text-xs font-medium text-slate-700 truncate">{DESIGNS[layout].name}</span>
+          </button>
+        ))}
+      </div>
+    </fieldset>
   )
 }
 
@@ -103,14 +136,13 @@ export default function LetterheadModal({ projectId, documentId, logos, onClose,
             <Choice label="Ou un logo de ce projet" value={logoId || ''} onChange={(v) => setLogoId(v || null)}
               options={[{ value: '', label: 'Aucun' }, ...logos.map((l, i) => ({ value: l.id, label: `Logo ${i + 1}` }))]} />
           )}
-          <Choice label="Présentation" value={d.layout} onChange={(layout) => set({ layout })}
-            options={[{ value: 'gauche', label: 'Logo à gauche' }, { value: 'centre', label: 'Centrée' }, { value: 'bandeau', label: 'Bandeau de couleur' }]} />
+          <DesignPicker value={d.layout} color={d.color} onChange={(layout) => set({ layout })} />
           <ColorPicker value={d.color} onChange={(color) => set({ color })} />
           <div className="grid sm:grid-cols-2 gap-3">
             {FIELDS.map((f) => <Field key={f.key} {...{ label: f.label, placeholder: f.placeholder, max: f.max, required: f.required }} value={d[f.key]} onChange={(v) => set({ [f.key]: v })} />)}
           </div>
         </div>
-        <div className="bg-slate-200 p-4 sm:p-6"><Preview d={d} image={image || logo?.url || null} note={logo && !logo.url ? 'Votre logo' : undefined} /></div>
+        <div className="bg-slate-200 p-4 sm:p-6"><div className="lg:sticky lg:top-6"><Preview d={d} image={image || logo?.url || null} note={logo && !logo.url ? 'Votre logo' : undefined} /></div></div>
       </div>
     </Shell>
   )

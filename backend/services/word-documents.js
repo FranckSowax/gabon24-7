@@ -3,9 +3,12 @@
  * Aucune IA ici, sauf writeCv() qui rédige les textes du CV.
  */
 const {
-  AlignmentType, BorderStyle, Document, Footer, Header, HeightRule, ImageRun, Packer, Paragraph,
-  ShadingType, Table, TableBorders, TableCell, TableLayoutType, TableRow, TextRun, VerticalAlignTable, WidthType,
+  AlignmentType, BorderStyle, Document, Footer, Header, HeightRule, HorizontalPositionRelativeFrom, ImageRun, Packer, Paragraph,
+  ShadingType, Table, TableBorders, TableCell, TableLayoutType, TableRow, TextRun, TextWrappingType, VerticalAlignTable,
+  VerticalPositionRelativeFrom, WidthType,
 } = require('docx');
+const sharp = require('sharp');
+const { DESIGNS, palette, artwork, nameSize, sideWidth, headerContacts, footerLines } = require('./letterhead-designs');
 const geminiService = require('./gemini-service');
 
 const FONT = 'Calibri';
@@ -45,53 +48,71 @@ const grid = (widths, cells, row = {}) => new Table({
 
 // ---------------------------------------------------------------- Papier à en-tête
 
-/** Lignes du pied de page, partagées avec le résumé enregistré. */
-function footerLines(d) {
-  return [
-    [d.company, d.legalForm, d.rccm && `RCCM : ${d.rccm}`, d.nif && `NIF : ${d.nif}`],
-    [d.address, d.phone && `Tél. : ${d.phone}`, d.email, d.website],
-    [d.footerNote],
-  ].map((parts) => parts.filter(Boolean).join('  •  ')).filter(Boolean);
+const mm = (value) => Math.round(value * 56.693); // millimètres → vingtièmes de point
+
+/** Décor imprimé derrière le texte, sur toute la page. */
+async function background(d) {
+  const data = await sharp(Buffer.from(artwork(d.layout, d.color)), { density: 200 }).resize(1654, 2339, { fit: 'fill' }).png({ palette: true }).toBuffer();
+  return new ImageRun({
+    type: 'png', data, transformation: { width: 794, height: 1123 },
+    altText: { name: 'Décor', description: '', title: '' },
+    floating: {
+      horizontalPosition: { relative: HorizontalPositionRelativeFrom.PAGE, offset: 0 },
+      verticalPosition: { relative: VerticalPositionRelativeFrom.PAGE, offset: 0 },
+      behindDocument: true, allowOverlap: true, wrap: { type: TextWrappingType.NONE },
+    },
+  });
 }
 
-function letterheadDocument(d, image) {
-  const color = hex(d.color);
-  const width = PAGE.width - 2 * 1134;
-  const title = (align, ink, soft) => [
-    para(text(d.company, { bold: true, size: 36, color: ink }), { alignment: align }),
-    ...(d.tagline ? [para(text(d.tagline, { size: 20, color: soft }), { alignment: align })] : []),
+async function letterheadDocument(d, image) {
+  const design = DESIGNS[d.layout];
+  const p = palette(d.color);
+  const font = design.serif ? 'Georgia' : FONT;
+  const width = PAGE.width - mm(design.left) - mm(design.right);
+  const ALIGN = { split: AlignmentType.LEFT, left: AlignmentType.LEFT, center: AlignmentType.CENTER };
+  const alignment = ALIGN[design.align];
+  const ink = hex(design.on ? p.on : p.ink);
+  const soft = hex(design.on ? p.on : '#5b6472');
+
+  const names = [
+    para(text(design.caps ? d.company.toUpperCase() : d.company, { font, bold: !design.caps, size: nameSize(d.company, design) * 2, color: ink, ...(design.caps && { characterSpacing: 50 }) }), { alignment }),
+    ...(d.tagline ? [para(text(d.tagline, { font, size: 19, color: soft, italics: Boolean(design.serif) }), { alignment, spacing: { before: 40 } })] : []),
   ];
+  const anchor = para(await background(d), { spacing: { before: 0, after: 0, line: 20 } });
 
   let header;
-  if (d.layout === 'centre') {
-    header = [
-      ...(image ? [para(picture(image, 200, 90), { alignment: AlignmentType.CENTER, spacing: { after: 80 } })] : []),
-      ...title(AlignmentType.CENTER, color, '666666'),
-      para([], { border: { bottom: line(color) } }),
-    ];
+  if (design.align === 'center') {
+    header = [...(image ? [para(picture(image, 190, 68), { alignment, spacing: { after: 100 } })] : []), ...names, anchor];
   } else {
-    const band = d.layout === 'bandeau';
-    const logoWidth = image ? 2400 : 0;
-    const options = band ? { fill: color, margins: { top: 160, bottom: 160, left: 200, right: 200 } } : {};
-    const cells = [cell(title(AlignmentType.LEFT, band ? 'FFFFFF' : color, band ? 'FFFFFF' : '666666'), width - logoWidth, options)];
-    if (image) cells.unshift(cell([para(picture(image, 130, 85))], logoWidth, band ? { ...options, fill: 'FFFFFF' } : options));
-    header = [
-      grid(image ? [logoWidth, width - logoWidth] : [width], cells),
-      para([], band ? {} : { border: { bottom: line(color) } }),
-    ];
+    const flat = { top: 0, bottom: 0, left: 0, right: 0 };
+    const contacts = headerContacts(d);
+    const logoWidth = image ? mm(36) : 0;
+    const side = mm(sideWidth(d));
+    const gap = side ? mm(design.gap || 0) : 0;
+    const cells = [cell(names, width - logoWidth - side, { margins: { ...flat, left: image ? 200 : 0, right: gap } })];
+    const widths = [width - logoWidth - side];
+    if (image) {
+      // Fond blanc sous le logo : sa couleur est inconnue, il doit rester lisible.
+      cells.unshift(cell([para(picture(image, 120, 76), { alignment: AlignmentType.CENTER })], logoWidth, { margins: { top: 60, bottom: 60, left: 60, right: 60 }, ...(design.on && { fill: 'FFFFFF' }) }));
+      widths.unshift(logoWidth);
+    }
+    if (side) {
+      cells.push(cell(contacts.length ? contacts.map((v) => para(text(v, { size: 17, color: design.on ? hex(p.onDark) : soft }), { alignment: AlignmentType.RIGHT, spacing: { after: 20 } })) : [para([])], side, { margins: flat }));
+      widths.push(side);
+    }
+    header = [grid(widths, cells), anchor];
   }
 
   const footer = footerLines(d).map((value, i) => para(
-    text(value, { size: 16, color: '555555', bold: i === 0 }),
-    { alignment: AlignmentType.CENTER, ...(i === 0 && { border: { top: line(color) } }) },
+    text(value, { font, size: 16, color: i === 0 ? '374151' : '5B6472', bold: i === 0 }), { alignment, spacing: { after: 20 } },
   ));
 
   return new Document({
     creator: d.company,
     title: `Papier à en-tête ${d.company}`,
-    styles: { default: { document: { run: { font: FONT, size: 22 } } } },
+    styles: { default: { document: { run: { font, size: 22 } } } },
     sections: [{
-      properties: { page: { size: PAGE, margin: { top: 2400, bottom: 1700, left: 1134, right: 1134, header: 560, footer: 480 } } },
+      properties: { page: { size: PAGE, margin: { top: mm(design.top), bottom: mm(design.bottom), left: mm(design.left), right: mm(design.right), header: mm(design.header), footer: mm(design.footer) } } },
       headers: { default: new Header({ children: header }) },
       footers: { default: new Footer({ children: footer }) },
       children: [para([])], // page vierge : le client écrit ici
@@ -237,13 +258,13 @@ Réponds uniquement par le JSON {"headline": string, "profile": string, "experie
 
 /** Texte lisible, pour la bibliothèque et la recherche. */
 function summary(type, d) {
-  if (type === 'letterhead') return [`# ${d.company}`, d.tagline, ...footerLines(d)].filter(Boolean).join('\n\n');
+  if (type === 'letterhead') return [`# ${d.company}`, d.tagline, ...headerContacts(d), ...footerLines(d)].filter(Boolean).join('\n\n');
   return [
     `# ${d.fullName}`, d.headline, d.profile,
     ...d.experiences.map((x) => `## ${x.role}, ${x.company}\n${x.bullets.map((b) => `- ${b}`).join('\n')}`),
   ].filter(Boolean).join('\n\n');
 }
 
-const buildFile = (type, data, image) => Packer.toBuffer(type === 'cv' ? cvDocument(data, image) : letterheadDocument(data, image));
+const buildFile = async (type, data, image) => Packer.toBuffer(type === 'cv' ? cvDocument(data, image) : await letterheadDocument(data, image));
 
 module.exports = { buildFile, writeCv, summary };

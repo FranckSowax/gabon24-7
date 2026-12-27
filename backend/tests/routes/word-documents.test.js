@@ -53,7 +53,7 @@ app.use(express.json({ limit: '10mb' }));
 app.use('/w', require('../../routes/word-documents'));
 const as = (r, id = MOI) => r.set('Authorization', `Bearer t-${id}`);
 
-const letter = { company: 'Ma Société', color: '#166534', layout: 'centre', phone: '01\u0007' };
+const letter = { company: 'Ma Société', color: '#166534', layout: 'prestige', phone: '01\u0007' };
 const answers = {
   template: 'moderne', color: '#1e3a5f', fullName: 'Nom Secret', phone: '077000000', email: 'secret@exemple.ga', target: 'Comptable',
   education: [], languages: [], extras: [], skills: 'Excel, Caisse',

@@ -5,6 +5,10 @@ const whapiService = require('../services/whapiService');
  * Initialise le planificateur pour les envois WhatsApp
  */
 function initWhatsAppScheduler() {
+  if (!whapiService.isBroadcastEnabled()) {
+    console.log('⏸️ Diffusion WhatsApp des articles suspendue (WHATSAPP_BROADCAST=on pour la relancer)');
+    return;
+  }
   console.log('Initialisation du planificateur WhatsApp...');
 
   // Exécuter toutes les 15 minutes
