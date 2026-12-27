@@ -7,11 +7,15 @@ import { supabase } from '@/lib/supabase'
 import {
   GraduationCap, Trophy, Rocket, CheckCircle2, MapPin, Sparkles, Award, BookOpen,
   ListChecks, Users, ArrowRight, Loader2, Medal, Flame, Brain, PlayCircle, Headphones, MessageCircle,
+  Sprout, TrendingUp, Landmark,
 } from 'lucide-react'
+import CardHeader from '@/components/business/CardHeader'
 import {
   FORMATION_LEVELS, GABON_PROVINCES, FORMATION_SECTORS, PROJECT_STAGES, FORMATION_FORMATS,
 } from '@/lib/formations'
 import { MODULES_BY_LEVEL } from '@/lib/formations-content'
+
+const LEVEL_ICONS: Record<number, typeof Sprout> = { 1: Sprout, 2: TrendingUp, 3: Landmark }
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001'
 
@@ -150,19 +154,13 @@ export default function FormationsPage() {
     <div className="min-h-screen bg-slate-50">
       {/* HERO — un seul message, une seule action */}
       <section className="relative overflow-hidden bg-gradient-to-br from-[#4d553e] via-[#697357] to-[#3a4030] text-white">
-        <video
-          src="/covers/formations/hero.mp4"
-          autoPlay muted loop playsInline preload="metadata"
-          className="absolute inset-0 w-full h-full object-cover opacity-25 pointer-events-none"
-        />
-        <div className="absolute inset-0 bg-gradient-to-br from-[#4d553e]/85 via-[#697357]/80 to-[#3a4030]/90 pointer-events-none" />
         <div className="relative max-w-6xl mx-auto px-4 sm:px-6 py-14 sm:py-20 pb-16 sm:pb-20 text-center">
           <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/15 backdrop-blur text-xs sm:text-sm font-semibold mb-5">
             <GraduationCap className="w-4 h-4 text-amber-200" />
             Programme Entrepreneur Gabon Insight
           </div>
           <h1 className="text-3xl sm:text-5xl font-black leading-tight max-w-3xl mx-auto">
-            Apprenez à gérer votre business.<br className="hidden sm:block" />
+            Apprenez à gérer votre business.{' '}<br className="hidden sm:block" />
             <span className="text-amber-300">Préparez votre financement.</span>
           </h1>
           <p className="mt-4 text-base sm:text-xl text-white/85 max-w-2xl mx-auto">
@@ -232,22 +230,18 @@ export default function FormationsPage() {
           <div className="mt-8 grid grid-cols-1 md:grid-cols-3 gap-5">
             {FORMATION_LEVELS.map((lvl) => (
               <Link key={lvl.level} href={`/formations/niveau-${lvl.level}`}
-                className="group bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col hover:shadow-lg hover:border-[#697357]/40 transition-all">
-                <div className="relative aspect-[16/9] overflow-hidden bg-[#4d553e]">
-                  <video
-                    src={`/covers/formations/niveau-${lvl.level}.mp4`}
-                    autoPlay muted loop playsInline preload="metadata"
-                    className="absolute inset-0 w-full h-full object-cover"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent pointer-events-none" />
-                  <span className="absolute top-3 left-3 w-9 h-9 rounded-xl bg-white/90 text-[#4d553e] flex items-center justify-center font-black">{lvl.level}</span>
-                </div>
-                <div className="p-5 flex-1 flex flex-col">
-                  <span className="self-start text-[11px] font-bold uppercase tracking-wide bg-amber-100 text-amber-800 px-2.5 py-1 rounded-full mb-2">
-                    💰 {lvl.financingCeiling}
-                  </span>
-                  <h3 className="text-lg font-bold text-slate-900 leading-tight">{lvl.title}</h3>
-                  <p className="text-sm text-slate-500 mt-1 flex-1">{lvl.tagline}</p>
+                className="group bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden p-6 flex flex-col hover:shadow-lg hover:border-[#697357]/40 transition-all">
+                <CardHeader
+                  title={lvl.title}
+                  icon={LEVEL_ICONS[lvl.level]}
+                  badge={
+                    <span className="text-[11px] font-bold bg-amber-100 text-amber-800 px-2.5 py-0.5 rounded-full">
+                      {lvl.financingCeiling}
+                    </span>
+                  }
+                />
+                <div className="flex-1 flex flex-col">
+                  <p className="text-sm text-slate-600 flex-1">{lvl.tagline}</p>
                   <span className="mt-4 inline-flex items-center gap-1.5 text-sm font-bold text-[#4d553e] group-hover:gap-2.5 transition-all">
                     Voir le niveau {lvl.level} <ArrowRight className="w-4 h-4" />
                   </span>

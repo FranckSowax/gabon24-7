@@ -40,10 +40,7 @@ export default function ProgrammeEntrepreneurPage() {
   return (
     <div className="min-h-screen bg-slate-50">
       {/* HERO */}
-      <section className="relative overflow-hidden text-white">
-        <video src="/covers/formations/hero.mp4" autoPlay muted loop playsInline preload="metadata"
-          className="absolute inset-0 w-full h-full object-cover opacity-25 pointer-events-none" />
-        <div className="absolute inset-0 bg-gradient-to-br from-[#4d553e]/90 via-[#697357]/85 to-[#3a4030]/95 pointer-events-none" />
+      <section className="relative overflow-hidden bg-gradient-to-br from-[#4d553e] via-[#697357] to-[#3a4030] text-white">
         <div className="relative max-w-5xl mx-auto px-4 sm:px-6 py-16 sm:py-24 text-center">
           <p className="font-bold text-white/90 mb-4">Gabon Insight Project</p>
           <h1 className="text-3xl sm:text-5xl font-black leading-tight max-w-3xl mx-auto">
