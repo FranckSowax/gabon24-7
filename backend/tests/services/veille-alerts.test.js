@@ -67,6 +67,21 @@ describe('choix des articles', () => {
     expect(match(football, { categories: ['energie'], agent_exclusions: ['football'] })).toBeNull();
     expect(match(football, { keywords: ['seeg'], agent_exclusions: ['football'] })).not.toBeNull();
   });
+  it('ignore un mot cité en passant dans le corps de l’article', () => {
+    const suivi = { keywords: ['formation'], categories: ['education'] };
+    const corps = `${'La rencontre a tenu ses promesses. '.repeat(12)} La formation d’Oyem et ses étudiants jubilent.`;
+    expect(match({ title: 'Oyem AC s’offre le CF Mounana', category: 'Sport', summary: corps, summary_ai: 'Oyem AC bat Mounana.' }, suivi)).toBeNull();
+    expect(match({ title: 'La CNT précise les pièces à fournir', category: 'Transport', summary: corps }, suivi)).toBeNull();
+    expect(match({ title: 'Nouvel accord', summary: 'La formation des jeunes au centre du projet.' }, suivi)).not.toBeNull();
+    // Une ville citée dans le corps suffit toujours à situer l'article
+    expect(match({ title: 'La formation des enseignants', summary: `${corps} À Bitam.` }, { ...suivi, zone: 'woleu-ntem' })).not.toBeNull();
+  });
+  it('demande un sujet central pour un article de sport, sauf à qui suit le sport', () => {
+    const sport = { title: 'Mangasport gagne', category: 'Sport', summary_ai: 'La formation de Moanda domine.' };
+    expect(match(sport, { keywords: ['formation'] })).toBeNull();
+    expect(match(sport, { keywords: ['formation'], categories: ['sport'] })).not.toBeNull();
+    expect(match({ ...sport, title: 'Fégafoot : formation des arbitres' }, { keywords: ['formation'] })).not.toBeNull();
+  });
   it('garde un seul article par titre', () => {
     expect(dedupeByTitle([article(), article({ id: 'a2', title: 'TITRE !' })]).map((a) => a.id)).toEqual(['a1']);
   });

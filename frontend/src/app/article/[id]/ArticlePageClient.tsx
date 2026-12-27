@@ -377,7 +377,7 @@ export function ArticlePageClient({ initialArticle = null }: { initialArticle?: 
                       href={article.url}
                       target="_blank"
                       rel={article.isSponsored ? 'sponsored noopener noreferrer' : 'noopener noreferrer'}
-                      className="flex items-center justify-center space-x-2 border border-gray-300 text-gray-700 px-4 py-2.5 sm:py-2 rounded-lg hover:bg-gray-50 transition-colors text-sm sm:text-base"
+                      className="flex items-center justify-center space-x-2 bg-orange-600 font-semibold text-white px-4 py-2.5 sm:py-2 rounded-lg hover:bg-orange-700 transition-colors text-sm sm:text-base"
                     >
                       <span className="hidden sm:inline">{article.isSponsored ? "Site de l'annonceur" : "Lire l'article entier"}</span>
                       <span className="sm:hidden">{article.isSponsored ? 'Annonceur' : "Lire l'article entier"}</span>

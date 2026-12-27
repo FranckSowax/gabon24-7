@@ -6,6 +6,10 @@
  *   - `precis` : le titre et les mots-clés de l'article ;
  *   - `large`  : aussi le résumé.
  *
+ * WHY: le champ `summary` de certains médias contient tout l'article. Un mot cité en
+ * passant y déclenchait des alertes hors sujet (« la formation d'Oyem » pour une
+ * équipe de football) : on lit le résumé rédigé par le site, à défaut le début du texte.
+ *
  * WHY: comparaison par mots entiers. L'ancienne recherche par morceaux trouvait
  * « can » dans « candidat ». Les accents étant ignorés, éviter ici les termes
  * qui deviennent ambigus (« marché » et « marche », « or », « port » dans Port-Gentil).
@@ -64,10 +68,14 @@ function normalize(text) {
 const contains = (haystack, term) => Boolean(term) && haystack.includes(` ${term} `);
 const padded = (...parts) => ` ${parts.map(normalize).join(' | ')} `;
 
-/** Prépare un article une fois pour toutes les veilles. */
+const INTRO_LENGTH = 300;
+const SPORT_CATEGORIES = ['Sport', 'Sports'];
+
+/** Prépare un article une fois pour toutes les veilles. `full` : tout le texte, pour situer l'article. */
 function indexArticle(article) {
   const head = padded(article.title, ...(article.keywords || []));
-  return { article, title: padded(article.title), head, full: `${head}|${padded(article.summary, article.summary_ai)}` };
+  const intro = article.summary_ai || String(article.summary || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, INTRO_LENGTH);
+  return { article, title: padded(article.title), head, wide: `${head}|${padded(intro)}`, full: `${head}|${padded(article.summary, article.summary_ai)}` };
 }
 
 const prepared = new Map();
@@ -91,7 +99,10 @@ const splitActivity = (text) => String(text || '').split(/[,;/&]|\s(?:et|ou)\s/i
  * @returns {{matched: string[], score: number}|null}
  */
 function matchArticle(indexed, alert) {
-  const text = alert.scope === 'precis' ? indexed.head : indexed.full;
+  // Dans un article de sport, beaucoup de mots changent de sens (formation, défense, transfert) :
+  // pour qui ne suit pas le sport, le sujet doit être dans le titre ou les mots-clés.
+  const offTopicSport = SPORT_CATEGORIES.includes(indexed.article.category) && !(alert.categories || []).includes('sport');
+  const text = alert.scope === 'precis' || offTopicSport ? indexed.head : indexed.wide;
   const zone = alert.zone && ZONES[alert.zone];
   // Une ville citée dans le résumé suffit à situer l'article, même en mode précis.
   if (zone && !termsOf(zone.terms).some(([, term]) => contains(indexed.full, term))) return null;

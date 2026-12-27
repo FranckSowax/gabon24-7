@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Loader2, Pause, Pencil, Play, Plus, Trash2 } from 'lucide-react'
+import ArticleThumb from '@/components/veille/ArticleThumb'
 import AlertEditor from '@/components/veille/AlertEditor'
 import DeviceSetup from '@/components/veille/DeviceSetup'
 import RecapEmails from '@/components/veille/RecapEmails'
@@ -13,7 +14,7 @@ import { useAuth } from '@/contexts/AuthContext'
 import { SavedAlert, sectorLabel, useVeilleOptions, VeillePlan, veilleApi, zoneLabel } from '@/lib/veille'
 
 interface Subscription { status: string; current_period_end: string; veille_plans: VeillePlan }
-interface Match { match_id: string; alert_name: string; article_id: string; article_title: string; matched_keywords: string[]; created_at: string }
+interface Match { match_id: string; alert_name: string; article_id: string; article_title: string; article_image: string | null; matched_keywords: string[]; created_at: string }
 
 const iconButton = 'rounded-lg p-2.5 text-slate-700 hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-700'
 const formatDate = (value: string) => new Date(value).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
@@ -141,9 +142,14 @@ export default function VeillePage() {
           </div>
           <ul className="mt-4 divide-y divide-slate-200 border-y border-slate-200">
             {shown.map((match) => (
-              <li key={match.match_id} className="py-4">
-                <Link href={`/article/${match.article_id}/`} className="font-semibold leading-snug text-slate-900 hover:underline">{match.article_title}</Link>
-                <p className="mt-1 text-sm text-slate-600">{formatDate(match.created_at)}, pour {match.matched_keywords.slice(0, 3).join(', ')}</p>
+              <li key={match.match_id}>
+                <Link href={`/article/${match.article_id}/`} className="group flex !flex-nowrap items-start gap-4 py-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-700">
+                  <ArticleThumb url={match.article_image} />
+                  <span className="min-w-0 flex-1">
+                    <span className="line-clamp-3 break-words font-semibold leading-snug text-slate-900 group-hover:underline">{match.article_title}</span>
+                    <span className="mt-1 block text-sm text-slate-600">{formatDate(match.created_at)}, pour {match.matched_keywords.slice(0, 3).join(', ')}</span>
+                  </span>
+                </Link>
               </li>
             ))}
             {shown.length === 0 && <li className="py-4 text-slate-700">Rien pour l’instant. Les articles des dernières 24 heures arrivent quelques minutes après la création d’une veille.</li>}

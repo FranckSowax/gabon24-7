@@ -252,6 +252,8 @@ router.get('/recent-matches', requireAuth, async (req, res) => {
         articles (
           title,
           url,
+          image_url,
+          image_urls,
           published_at,
           category,
           sentiment_score,
@@ -274,6 +276,7 @@ router.get('/recent-matches', requireAuth, async (req, res) => {
       alert_name: match.user_alerts?.name || 'Alerte inconnue',
       article_title: match.articles?.title || 'Titre non disponible',
       article_url: match.articles?.url || '#',
+      article_image: match.articles?.image_url || match.articles?.image_urls?.[0] || null,
       matched_keywords: match.matched_keywords || [],
       confidence_score: match.confidence_score || 0,
       created_at: match.created_at,

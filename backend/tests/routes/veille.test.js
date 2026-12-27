@@ -169,3 +169,11 @@ it('envoie l’e-mail d’essai à l’adresse du compte seulement', async () =>
   expect((await as(request(app).post('/veille/test-email'))).status).toBe(502);
   expect((await request(app).post('/veille/test-email')).status).toBe(401);
 });
+
+it('donne l’image de chaque article retenu', async () => {
+  mockDb.user_alerts = [{ id: 'v', user_id: MOI }];
+  const retenu = (id, articles) => ({ id, alert_id: 'v', article_id: id, user_alerts: { name: 'Mines' }, articles });
+  mockDb.alert_matches = [retenu('1', { image_url: 'https://a.ga/1.jpg' }), retenu('2', { image_url: null, image_urls: ['https://a.ga/2.jpg'] }), retenu('3', {})];
+  const { body } = await as(request(app).get('/alerts/recent-matches'));
+  expect(body.matches.map((match) => match.article_image)).toEqual(['https://a.ga/1.jpg', 'https://a.ga/2.jpg', null]);
+});
