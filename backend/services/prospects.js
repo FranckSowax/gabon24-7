@@ -16,9 +16,12 @@ const TEXT_FIELDS = [
 ];
 const URL_FIELDS = ['lien_signal', 'lien_contact', 'site_web', 'decideur_linkedin', 'courrier_source'];
 const DATE_FIELDS = ['date_signal', 'dernier_contact', 'date_action'];
-const FIELDS = [...TEXT_FIELDS, ...URL_FIELDS, ...DATE_FIELDS, 'note_sur_10', 'statut'];
+const FIELDS = [...TEXT_FIELDS, ...URL_FIELDS, ...DATE_FIELDS, 'email_adresse', 'note_sur_10', 'statut'];
 
 const MAX_TEXT = 10000;
+/** Une seule adresse, sans nom, espace ni retour à la ligne : elle devient le destinataire du brouillon. */
+const EMAIL_PATTERN = /^[a-z0-9_%+-]+(?:\.[a-z0-9_%+-]+)*@(?:[a-z0-9-]+\.)+[a-z]{2,}$/i;
+const MAX_EMAIL = 254;
 
 /** Avant l'envoi seulement : ensuite, la fiche garde le texte réellement envoyé. */
 const STATUTS_AVANT_ENVOI = ['à valider', 'validé', 'e-mail prêt'];
@@ -77,6 +80,9 @@ function cleanProspect(input) {
     } else if (DATE_FIELDS.includes(field)) {
       if (isRealDate(raw)) values[field] = raw;
       else errors.push(`Date non valide : ${field} (format attendu AAAA-MM-JJ).`);
+    } else if (field === 'email_adresse') {
+      if (raw.length <= MAX_EMAIL && EMAIL_PATTERN.test(raw)) values[field] = raw;
+      else errors.push('Adresse e-mail non valide : saisissez une seule adresse, par exemple contact@exemple.com.');
     } else if (field === 'note_sur_10') {
       const note = Number(raw.replace(',', '.'));
       if (note >= 0 && note <= 10) values[field] = note;
@@ -189,6 +195,11 @@ function planImport(csv, existing, ignored = []) {
     // Une autre personne est déjà saisie : ne pas lui attribuer le poste ou le profil du fichier.
     if (current.decideur_nom && !sameText(current.decideur_nom, values.decideur_nom)) {
       ['decideur_poste', 'decideur_linkedin', 'decideur_note'].forEach((field) => delete missing[field]);
+      // L'adresse peut être celle de l'autre personne. Sans nom dans le fichier, c'est celle de l'entreprise.
+      if (missing.email_adresse && values.decideur_nom) {
+        delete missing.email_adresse;
+        warnings.push(`${label} : adresse e-mail non reprise, la fiche indique une autre personne à contacter.`);
+      }
     }
     Object.entries(TEXTES_REMPLACABLES).forEach(([field, name]) => {
       const before = input[`${field}_avant`];
