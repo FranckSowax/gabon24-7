@@ -20,6 +20,7 @@ interface Prospect {
   lien_signal: string | null
   date_signal: string | null
   contact_professionnel: string | null
+  email_adresse?: string | null // absente tant que la migration n'est pas passée
   lien_contact: string | null
   note_sur_10: number | null
   statut: string
@@ -49,7 +50,7 @@ type Draft = Record<EditableField, string>
 const FIELDS: EditableField[] = [
   'entreprise', 'secteur', 'ville', 'offre', 'signal', 'lien_signal', 'date_signal', 'contact_professionnel',
   'lien_contact', 'note_sur_10', 'statut', 'dernier_contact', 'prochaine_action', 'date_action', 'remarque',
-  'site_web', 'medias_vus', 'emplacement', 'email_objet', 'email_texte',
+  'site_web', 'medias_vus', 'emplacement', 'email_adresse', 'email_objet', 'email_texte',
   'decideur_nom', 'decideur_poste', 'decideur_linkedin', 'decideur_note',
   'courrier_destinataire', 'courrier_source', 'courrier_objet', 'courrier_texte',
 ]
@@ -75,6 +76,13 @@ const today = () => new Intl.DateTimeFormat('fr-CA', { timeZone: 'Africa/Librevi
 const formatDate = (value: string | null) => (value ? value.slice(0, 10).split('-').reverse().join('/') : '')
 const isDue = (p: Prospect) => !!p.date_action && p.date_action <= today() && !CLOSED.includes(p.statut)
 const emailOf = (contact: string | null) => contact?.match(/[^\s<>,;:()]+@[^\s<>,;:()]+\.[a-z]{2,}/i)?.[0] ?? null
+const EMAIL = /^[a-z0-9_%+-]+(?:\.[a-z0-9_%+-]+)*@(?:[a-z0-9-]+\.)+[a-z]{2,}$/i
+/** Destinataire : l'adresse de la fiche, sinon celle du contact. Une adresse mal saisie n'est jamais remplacée en silence. */
+const recipientOf = (p: Pick<Prospect, 'email_adresse' | 'contact_professionnel'>) => {
+  const typed = p.email_adresse?.trim()
+  if (typed) return EMAIL.test(typed) ? typed : null
+  return emailOf(p.contact_professionnel)
+}
 const toDraft = (p: Prospect | null): Draft => Object.fromEntries(
   FIELDS.map((field) => [field, p ? String(p[field] ?? '') : field === 'statut' ? 'à valider' : ''])
 ) as Draft
@@ -136,7 +144,7 @@ export default function ProspectionPage() {
     const query = search.trim().toLowerCase()
     return prospects
       .filter((p) => filter === 'tous' || (filter === 'à faire' ? isDue(p) : p.statut === filter))
-      .filter((p) => !query || [p.entreprise, p.secteur, p.ville, p.medias_vus, p.contact_professionnel, p.decideur_nom]
+      .filter((p) => !query || [p.entreprise, p.secteur, p.ville, p.medias_vus, p.contact_professionnel, p.email_adresse, p.decideur_nom]
         .some((value) => value?.toLowerCase().includes(query)))
       .sort((a, b) => Number(isDue(b)) - Number(isDue(a))
         || Number(CLOSED.includes(a.statut)) - Number(CLOSED.includes(b.statut))
@@ -257,6 +265,7 @@ export default function ProspectionPage() {
                   <span className="min-w-0 text-sm">
                     <span className="block truncate text-gray-800">{p.medias_vus ? `Vu sur ${p.medias_vus}` : p.signal || 'Origine non renseignée'}</span>
                     <span className="block truncate text-gray-600">{[p.decideur_nom, p.contact_professionnel].filter(Boolean).join(' · ') || 'Contact à trouver'}</span>
+                    {!recipientOf(p) && <span className="block font-medium text-amber-800">Sans adresse e-mail</span>}
                   </span>
                   <span className="min-w-0 text-sm">
                     <span className="block truncate text-gray-800">{p.prochaine_action || 'Aucune action prévue'}</span>
@@ -336,7 +345,7 @@ function ProspectPanel({ prospect, onClose, onSaved }: {
     }
   }
 
-  const address = emailOf(draft.contact_professionnel)
+  const address = recipientOf(draft)
   const canWrite = !!address && !!draft.email_texte && EMAIL_ALLOWED.includes(draft.statut)
   const mailto = canWrite
     ? `mailto:${encodeURIComponent(address).replace('%40', '@')}?subject=${encodeURIComponent(draft.email_objet)}&body=${encodeURIComponent(draft.email_texte.replace(/\r?\n/g, '\r\n'))}`
@@ -411,6 +420,14 @@ function ProspectPanel({ prospect, onClose, onSaved }: {
 
           <section className="space-y-4">
             <h3 className="font-bold text-gray-900">E-mail</h3>
+            <div>
+              {field('email_adresse', 'Adresse e-mail', { type: 'email', autoComplete: 'off' })}
+              {!draft.email_adresse.trim() && (
+                <p className="mt-1 text-sm text-gray-600">
+                  {address ? `Champ vide : le brouillon ira à ${address}, l’adresse notée dans le contact professionnel.` : 'Aucune adresse pour cette entreprise.'}
+                </p>
+              )}
+            </div>
             {field('contact_professionnel', 'Contact professionnel publié par l’entreprise')}
             {field('email_objet', 'Objet')}
             {area('email_texte', 'Texte exact', 9)}

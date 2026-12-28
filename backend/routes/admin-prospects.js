@@ -23,6 +23,14 @@ function fail(res, error) {
       error: 'La table de suivi n\'est pas encore créée dans la base.',
     });
   }
+  // Colonne inconnue : le code est en ligne avant la dernière migration.
+  if (['42703', 'PGRST204'].includes(error.code)) {
+    return res.status(503).json({
+      success: false,
+      code: 'PROSPECTS_COLUMN_MISSING',
+      error: 'Un champ de la fiche n\'est pas encore créé dans la base. Rien n\'a été enregistré.',
+    });
+  }
   if (error.code === '23505') {
     return res.status(409).json({ success: false, error: 'Cette entreprise est déjà dans la liste.' });
   }

@@ -118,6 +118,30 @@ describe('fiches', () => {
     expect(cleanProspect({ historique: [], id: 'x' }).values).toEqual({});
   });
 
+  it('enregistre une adresse e-mail et permet de l\'effacer', async () => {
+    const { body } = await call('post', '', { entreprise: 'Test', email_adresse: ' pub.gabon@exemple.test ' });
+    expect(body.prospect.email_adresse).toBe('pub.gabon@exemple.test');
+    const res = await call('put', `/${body.prospect.id}`, { email_adresse: '' });
+    expect(res.body.prospect.email_adresse).toBeNull();
+  });
+
+  it.each([
+    'exemple.test', 'a@exemple', 'a@b.test, c@d.test', 'a@b.test;c@d.test', 'Nom <a@b.test>',
+    'a@b.test\r\nBcc: c@d.test', 'a@b.test?bcc=c', 'a..b@exemple.test', `${'a'.repeat(250)}@b.test`,
+  ])('refuse l\'adresse e-mail %j', async (email_adresse) => {
+    const res = await call('post', '', { entreprise: 'Test', email_adresse });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toContain('Adresse e-mail non valide');
+    expect(mockDb.rows).toHaveLength(0);
+  });
+
+  it('dit clairement que la colonne n\'existe pas encore', async () => {
+    mockDb.error = { code: 'PGRST204', message: 'missing' };
+    const res = await call('post', '', { entreprise: 'Test', email_adresse: 'a@exemple.test' });
+    expect(res.status).toBe(503);
+    expect(res.body.code).toBe('PROSPECTS_COLUMN_MISSING');
+  });
+
   it('dit clairement que la table n\'existe pas encore', async () => {
     mockDb.error = { code: 'PGRST205', message: 'missing' };
     const res = await call('get');
@@ -154,6 +178,26 @@ describe('import', () => {
     }]);
     expect(planImport(csv, [{ ...vide, decideur_nom: 'Saisi à la main' }]).updates).toEqual([]);
     expect(cleanProspect({ decideur_linkedin: 'javascript:alert(1)' }).errors).toHaveLength(1);
+  });
+
+  it('complète l\'adresse e-mail sans remplacer celle de la fiche ni reprendre celle d\'une autre personne', () => {
+    const fiche = { id: '1', entreprise: 'A', entreprise_cle: 'a', statut: 'validé', decideur_nom: null, email_adresse: null };
+    const csv = 'entreprise;email_adresse\nA;pub@exemple.test\n';
+    const avecNom = 'entreprise;email_adresse;decideur_nom\nA;pub@exemple.test;Nom Exemple\n';
+    const ajout = [{ id: '1', email_adresse: 'pub@exemple.test' }];
+
+    expect(planImport(csv, [{ ...fiche }]).updates).toEqual(ajout);
+    expect(planImport(csv, [{ ...fiche, email_adresse: 'main@exemple.test' }]).updates).toEqual([]);
+    expect(planImport(csv, [{ ...fiche, decideur_nom: 'Saisi à la main' }]).updates).toEqual(ajout);
+    expect(planImport(avecNom, [{ ...fiche, decideur_nom: 'Nom Exemple' }]).updates).toEqual(ajout);
+
+    const autre = planImport(avecNom, [{ ...fiche, decideur_nom: 'Saisi à la main' }]);
+    expect(autre.updates).toEqual([]);
+    expect(autre.warnings).toEqual([expect.stringContaining('adresse e-mail non reprise')]);
+
+    const invalide = planImport('entreprise;ville;email_adresse\nA;Libreville;pas une adresse\n', [{ ...fiche }]);
+    expect(invalide.updates).toEqual([{ id: '1', ville: 'Libreville' }]);
+    expect(invalide.warnings).toHaveLength(1);
   });
 
   it('réimporter le même fichier ne change rien', async () => {
