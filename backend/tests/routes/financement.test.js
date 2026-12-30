@@ -38,7 +38,7 @@ function mockFrom(table) {
     return { data: single ? out[0] || null : out, error: null, count: out.length };
   };
   const q = {
-    select: () => q, insert: (p) => { op = 'insert'; payload = p; return q; }, update: (p) => { op = 'update'; payload = p; return q; }, delete: () => { op = 'delete'; return q; },
+    select: () => q, insert: (p) => { op = 'insert'; payload = p; return q; }, upsert: (p) => { rows.splice(0, rows.length, ...rows.filter((x) => x.project_id !== p.project_id)); op = 'insert'; payload = p; return q; }, update: (p) => { op = 'update'; payload = p; return q; }, delete: () => { op = 'delete'; return q; },
     eq: (k, v) => { filters.push((r) => r[k] === v); return q; }, neq: (k, v) => { filters.push((r) => r[k] !== v); return q; },
     in: (k, v) => { filters.push((r) => v.includes(r[k])); return q; }, gt: (k, v) => { filters.push((r) => r[k] > v); return q; },
     not: () => q, or: () => q, order: (_k, o) => { desc = o?.ascending === false; return q; }, limit: (n) => { max = n; return q; },
@@ -153,8 +153,8 @@ test('le financeur voit le dossier sans identité, RIB, ni coordonnées', async 
   const r = await get(`/financeur/${token}`);
   expect(r.status).toBe(200);
   expect(r.headers['cache-control']).toContain('no-store');
-  expect(r.body.dossier).toMatchObject({ titre: 'Boulangerie', montant: 5000000, financeur: 'Banque A' });
-  expect(r.body.dossier.pieces.map((p) => p.label).sort()).toEqual(['Business plan', 'RCCM']);
+  expect(r.body.dossier).toMatchObject({ titre: 'Boulangerie', financement: 4000000, financeur: 'Banque A' });
+  expect(r.body.dossier.pieces.filter((p) => p.files.length).map((p) => p.label).sort()).toEqual(['Business plan', 'RCCM']);
   expect(JSON.stringify(r.body)).not.toMatch(/cni|rib\.|x@y\.z|confidentiel/);
   const pdf = await get(`/financeur/${token}/dossier.pdf`);
   expect(pdf.headers['content-type']).toBe('application/pdf');
@@ -206,6 +206,9 @@ test('présentation fermée par défaut : ni dépôt, ni lien ; simulation et re
       await get(`/financeur/${token}`),
       await get(`/financeur/${token}/dossier.pdf`),
       await request(app).post(`/api/financement/financeur/${token}/reponse`).send({ answer: 'interested' }),
+      await get(`/projects/${PROJET}/partners`, PORTEUR),
+      await get(`/projects/${PROJET}/partners/${BANQUE}/apercu.pdf`, PORTEUR),
+      await envoyer(sub.id, [BANQUE]),
     ]) {
       expect(r.status).toBe(403);
       expect(r.body.code).toBe('referrals_closed');
@@ -215,6 +218,118 @@ test('présentation fermée par défaut : ni dépôt, ni lien ; simulation et re
   } finally {
     process.env.FINANCING_REFERRALS_OPEN = 'true';
   }
+});
+
+// ---------- Dossier au format de chaque financeur ----------
+const MICRO = '77777777-7777-4777-8777-777777777777';
+const FORMAT = {
+  sections: [
+    { title: 'Le demandeur', fields: [{ key: 'nom_porteur', required: true }, { key: 'x_activite_actuelle', label: 'Activité actuelle', required: true, personal: false }] },
+    { title: 'La demande', fields: [{ key: 'credit', required: true }, { key: 'garanties' }] },
+  ],
+  documents: [{ key: 'cni', required: true }, { key: 'x_fiche_groupe', label: 'Fiche du groupe', required: true }],
+  min_apport_pct: 10,
+};
+const ajouterMicro = (extra = {}) => mockDb.financing_partners.push({
+  id: MICRO, name: 'Micro B', type: 'microfinance', status: 'active', email: 'micro@b.test', notes: 'secret', min_amount: null, max_amount: 4500000, sectors: [], dossier_format: FORMAT, ...extra,
+});
+const envoyer = (id, ids, extra = {}) => post(`/my-submissions/${id}/send`, PORTEUR, { partner_ids: ids, consent: true, ...extra });
+const completer = async () => {
+  await as(request(app).put(`/api/financement/projects/${PROJET}/answers`), PORTEUR).send({ answers: { nom_porteur: 'Awa Test', x_activite_actuelle: 'Vente de pain' } });
+  mockDb.due_diligence_documents.push({ id: 'g', user_id: PORTEUR, project_id: PROJET, doc_type: 'x_fiche_groupe', file_name: 'groupe', file_url: `${PORTEUR}/g.pdf`, verification_status: 'pending' });
+};
+const avecEmail = async (fn, ok = true) => {
+  process.env.RESEND_API_KEY = 'test';
+  const mails = [];
+  const spy = jest.spyOn(global, 'fetch').mockImplementation(async (_u, o) => { mails.push(JSON.parse(o.body)); return { ok, status: ok ? 200 : 500, json: async () => ({ id: 'm' }) }; });
+  try { await fn(mails); } finally { delete process.env.RESEND_API_KEY; spy.mockRestore(); }
+};
+
+test('le porteur voit ce qui manque pour chaque financeur, sans ses contacts ni les notes', async () => {
+  ajouterMicro();
+  await simulate();
+  expect((await get(`/projects/${PROJET}/partners`, AUTRE)).status).toBe(404);
+  const { partners } = (await get(`/projects/${PROJET}/partners`, PORTEUR)).body;
+  const micro = partners.find((p) => p.id === MICRO);
+  expect(micro).toMatchObject({ compatible: true, ready: false });
+  expect(micro.missing_fields.map((f) => f.label)).toEqual(['Nom et prénom du porteur', 'Activité actuelle']);
+  expect(micro.missing_documents.map((d) => d.label)).toEqual(['Fiche du groupe']);
+  expect(JSON.stringify(partners)).not.toMatch(/secret|micro@b|confidentiel/);
+  await completer();
+  expect((await get(`/projects/${PROJET}/partners`, PORTEUR)).body.partners.find((p) => p.id === MICRO).ready).toBe(true);
+  expect((await get(`/projects/${PROJET}/partners/${MICRO}/apercu.pdf`, PORTEUR)).headers['content-type']).toBe('application/pdf');
+});
+
+test('envoi : seulement les dossiers complets, un lien par financeur, chacun à son format', async () => {
+  ajouterMicro();
+  mockDb.saved_projects[0].proposition_description = 'Une boulangerie de quartier';
+  const sub = await deposer();
+  await avecEmail(async (mails) => {
+    expect((await envoyer(sub.id, [BANQUE, MICRO])).body).toMatchObject({ sent: ['Banque A'], skipped: [{ name: 'Micro B' }] });
+    await completer();
+    expect((await envoyer(sub.id, [BANQUE, MICRO])).body).toMatchObject({ sent: ['Micro B'], skipped: [{ name: 'Banque A', reason: 'Déjà envoyé' }] });
+    expect(mails.map((m) => m.to)).toEqual([['secret@banque'], ['micro@b.test']]);
+    const [banque, micro] = await Promise.all(mails.map(async (m) => (await get(`/financeur/${m.text.match(/financeur\/([\w-]{43})/)[1]}`)).body.dossier));
+    expect(banque.rubriques[0].titre).toBe('Le projet');
+    expect(micro.rubriques.map((x) => x.titre)).toEqual(['Le demandeur', 'La demande']);
+    // Identité non partagée : ni le nom, ni la pièce.
+    expect(JSON.stringify(micro)).not.toMatch(/Awa Test|cni\.pdf|g\.pdf/);
+    expect(micro.rubriques[0].champs).toEqual([
+      { label: 'Nom et prénom du porteur', value: null, on_request: true }, { label: 'Activité actuelle', value: 'Vente de pain', on_request: false },
+    ]);
+  });
+});
+
+test('identité montrée avec l\'accord séparé ; format figé à l\'envoi', async () => {
+  ajouterMicro();
+  const sub = await deposer();
+  await completer();
+  await avecEmail(async (mails) => {
+    await envoyer(sub.id, [MICRO], { share_identity: true });
+    mockDb.financing_partners.find((p) => p.id === MICRO).dossier_format = {};
+    const d = (await get(`/financeur/${mails[0].text.match(/financeur\/([\w-]{43})/)[1]}`)).body.dossier;
+    expect(d.rubriques[0].champs[0].value).toBe('Awa Test');
+    expect(d.pieces.find((p) => p.label === 'Pièce d\'identité').files).toHaveLength(1);
+  });
+});
+
+test('envoi refusé : sans accord, dossier d\'un autre, montant ou apport hors critères ; e-mail en panne réessayable', async () => {
+  ajouterMicro({ max_amount: 1000000 });
+  mockDb.financing_partners[0].dossier_format = { min_apport_pct: 50, documents: [], sections: [] };
+  const sub = await deposer();
+  expect((await post(`/my-submissions/${sub.id}/send`, PORTEUR, { partner_ids: [BANQUE] })).status).toBe(400);
+  expect((await post(`/my-submissions/${sub.id}/send`, AUTRE, { partner_ids: [BANQUE], consent: true })).status).toBe(404);
+  await avecEmail(async (mails) => {
+    expect((await envoyer(sub.id, [BANQUE, MICRO, PAUSE])).body.skipped.map((s) => s.reason)).toEqual(['Apport de 50 % au moins', 'Montant hors de sa fourchette']);
+    expect(mails).toHaveLength(0);
+  });
+  mockDb.financing_partners[0].dossier_format = {};
+  mockDb.saved_projects[0].proposition_description = 'Une boulangerie';
+  await avecEmail(async () => { expect((await envoyer(sub.id, [BANQUE])).body.sent).toEqual([]); }, false);
+  expect(mockDb.financing_referrals).toHaveLength(0);
+  // Sans service d'e-mail, rien ne part : l'équipe est prévenue.
+  expect((await envoyer(sub.id, [BANQUE])).body.by_hand).toEqual(['Banque A']);
+  expect(mockDb.financing_referrals).toHaveLength(0);
+});
+
+test('format saisi : contrôlé ; exemple PDF ; import sans activer ni écraser le statut', async () => {
+  const patch = (dossier_format) => as(request(app).patch(`/api/financement/admin/partners/${BANQUE}`), ADMIN).send({ dossier_format });
+  expect((await patch(FORMAT)).status).toBe(200);
+  expect((await patch({ sections: [{ title: 'A', fields: [{ key: 'inconnu' }] }] })).status).toBe(400);
+  expect((await patch({ documents: [{ key: 'cni' }, { key: 'cni' }] })).status).toBe(400);
+  expect((await patch({ documents: [{ key: 'constructor' }] })).status).toBe(400);
+  expect((await post('/admin/dossier-format/exemple', ADMIN, { name: 'Test', dossier_format: FORMAT })).headers['content-type']).toBe('application/pdf');
+  const r = await post('/admin/partners/import', ADMIN, { partners: [{ name: 'banque a', type: 'banque', dossier_format: {} }, { name: 'Nouvelle', type: 'fonds', status: 'active' }] });
+  expect(r.body).toMatchObject({ created: 1, updated: 1 });
+  expect(mockDb.financing_partners.find((p) => p.id === BANQUE).status).toBe('active');
+  expect(mockDb.financing_partners.find((p) => p.name === 'Nouvelle').status).toBe('prospect');
+});
+
+test('nom du projet en tête du dossier, même si le financeur ne le demande pas', () => {
+  const { fillFormat } = require('../../services/financing-format');
+  const format = { sections: [{ title: 'Le besoin', fields: [{ key: 'credit', required: true }] }] };
+  expect(fillFormat(format, { project: { proposition_titre: 'Atelier' } }).title).toBe('Atelier');
+  expect(fillFormat(format, { project: { title: 'Ferme' }, answers: { titre: 'Ferme avicole' } }).title).toBe('Ferme avicole');
 });
 
 test('dossier sans actions : reprend les étapes du plan d\'action, garde celles du projet sinon', async () => {

@@ -17,7 +17,7 @@ const { referralsOpen, requireReferralsOpen } = require('../services/financing-r
 const supabase = supabaseService.supabase;
 
 // Texte accepté par le porteur : à changer de version si le texte affiché change.
-const CONSENT_VERSION = '2026-12';
+const CONSENT_VERSION = '2027-01';
 
 /** Annonce au porteur l'avancement de son dossier. */
 async function notifyApplicantOfDecision({ submission, status }) {
@@ -82,13 +82,14 @@ const appointmentSchema = z.object({
   user_phone: z.string().max(40).optional().nullable(),
 }).passthrough();
 
+const docType = z.string().regex(/^[a-z0-9_]{2,40}$/, 'Type de pièce invalide');
 const signUploadSchema = z.object({
-  doc_type: z.string().min(1, 'doc_type requis').max(100),
+  doc_type: docType,
   file_name: z.string().min(1, 'file_name requis').max(255),
 }).passthrough();
 
 const dueDiligenceSchema = z.object({
-  doc_type: z.string().min(1, 'doc_type requis').max(100),
+  doc_type: docType,
   file_url: z.string().max(2000).optional().nullable(),
   file_name: z.string().max(255).optional().nullable(),
   file_size: z.coerce.number().int().nonnegative().optional().nullable(),
@@ -1726,4 +1727,4 @@ router.patch('/admin/commissions/:id', requireAdmin, async (req, res) => {
   }
 });
 
-module.exports = Object.assign(router, { projectProfile, scoreProject, withActionPlan, commissionRate });
+module.exports = Object.assign(router, { projectProfile, scoreProject, withActionPlan, loadOwnProject, latestSimulation, commissionRate });

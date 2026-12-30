@@ -2,12 +2,13 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
-import { ArrowLeft, CheckCircle2, Download, FileText, Loader2, RefreshCw, Send } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, Download, FileText, Loader2, RefreshCw } from 'lucide-react'
 import Sidebar from '@/components/layout/Sidebar'
 import Header from '@/components/layout/Header'
 import FinanceBackdrop from '@/components/financement/FinanceBackdrop'
 import FinanceScoreBadge from '@/components/financement/FinanceScoreBadge'
 import FinanceMentorChat from '@/components/financement/FinanceMentorChat'
+import PartnerSendPanel from '@/components/financement/PartnerSendPanel'
 import FinanceSimulator from '@/components/financement/FinanceSimulator'
 import { API, financeApi, formatFcfa, REFERRAL_STATUS, REFERRALS_OPEN, type ReferralStatus } from '@/lib/financement'
 
@@ -50,7 +51,6 @@ export default function DossierFinancementPage() {
   const [error, setError] = useState<string | null>(null)
   const [pdfUrl, setPdfUrl] = useState<string | null>(null)
   const [pdfLoading, setPdfLoading] = useState(false)
-  const [consent, setConsent] = useState(false)
   const [busy, setBusy] = useState(false)
 
   const load = useCallback(async () => {
@@ -106,10 +106,11 @@ export default function DossierFinancementPage() {
     }
   }
 
-  const submit = () => act(async () => {
-    await financeApi('/submit-full', { method: 'POST', body: { project_id: projectId, consent } })
-    setConsent(false)
-  })
+  // Confier le dossier crée sa fiche de suivi ; un second envoi réutilise la même.
+  const entrust = async () => {
+    const r = await financeApi('/submit-full', { method: 'POST', body: { project_id: projectId, consent: true } })
+    return r.submission.id as string
+  }
   const withdraw = () => {
     if (!submission || !confirm('Retirer votre accord ? Les financeurs ne pourront plus ouvrir votre dossier.')) return
     act(() => financeApi(`/my-submissions/${submission.id}/withdraw`, { method: 'POST' }))
@@ -246,35 +247,16 @@ export default function DossierFinancementPage() {
                 </section>
               )}
 
-              {REFERRALS_OPEN && !entrusted && loaded && (
-                <section className="bg-white border-2 border-[#8a9576] rounded-2xl p-5 h-fit lg:sticky lg:top-24">
-                  <h2 className="font-bold mb-3">3. Confier mon dossier</h2>
-                  <ul className="space-y-2 text-sm mb-4">
-                    <Check ok={!!simulation} label="Simulation enregistrée (obligatoire)" />
-                    <Check ok={(score?.score || 0) >= 70} label="Score Financement de 70 ou plus (conseillé)" />
-                  </ul>
-                  <button onClick={() => router.push(`/business/preparer-dossier?projectId=${projectId}`)} className="text-sm text-[#4d553e] underline mb-4">
-                    Ajouter mes pièces justificatives
-                  </button>
-                  <label className="grid grid-cols-[auto_1fr] items-start gap-2 text-sm text-slate-700">
-                    <input type="checkbox" className="mt-1 h-4 w-4 shrink-0" checked={consent} onChange={e => setConsent(e.target.checked)} />
-                    <span>
-                      J&apos;autorise Gabon Insight à présenter ce dossier (projet, chiffres, business plan, plan d&apos;action,
-                      devis et RCCM) aux financeurs de son portefeuille. Ma pièce d&apos;identité et mon RIB
-                      ne sont pas dans le lien envoyé. Je peux retirer mon accord à tout moment.
-                    </span>
-                  </label>
-                  <button
-                    onClick={submit}
-                    disabled={!consent || !simulation || busy}
-                    className="mt-4 w-full inline-flex items-center justify-center gap-2 py-3 rounded-xl font-bold text-white bg-[#697357] hover:bg-[#4d553e] disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />} Confier mon dossier
-                  </button>
-                  <p className="text-xs text-slate-500 mt-3">
-                    Le financeur décide seul de son accord et de ses conditions. Gabon Insight ne garantit pas un financement.
-                  </p>
-                </section>
+              {REFERRALS_OPEN && loaded && submission?.status !== 'accepted' && (
+                <PartnerSendPanel
+                  key={simulation ? `${simulation.montant_demande}-${simulation.apport_pct}-${simulation.duree_mois}` : 'sans-simulation'}
+                  projectId={projectId}
+                  hasSimulation={!!simulation}
+                  submissionId={entrusted ? submission!.id : null}
+                  sentTo={(entrusted && submission?.financeurs?.map(f => f.nom)) || []}
+                  entrust={entrust}
+                  onDone={load}
+                />
               )}
             </div>
           </main>

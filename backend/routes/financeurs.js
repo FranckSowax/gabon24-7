@@ -2,27 +2,25 @@
  * Portefeuille de financeurs et présentation des dossiers.
  *  - /api/financement/admin/partners…    : portefeuille (admin)
  *  - /api/financement/admin/…/referrals  : à qui un dossier est présenté (admin)
- *  - /api/financement/financeur/:token   : page privée d'UN dossier pour UN financeur
+ *  - /api/financement/projects/:id/…     : le porteur voit ce que chaque financeur demande et y envoie son dossier
+ *  - /api/financement/financeur/:token   : page privée d'UN dossier pour UN financeur, à son format
  */
 const crypto = require('crypto');
 const express = require('express');
 const { z } = require('zod');
 const { supabase } = require('../supabase-config');
-const { requireAdmin } = require('../middleware/auth');
+const { requireAuth, requireAdmin } = require('../middleware/auth');
 const { validateBody } = require('../middleware/validation');
-const { generateFinanceDossier } = require('../services/financePdfService');
+const { generatePartnerDossier } = require('../services/financePdfService');
 const { SITE, escapeHtml, sendMail, notifyAdmins, notifyApplicant } = require('../services/financing-notify.service');
 const { requireReferralsOpen } = require('../services/financing-referrals');
-const { projectProfile, scoreProject, withActionPlan } = require('./financement');
+const mailer = require('../services/mailer');
+const { formatSchema, fillFormat, mismatch, creditOf, catalogue } = require('../services/financing-format');
+const { projectProfile, withActionPlan, loadOwnProject, latestSimulation } = require('./financement');
 
 const router = express.Router();
 
 const LINK_DAYS = 30;
-// Pièce d'identité et RIB ne passent jamais par le lien : remis sur demande.
-const SHARED_DOCS = {
-  business_plan: 'Business plan', plan_action: 'Plan d\'action', illustration: 'Infographie',
-  devis: 'Devis', rccm: 'RCCM',
-};
 const TITLE = (p) => p?.proposition_titre || p?.article_title || 'Projet';
 const hash = (token) => crypto.createHash('sha256').update(String(token)).digest('hex');
 const newLink = () => {
@@ -53,6 +51,7 @@ const partnerFields = {
   notes: text(5000),
   status: z.enum(['prospect', 'active', 'paused']).optional(),
   show_publicly: z.boolean().optional(),
+  dossier_format: formatSchema.optional(),
 };
 const partnerSchema = z.object(partnerFields);
 const partnerUpdateSchema = z.object(partnerFields).partial();
@@ -64,6 +63,17 @@ const referralSchema = z.object({
 const referralUpdateSchema = z.object({
   status: z.enum(['sent', 'info_requested', 'interested', 'accepted', 'declined']).optional(),
   notes: text(5000),
+});
+const OPEN_STATUSES = ['submitted', 'in_review'];
+const importSchema = z.object({ partners: z.array(partnerSchema.omit({ status: true, show_publicly: true })).min(1).max(100) });
+const exampleSchema = z.object({ name: text(200), dossier_format: formatSchema });
+const projectAnswersSchema = z.object({
+  answers: z.record(z.string().regex(/^[a-z0-9_]{2,40}$/), z.string().trim().max(5000)),
+});
+const sendSchema = z.object({
+  partner_ids: z.array(z.string().uuid()).min(1, 'Choisissez au moins un financeur').max(30),
+  consent: z.literal(true, { message: 'Votre accord est nécessaire pour envoyer le dossier.' }),
+  share_identity: z.boolean().optional(),
 });
 const answerSchema = z.object({
   answer: z.enum(['interested', 'info_requested', 'declined']),
@@ -117,6 +127,44 @@ router.patch('/admin/partners/:id', requireAdmin, validateBody(partnerUpdateSche
   } catch (e) { fail(res, 'modification financeur', e); }
 });
 
+router.get('/admin/dossier-format/catalogue', requireAdmin, (_req, res) => res.json({ success: true, ...catalogue() }));
+
+// Un exemple fictif au format saisi, pour le relire ou le montrer au financeur.
+router.post('/admin/dossier-format/exemple', requireAdmin, validateBody(exampleSchema), async (req, res) => {
+  try {
+    const { EXAMPLE } = require('../services/financing-example');
+    sendPdf(res, await generatePartnerDossier({
+      partnerName: req.body.name || 'le financeur', reference: 'EXEMPLE', example: true, shareIdentity: true,
+      dossier: fillFormat(req.body.dossier_format, EXAMPLE),
+    }), 'exemple-dossier.pdf');
+  } catch (e) { fail(res, 'exemple de dossier', e); }
+});
+
+// Fichier de fiches : une fiche connue (même nom) est mise à jour, une nouvelle arrive « À contacter ».
+router.post('/admin/partners/import', requireAdmin, validateBody(importSchema), async (req, res) => {
+  try {
+    const bad = req.body.partners.find(badRange);
+    if (bad) return res.status(400).json({ success: false, error: `${bad.name} : le montant minimum dépasse le maximum.` });
+    const { data: known, error } = await supabase.from('financing_partners').select('id, name');
+    if (error) throw error;
+    const ids = new Map((known || []).map((p) => [p.name.trim().toLowerCase(), p.id]));
+    const result = { created: 0, updated: 0 };
+    for (const p of req.body.partners) {
+      const row = emptyToNull(p);
+      const key = p.name.toLowerCase();
+      const id = ids.get(key);
+      const q = id
+        ? supabase.from('financing_partners').update({ ...row, updated_at: new Date().toISOString() }).eq('id', id)
+        : supabase.from('financing_partners').insert({ ...row, status: 'prospect' });
+      const { data, error: err } = await q.select('id').single();
+      if (err) throw err;
+      ids.set(key, data.id);
+      result[id ? 'updated' : 'created'] += 1;
+    }
+    res.json({ success: true, ...result });
+  } catch (e) { fail(res, 'import financeurs', e, 'L\'import s\'est arrêté avant la fin. Relancez-le : les fiches déjà reçues seront seulement mises à jour.'); }
+});
+
 router.delete('/admin/partners/:id', requireAdmin, async (req, res) => {
   try {
     const { error } = await supabase.from('financing_partners').delete().eq('id', req.params.id);
@@ -136,28 +184,47 @@ const loadSubmission = async (id) => {
   return data;
 };
 
+/** Tout ce qui sert à remplir un dossier : projet, chiffres, réponses du porteur, pièces. */
+const loadMaterial = async (project, simulation, userId) => {
+  const [answers, docs, profile] = await Promise.all([
+    supabase.from('financing_answers').select('answers').eq('project_id', project.id).eq('user_id', userId).maybeSingle(),
+    supabase.from('due_diligence_documents').select('doc_type, file_name, file_url, verification_status')
+      .eq('user_id', userId).eq('project_id', project.id).order('created_at', { ascending: false }),
+    withActionPlan(projectProfile(project)),
+  ]);
+  if (answers.error || docs.error) throw answers.error || docs.error;
+  return { project: profile, simulation, answers: answers.data?.answers || {}, docs: docs.data || [] };
+};
+const sendPdf = (res, pdf, name) => {
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `inline; filename="${name}"`);
+  res.send(pdf);
+};
+const referenceOf = (sub) => sub.reference || sub.id.slice(0, 8).toUpperCase();
+const brief = (items) => items.map(({ key, label, help, personal, long }) => ({ key, label, help, personal, long }));
+
 router.get('/admin/submissions/:id/referrals', requireAdmin, async (req, res) => {
   try {
     const sub = await loadSubmission(req.params.id);
     if (!sub) return res.status(404).json({ success: false, error: 'Dossier introuvable' });
     const [refs, partners] = await Promise.all([
       supabase.from('financing_referrals').select('*, financing_partners(name, type, email)').eq('submission_id', sub.id).order('created_at'),
-      supabase.from('financing_partners').select('id, name, type, email, min_amount, max_amount, sectors').eq('status', 'active').order('name'),
+      supabase.from('financing_partners').select('id, name, type, email, min_amount, max_amount, sectors, dossier_format').eq('status', 'active').order('name'),
     ]);
     if (refs.error || partners.error) throw refs.error || partners.error;
 
-    const montant = Number(sub.montant_demande) || null;
-    const secteur = (sub.saved_projects?.secteur_selectionne || '').toLowerCase();
-    const suggestions = (partners.data || []).map((p) => {
-      const okAmount = !montant || ((p.min_amount == null || montant >= p.min_amount) && (p.max_amount == null || montant <= p.max_amount));
-      const okSector = !p.sectors?.length || (!!secteur && p.sectors.some((s) => secteur.includes(s.toLowerCase()) || s.toLowerCase().includes(secteur)));
-      return { ...p, compatible: okAmount && okSector, raison: !okAmount ? 'Montant hors de sa fourchette' : !okSector ? 'Secteur non couvert' : null };
+    const project = sub.saved_projects;
+    const material = project && await loadMaterial(project, sub.financing_simulations, sub.user_id);
+    const suggestions = (partners.data || []).map(({ dossier_format, ...p }) => {
+      const raison = mismatch({ ...p, dossier_format }, { project, simulation: sub.financing_simulations, submission: sub });
+      const d = material && fillFormat(dossier_format, material);
+      return { ...p, compatible: !raison, raison, manque: d ? [...d.missing_fields, ...d.missing_documents].map((i) => i.label) : [] };
     }).sort((a, b) => b.compatible - a.compatible);
 
     res.json({
       success: true,
       consent: !!sub.consent_at,
-      mail_ready: !!process.env.SENDGRID_API_KEY,
+      mail_ready: mailer.isConfigured(),
       referrals: (refs.data || []).map(({ token_hash, ...r }) => ({
         ...r, link_active: !!token_hash && new Date(r.token_expires_at) > new Date(),
       })),
@@ -167,13 +234,39 @@ router.get('/admin/submissions/:id/referrals', requireAdmin, async (req, res) =>
 });
 
 const mailPartner = ({ partner, project, submission, url, message }) => {
-  const intro = message || 'Nous vous présentons un dossier de financement préparé avec Gabon Insight.';
-  const montant = `${new Intl.NumberFormat('fr-FR').format(submission.montant_demande || 0)} FCFA`;
+  const intro = message || 'Nous vous présentons un dossier de financement préparé avec Gabon Insight, selon les éléments que vous demandez.';
+  const montant = `${new Intl.NumberFormat('fr-FR').format(creditOf(submission.financing_simulations, submission) || 0)} FCFA`;
   return sendMail({
     to: partner.email,
     subject: `Dossier de financement — ${TITLE(project)}`,
-    text: `${partner.contact_name ? `Bonjour ${partner.contact_name},` : 'Bonjour,'}\n\n${intro}\n\nProjet : ${TITLE(project)}\nSecteur : ${project?.secteur_selectionne || 'non précisé'}\nMontant recherché : ${montant}\n\nConsulter le dossier et répondre (lien personnel, valable ${LINK_DAYS} jours) :\n${url}\n\nL'équipe Gabon Insight`,
-    html: `<div style="font-family:sans-serif;max-width:600px;color:#1e293b"><p>${partner.contact_name ? `Bonjour ${escapeHtml(partner.contact_name)},` : 'Bonjour,'}</p><p>${escapeHtml(intro).replace(/\n/g, '<br>')}</p><p><b>${escapeHtml(TITLE(project))}</b><br>Secteur : ${escapeHtml(project?.secteur_selectionne || 'non précisé')}<br>Montant recherché : ${montant}</p><p><a href="${url}" style="background:#697357;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none">Consulter le dossier</a></p><p style="font-size:12px;color:#64748b">Lien personnel et confidentiel, valable ${LINK_DAYS} jours.</p><p>L'équipe Gabon Insight</p></div>`,
+    text: `${partner.contact_name ? `Bonjour ${partner.contact_name},` : 'Bonjour,'}\n\n${intro}\n\nProjet : ${TITLE(project)}\nSecteur : ${project?.secteur_selectionne || 'non précisé'}\nFinancement demandé : ${montant}\n\nConsulter le dossier et répondre (lien personnel, valable ${LINK_DAYS} jours) :\n${url}\n\nL'équipe Gabon Insight`,
+    html: `<div style="font-family:sans-serif;max-width:600px;color:#1e293b"><p>${partner.contact_name ? `Bonjour ${escapeHtml(partner.contact_name)},` : 'Bonjour,'}</p><p>${escapeHtml(intro).replace(/\n/g, '<br>')}</p><p><b>${escapeHtml(TITLE(project))}</b><br>Secteur : ${escapeHtml(project?.secteur_selectionne || 'non précisé')}<br>Financement demandé : ${montant}</p><p><a href="${url}" style="background:#697357;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none">Consulter le dossier</a></p><p style="font-size:12px;color:#64748b">Lien personnel et confidentiel, valable ${LINK_DAYS} jours.</p><p>L'équipe Gabon Insight</p></div>`,
+  });
+};
+
+/** Crée le lien privé d'un financeur, au format qu'il demande aujourd'hui, et l'envoie si demandé. */
+const present = async ({ submission, partner, userId, shareIdentity = false, sendEmail, message }) => {
+  const link = newLink();
+  const { data: referral, error } = await supabase.from('financing_referrals')
+    .insert({
+      submission_id: submission.id, partner_id: partner.id, status: 'sent', sent_at: new Date().toISOString(), created_by: userId,
+      dossier_format: partner.dossier_format || {}, share_identity: shareIdentity, ...link.row,
+    }).select().single();
+  if (error?.code === '23505') return { duplicate: true };
+  if (error) throw error;
+  const emailed = !!sendEmail && await mailPartner({ partner, project: submission.saved_projects, submission, url: link.url, message });
+  return { referral, url: link.url, emailed };
+};
+
+/** Première présentation : le dossier passe « en examen » et le porteur l'apprend. */
+const markInReview = async (submission, names) => {
+  if (submission.status !== 'submitted') return;
+  const { error } = await supabase.from('financing_submissions')
+    .update({ status: 'in_review', updated_at: new Date().toISOString() }).eq('id', submission.id).eq('status', 'submitted');
+  if (error) console.error('⚠️ passage en examen:', error.message);
+  await notifyApplicant({
+    submission, title: names.length > 1 ? 'Votre dossier est présenté à des financeurs' : 'Votre dossier est présenté à un financeur',
+    message: `Gabon Insight a présenté votre dossier à ${names.join(', ')}. Nous vous préviendrons de chaque réponse.`,
   });
 };
 
@@ -192,27 +285,11 @@ router.post('/admin/submissions/:id/referrals', requireAdmin, requireReferralsOp
     }
     if (partner.status !== 'active') return res.status(409).json({ success: false, error: 'Ce financeur n\'est pas actif.' });
 
-    const link = newLink();
-    const { data: referral, error } = await supabase.from('financing_referrals')
-      .insert({ submission_id: submission.id, partner_id, status: 'sent', sent_at: new Date().toISOString(), created_by: req.user.id, ...link.row })
-      .select().single();
-    if (error?.code === '23505') return res.status(409).json({ success: false, error: 'Ce dossier a déjà été présenté à ce financeur.' });
-    if (error) throw error;
-
-    const emailed = send_email && await mailPartner({ partner, project: submission.saved_projects, submission, url: link.url, message });
-
-    // Première présentation : le dossier passe « en examen » et le porteur l'apprend.
-    if (submission.status === 'submitted') {
-      const { error: upErr } = await supabase.from('financing_submissions')
-        .update({ status: 'in_review', updated_at: new Date().toISOString() }).eq('id', submission.id).eq('status', 'submitted');
-      if (upErr) console.error('⚠️ passage en examen:', upErr.message);
-      await notifyApplicant({
-        submission, title: 'Votre dossier est présenté à un financeur',
-        message: `Gabon Insight a présenté votre dossier à ${partner.name}. Nous vous préviendrons de sa réponse.`,
-      });
-    }
+    const { referral, url, emailed, duplicate } = await present({ submission, partner, userId: req.user.id, sendEmail: send_email, message });
+    if (duplicate) return res.status(409).json({ success: false, error: 'Ce dossier a déjà été présenté à ce financeur.' });
+    await markInReview(submission, [partner.name]);
     const { token_hash, ...safe } = referral;
-    res.json({ success: true, referral: safe, url: link.url, emailed });
+    res.json({ success: true, referral: safe, url, emailed });
   } catch (e) { fail(res, 'présentation dossier', e); }
 });
 
@@ -245,7 +322,116 @@ router.patch('/admin/referrals/:id', requireAdmin, validateBody(referralUpdateSc
   } catch (e) { fail(res, 'suivi financeur', e); }
 });
 
+// ---------- Côté porteur : ce que chacun demande, puis l'envoi ----------
+async function ownProject(req, res, next) {
+  try {
+    const project = z.string().uuid().safeParse(req.params.projectId).success && await loadOwnProject(req.params.projectId, req.user.id);
+    if (!project) return res.status(404).json({ success: false, error: 'Projet introuvable' });
+    req.project = project;
+    next();
+  } catch (e) { fail(res, 'projet du porteur', e); }
+}
+
+router.get('/projects/:projectId/partners', requireAuth, requireReferralsOpen, ownProject, async (req, res) => {
+  try {
+    const simulation = await latestSimulation(req.project.id, req.user.id);
+    const [material, partners] = await Promise.all([
+      loadMaterial(req.project, simulation, req.user.id),
+      supabase.from('financing_partners').select('*').eq('status', 'active').order('name'),
+    ]);
+    if (partners.error) throw partners.error;
+    res.json({
+      success: true,
+      answers: material.answers,
+      // Ni contact, ni conditions, ni notes internes : le porteur voit seulement ce qu'on lui demande.
+      partners: (partners.data || []).map((p) => {
+        const reason = mismatch(p, { project: req.project, simulation });
+        const d = fillFormat(p.dossier_format, material);
+        return {
+          id: p.id, name: p.name, type: p.type, compatible: !reason, reason,
+          missing_fields: brief(d.missing_fields), missing_documents: brief(d.missing_documents),
+          has_personal: d.has_personal, ready: !!simulation && !d.missing_fields.length && !d.missing_documents.length,
+        };
+      }).sort((a, b) => b.compatible - a.compatible),
+    });
+  } catch (e) { fail(res, 'financeurs du projet', e); }
+});
+
+router.put('/projects/:projectId/answers', requireAuth, requireReferralsOpen, validateBody(projectAnswersSchema), ownProject, async (req, res) => {
+  try {
+    const { data: old, error: readErr } = await supabase.from('financing_answers').select('answers')
+      .eq('project_id', req.project.id).eq('user_id', req.user.id).maybeSingle();
+    if (readErr) throw readErr;
+    const answers = Object.fromEntries(Object.entries({ ...old?.answers, ...req.body.answers }).filter(([, v]) => v));
+    if (Object.keys(answers).length > 200) return res.status(400).json({ success: false, error: 'Trop de réponses enregistrées.' });
+    const { error } = await supabase.from('financing_answers')
+      .upsert({ project_id: req.project.id, user_id: req.user.id, answers, updated_at: new Date().toISOString() }, { onConflict: 'project_id' });
+    if (error) throw error;
+    res.json({ success: true, answers });
+  } catch (e) { fail(res, 'réponses du porteur', e, 'Vos réponses n\'ont pas été enregistrées. Réessayez.'); }
+});
+
+// Le porteur relit exactement ce que ce financeur recevra.
+router.get('/projects/:projectId/partners/:partnerId/apercu.pdf', requireAuth, requireReferralsOpen, ownProject, async (req, res) => {
+  try {
+    const { data: partner, error } = await supabase.from('financing_partners').select('*').eq('id', req.params.partnerId).eq('status', 'active').maybeSingle();
+    if (error) throw error;
+    if (!partner) return res.status(404).json({ success: false, error: 'Financeur introuvable' });
+    const material = await loadMaterial(req.project, await latestSimulation(req.project.id, req.user.id), req.user.id);
+    res.setHeader('Cache-Control', 'private, no-store');
+    sendPdf(res, await generatePartnerDossier({
+      partnerName: partner.name, reference: 'APERÇU', shareIdentity: req.query.identite === '1', dossier: fillFormat(partner.dossier_format, material),
+    }), 'apercu-dossier.pdf');
+  } catch (e) { fail(res, 'aperçu financeur', e); }
+});
+
+router.post('/my-submissions/:id/send', requireAuth, requireReferralsOpen, validateBody(sendSchema), async (req, res) => {
+  try {
+    const submission = z.string().uuid().safeParse(req.params.id).success && await loadSubmission(req.params.id);
+    if (!submission || submission.user_id !== req.user.id || !submission.saved_projects) return res.status(404).json({ success: false, error: 'Dossier introuvable' });
+    if (!submission.consent_at || !OPEN_STATUSES.includes(submission.status)) {
+      return res.status(409).json({ success: false, error: 'Confiez d\'abord ce dossier à Gabon Insight.' });
+    }
+    const { data: partners, error } = await supabase.from('financing_partners').select('*').in('id', req.body.partner_ids).eq('status', 'active');
+    if (error) throw error;
+    const material = await loadMaterial(submission.saved_projects, submission.financing_simulations, req.user.id);
+
+    const sent = []; const skipped = []; const byHand = [];
+    for (const partner of partners || []) {
+      const skip = (reason) => skipped.push({ name: partner.name, reason });
+      const why = mismatch(partner, { project: submission.saved_projects, simulation: submission.financing_simulations, submission });
+      const d = fillFormat(partner.dossier_format, material);
+      if (why) { skip(why); continue; }
+      if (d.missing_fields.length || d.missing_documents.length) { skip('Il manque des éléments demandés'); continue; }
+      // Sans e-mail, rien ne partirait : l'équipe présente le dossier elle-même.
+      if (!partner.email || !mailer.isConfigured()) { byHand.push(partner.name); continue; }
+      const r = await present({ submission, partner, userId: req.user.id, shareIdentity: !!req.body.share_identity, sendEmail: true });
+      if (r.duplicate) skip('Déjà envoyé');
+      else if (r.emailed) sent.push(partner.name);
+      else {
+        // Le financeur n'a rien reçu : on efface la présentation pour que le porteur puisse réessayer.
+        const { error: undo } = await supabase.from('financing_referrals').delete().eq('id', r.referral.id);
+        if (undo) throw undo;
+        skip('L\'e-mail n\'est pas parti, réessayez plus tard');
+      }
+    }
+    if (sent.length) await markInReview(submission, sent);
+    if (sent.length || byHand.length) {
+      await notifyAdmins({
+        title: byHand.length ? 'Dossier à présenter à la main' : 'Dossier envoyé à des financeurs',
+        message: [TITLE(submission.saved_projects), sent.length && `envoyé à ${sent.join(', ')}`, byHand.length && `à présenter vous-même à ${byHand.join(', ')}`].filter(Boolean).join(' — '),
+        referenceId: submission.id,
+      });
+    }
+    res.json({ success: true, sent, by_hand: byHand, skipped });
+  } catch (e) { fail(res, 'envoi aux financeurs', e, 'L\'envoi s\'est arrêté. Vérifiez la liste « Présenté à » avant de recommencer.'); }
+});
+
 // ---------- Page privée du financeur ----------
+/** Le dossier au format figé à l'envoi : le modifier ensuite dans l'admin ne change pas ce lien. */
+const referralDossier = async (referral, submission) => fillFormat(
+  referral.dossier_format, await loadMaterial(submission.saved_projects, submission.financing_simulations, submission.user_id),
+);
 async function byToken(req, res, next) {
   res.setHeader('Cache-Control', 'private, no-store');
   res.setHeader('X-Robots-Tag', 'noindex, nofollow');
@@ -256,7 +442,7 @@ async function byToken(req, res, next) {
       .gt('token_expires_at', new Date().toISOString()).neq('status', 'withdrawn').maybeSingle();
     if (error) throw error;
     const sub = ref && await loadSubmission(ref.submission_id);
-    if (!sub?.consent_at) return res.status(404).json({ success: false, error: 'Lien invalide ou expiré.' });
+    if (!sub?.consent_at || !sub.saved_projects) return res.status(404).json({ success: false, error: 'Lien invalide ou expiré.' });
     req.referral = ref;
     req.submission = sub;
     next();
@@ -271,31 +457,29 @@ router.get('/financeur/:token', requireReferralsOpen, byToken, async (req, res) 
     if (!referral.viewed_at) {
       await supabase.from('financing_referrals').update({ viewed_at: new Date().toISOString() }).eq('id', referral.id);
     }
-    const { data: docs, error } = await supabase.from('due_diligence_documents')
-      .select('doc_type, file_name, file_url').eq('user_id', submission.user_id).eq('project_id', submission.project_id)
-      .in('doc_type', Object.keys(SHARED_DOCS)).neq('verification_status', 'rejected').order('created_at', { ascending: false });
-    if (error) throw error;
-    const pieces = (await Promise.all((docs || []).map(async (d) => {
-      const { data } = await supabase.storage.from('due-diligence').createSignedUrl(String(d.file_url).replace(/^due-diligence\//, ''), 900);
-      return data?.signedUrl ? { label: SHARED_DOCS[d.doc_type], file_name: d.file_name, url: data.signedUrl } : null;
-    }))).filter(Boolean);
+    const shown = (i) => !i.personal || referral.share_identity;
+    const d = await referralDossier(referral, submission);
+    const pieces = await Promise.all(d.documents.map(async (doc) => {
+      const files = !shown(doc) ? [] : (await Promise.all(doc.files.map(async (f) => {
+        const { data } = await supabase.storage.from('due-diligence').createSignedUrl(String(f.file_url).replace(/^due-diligence\//, ''), 900);
+        return data?.signedUrl ? { file_name: f.file_name, url: data.signedUrl } : null;
+      }))).filter(Boolean);
+      return { label: doc.label, required: doc.required, files, on_request: !!doc.files.length && !shown(doc) };
+    }));
 
     res.json({
       success: true,
       dossier: {
         financeur: referral.financing_partners?.name,
-        reference: submission.reference || submission.id.slice(0, 8).toUpperCase(),
+        reference: referenceOf(submission),
         titre: TITLE(project),
-        secteur: project.secteur_selectionne,
-        lieu: project.location,
-        probleme: project.problematique_centrale,
-        description: project.proposition_description,
-        montant: submission.montant_demande,
-        score: submission.score,
-        simulation: sim && {
-          apport_personnel: sim.apport_personnel, apport_pct: sim.apport_pct, duree_mois: sim.duree_mois,
-          taux_annuel: sim.taux_annuel, mensualite: sim.mensualite,
-        },
+        financement: creditOf(sim, submission),
+        rubriques: d.sections.map((x) => ({
+          titre: x.title,
+          champs: x.fields.filter((i) => i.value || i.required).map((i) => ({
+            label: i.label, value: shown(i) ? i.value : null, on_request: !!i.value && !shown(i),
+          })),
+        })).filter((x) => x.champs.length),
         pieces,
         status: referral.status,
         reponse_message: referral.partner_message,
@@ -307,16 +491,11 @@ router.get('/financeur/:token', requireReferralsOpen, byToken, async (req, res) 
 
 router.get('/financeur/:token/dossier.pdf', requireReferralsOpen, byToken, async (req, res) => {
   try {
-    const { submission } = req;
-    if (!submission.saved_projects) return res.status(404).json({ success: false, error: 'Projet supprimé' });
-    const score = await scoreProject(submission.saved_projects, submission.financing_simulations, submission.user_id);
-    const pdf = await generateFinanceDossier({
-      submission, project: await withActionPlan(projectProfile(submission.saved_projects)), simulation: submission.financing_simulations,
-      score: { ...score, score: submission.score ?? score.score }, userInfo: null,
-    });
-    res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `inline; filename="dossier-financement-${submission.id.slice(0, 8)}.pdf"`);
-    res.send(pdf);
+    const { referral, submission } = req;
+    sendPdf(res, await generatePartnerDossier({
+      partnerName: referral.financing_partners?.name || 'le financeur', reference: referenceOf(submission),
+      shareIdentity: !!referral.share_identity, dossier: await referralDossier(referral, submission),
+    }), `dossier-financement-${submission.id.slice(0, 8)}.pdf`);
   } catch (e) { fail(res, 'PDF financeur', e); }
 });
 

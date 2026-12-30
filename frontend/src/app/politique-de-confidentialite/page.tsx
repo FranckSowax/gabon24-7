@@ -87,7 +87,8 @@ export default function PolitiqueDeConfidentialite() {
               {REFERRALS_OPEN && (
                 <li>
                   <strong>Financeurs</strong> (banques, microfinances, investisseurs) : votre dossier de financement, seulement
-                  si vous donnez votre accord. Vous voyez &agrave; qui il est pr&eacute;sent&eacute; et pouvez retirer cet accord ; le
+                  si vous donnez votre accord, et aux seuls financeurs que vous choisissez ou &agrave; qui Gabon Insight le pr&eacute;sente.
+                  Votre identit&eacute;, votre RIB et vos autres pi&egrave;ces personnelles demandent un accord s&eacute;par&eacute;. Vous voyez &agrave; qui il est pr&eacute;sent&eacute; et pouvez retirer cet accord ; le
                   financeur garde alors ce qu&apos;il a d&eacute;j&agrave; t&eacute;l&eacute;charg&eacute;.
                 </li>
               )}

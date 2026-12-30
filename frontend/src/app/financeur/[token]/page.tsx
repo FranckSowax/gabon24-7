@@ -9,14 +9,9 @@ interface Dossier {
   financeur: string
   reference: string
   titre: string
-  secteur: string | null
-  lieu: string | null
-  probleme: string | null
-  description: string | null
-  montant: number | null
-  score: number | null
-  simulation: { apport_personnel: number; apport_pct: number; duree_mois: number; taux_annuel: number; mensualite: number } | null
-  pieces: { label: string; file_name: string | null; url: string }[]
+  financement: number | null
+  rubriques: { titre: string; champs: { label: string; value: string | null; on_request: boolean }[] }[]
+  pieces: { label: string; required: boolean; on_request: boolean; files: { file_name: string | null; url: string }[] }[]
   status: ReferralStatus
   reponse_message: string | null
   expire_le: string
@@ -66,15 +61,6 @@ export default function FinanceurPage() {
     }
   }
 
-  const facts = dossier && [
-    ['Montant recherché', formatFcfa(dossier.montant)],
-    ['Apport personnel', dossier.simulation ? `${formatFcfa(dossier.simulation.apport_personnel)} (${Math.round(dossier.simulation.apport_pct)} %)` : '—'],
-    ['Durée souhaitée', dossier.simulation ? `${dossier.simulation.duree_mois} mois` : '—'],
-    ['Mensualité simulée', dossier.simulation ? `${formatFcfa(Math.round(dossier.simulation.mensualite))} à ${dossier.simulation.taux_annuel} %` : '—'],
-    ['Secteur', dossier.secteur || '—'],
-    ['Lieu', dossier.lieu || '—'],
-  ]
-
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
       <header className="bg-[#4d553e] text-white">
@@ -98,22 +84,28 @@ export default function FinanceurPage() {
         )}
         {!dossier && !error && <Loader2 className="w-6 h-6 animate-spin mx-auto my-20 text-slate-400" />}
 
-        {dossier && facts && (
+        {dossier && (
           <>
             <p className="text-sm text-slate-500">Référence {dossier.reference}</p>
             <h1 className="text-2xl sm:text-3xl font-bold mt-1 mb-6">{dossier.titre}</h1>
 
-            <dl className="grid grid-cols-2 sm:grid-cols-3 gap-px bg-slate-200 border border-slate-200 rounded-xl overflow-hidden mb-6">
-              {facts.map(([k, v]) => (
-                <div key={k} className="bg-white p-4">
-                  <dt className="text-xs text-slate-500">{k}</dt>
-                  <dd className="font-semibold mt-0.5">{v}</dd>
-                </div>
-              ))}
-            </dl>
+            <p className="mb-6">Financement demandé : <b>{formatFcfa(dossier.financement)}</b></p>
 
-            {dossier.probleme && <section className="mb-5"><h2 className="font-bold mb-1">Besoin identifié</h2><p className="text-slate-700 whitespace-pre-wrap">{dossier.probleme}</p></section>}
-            {dossier.description && <section className="mb-6"><h2 className="font-bold mb-1">Projet</h2><p className="text-slate-700 whitespace-pre-wrap">{dossier.description}</p></section>}
+            {dossier.rubriques.map(r => (
+              <section key={r.titre} className="bg-white border border-slate-200 rounded-xl p-5 mb-6">
+                <h2 className="font-bold mb-3">{r.titre}</h2>
+                <dl className="space-y-3">
+                  {r.champs.map(c => (
+                    <div key={c.label} className="sm:grid sm:grid-cols-[200px_1fr] sm:gap-4">
+                      <dt className="text-sm text-slate-500">{c.label}</dt>
+                      <dd className={`whitespace-pre-wrap ${c.value ? '' : 'text-slate-500'}`}>
+                        {c.value || (c.on_request ? 'Sur demande auprès de Gabon Insight' : 'Non renseigné')}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+            ))}
 
             <section className="bg-white border border-slate-200 rounded-xl p-5 mb-6">
               <h2 className="font-bold mb-3">Documents</h2>
@@ -123,15 +115,17 @@ export default function FinanceurPage() {
                     <Download className="w-4 h-4" /> Dossier complet (PDF)
                   </a>
                 </li>
-                {dossier.pieces.map((p, i) => (
-                  <li key={i}>
-                    <a href={p.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-[#4d553e] underline">
-                      <FileText className="w-4 h-4" /> {p.label}{p.file_name ? ` : ${p.file_name}` : ''}
-                    </a>
+                {dossier.pieces.map(p => (
+                  <li key={p.label} className="flex flex-wrap items-center gap-x-2">
+                    <FileText className="w-4 h-4 text-slate-500" aria-hidden /> {p.label} :
+                    {p.files.map((f, i) => (
+                      <a key={i} href={f.url} target="_blank" rel="noreferrer" className="text-[#4d553e] underline">{f.file_name || 'ouvrir'}</a>
+                    ))}
+                    {!p.files.length && <span className="text-slate-500">{p.on_request ? 'sur demande' : p.required ? 'manquante' : 'non fournie'}</span>}
                   </li>
                 ))}
               </ul>
-              <p className="text-sm text-slate-500 mt-3">Pièce d&apos;identité, RIB et contact du porteur : sur demande auprès de Gabon Insight.</p>
+              <p className="text-sm text-slate-500 mt-3">Les éléments « sur demande » sont personnels : le porteur choisit de les partager. Demandez-les à Gabon Insight.</p>
             </section>
 
             <section className="bg-white border border-slate-200 rounded-xl p-5">
