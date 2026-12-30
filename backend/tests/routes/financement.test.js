@@ -325,6 +325,13 @@ test('format saisi : contrôlé ; exemple PDF ; import sans activer ni écraser 
   expect(mockDb.financing_partners.find((p) => p.name === 'Nouvelle').status).toBe('prospect');
 });
 
+test('nom du projet en tête du dossier, même si le financeur ne le demande pas', () => {
+  const { fillFormat } = require('../../services/financing-format');
+  const format = { sections: [{ title: 'Le besoin', fields: [{ key: 'credit', required: true }] }] };
+  expect(fillFormat(format, { project: { proposition_titre: 'Atelier' } }).title).toBe('Atelier');
+  expect(fillFormat(format, { project: { title: 'Ferme' }, answers: { titre: 'Ferme avicole' } }).title).toBe('Ferme avicole');
+});
+
 test('dossier sans actions : reprend les étapes du plan d\'action, garde celles du projet sinon', async () => {
   const { withActionPlan } = require('../../routes/financement');
   mockDb.action_plan_checklists = [{ project_id: PROJET, step_number: 1, step_title: 'Installer le local', step_objective: 'Bail signé' }];

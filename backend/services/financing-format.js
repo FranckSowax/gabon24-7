@@ -174,6 +174,8 @@ function fillFormat(format, { project, simulation, answers = {}, docs = [] }) {
   });
   return {
     ...f, sections, documents,
+    // Le nom du projet figure en tête du dossier, même si le financeur ne le demande pas.
+    title: clean(answers?.titre) || FIELDS.titre.get({ project }) || 'Projet',
     missing_fields: sections.flatMap((s) => s.fields).filter((i) => i.required && !i.value),
     missing_documents: documents.filter((d) => d.required && !d.files.length),
     has_personal: sections.some((s) => s.fields.some((i) => i.personal && i.value)) || documents.some((d) => d.personal && d.files.length),

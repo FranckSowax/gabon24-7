@@ -15,6 +15,8 @@ const EXAMPLE = {
     revenue_model: 'Vente en gros aux épiceries, contrats mensuels avec les cantines.',
     pricing_strategy: 'Prix de gros par carton, revu chaque trimestre.',
     cost_structure: 'Matière première, salaires, énergie, emballage et transport.',
+    proposition_revenus_mensuels: '2 400 000 FCFA (chiffre inventé)',
+    proposition_rentabilite: 'À partir du huitième mois (chiffre inventé)',
     team_size: '2-5',
     timeline: '3-6-mois',
     proposition_actions_immediates: ['Signer le bail de l\'atelier', 'Commander la râpe et la presse', 'Former l\'équipe à l\'hygiène'],
@@ -22,7 +24,11 @@ const EXAMPLE = {
     risks: 'Panne de courant : groupe de secours prévu. Hausse du manioc : contrats avec cinq producteurs.',
   },
   simulation: { montant_demande: 10000000, apport_personnel: 3000000, apport_pct: 30, duree_mois: 36, taux_annuel: 12, mensualite: 232500 },
-  answers: { nom_porteur: 'Nom fictif', telephone: 'Numéro fictif', email: 'exemple@exemple.ga' },
+  answers: {
+    nom_porteur: 'Nom fictif', telephone: 'Numéro fictif', email: 'exemple@exemple.ga',
+    raison_sociale: 'Entreprise fictive', numero_rccm: 'Numéro fictif', garanties: 'Nantissement du matériel acheté.',
+    utilisation_fonds: 'Râpe et presse, aménagement du local, trois mois de matière première.',
+  },
   docs: Object.keys(DOCUMENTS).slice(0, 5).map((doc_type) => ({ doc_type, file_name: 'exemple.pdf', file_url: '' })),
 };
 

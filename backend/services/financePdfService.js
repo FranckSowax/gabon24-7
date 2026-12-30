@@ -400,11 +400,9 @@ async function generatePartnerDossier({ partnerName, dossier, reference, shareId
     doc.moveDown(0.6);
   };
 
-  const all = dossier.sections.flatMap((s) => s.fields);
-  const name = all.find((f) => f.key === 'titre')?.value || 'Projet';
   doc.rect(0, 0, doc.page.width, 8).fill(COLORS.primary);
   doc.fillColor(COLORS.primary).font('Helvetica-Bold').fontSize(11).text(example ? 'EXEMPLE FICTIF - DOSSIER DE FINANCEMENT' : 'DOSSIER DE FINANCEMENT', M, 40);
-  doc.fillColor(COLORS.dark).fontSize(22).text(print(name), { width: W });
+  doc.fillColor(COLORS.dark).fontSize(22).text(print(dossier.title), { width: W });
   doc.moveDown(0.3);
   doc.fillColor(COLORS.muted).font('Helvetica').fontSize(10)
     .text(print(`Préparé pour ${partnerName}  |  Référence ${reference}  |  ${fmtDate(new Date())}`), { width: W });
