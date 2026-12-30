@@ -15,7 +15,7 @@ interface Referral {
   link_active: boolean
   financing_partners: { name: string; type: string; email: string | null } | null
 }
-interface Partner { id: string; name: string; type: string; email: string | null; compatible: boolean; raison: string | null }
+interface Partner { id: string; name: string; type: string; email: string | null; compatible: boolean; raison: string | null; manque: string[] }
 interface Data { consent: boolean; mail_ready: boolean; referrals: Referral[]; partners: Partner[] }
 
 const EDITABLE: ReferralStatus[] = ['sent', 'info_requested', 'interested', 'accepted', 'declined']
@@ -152,6 +152,11 @@ export default function ReferralsSection({ submissionId }: { submissionId: strin
           </select>
           {selected && (
             <>
+              {!!selected.manque.length && (
+                <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-3">
+                  Demandé par ce financeur et absent du dossier : {selected.manque.join(', ')}.
+                </p>
+              )}
               <label className={`flex items-center gap-2 text-sm ${canMail ? '' : 'text-slate-500'}`}>
                 <input type="checkbox" checked={sendEmail} disabled={!canMail} onChange={e => setSendEmail(e.target.checked)} />
                 {canMail ? `Envoyer un e-mail à ${selected.email}` : selected.email ? "Envoi d'e-mail non configuré : vous copierez le lien" : 'Pas d\'e-mail enregistré : vous copierez le lien'}

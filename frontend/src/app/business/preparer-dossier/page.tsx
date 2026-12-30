@@ -38,7 +38,7 @@ const DOC_TYPES = [
   { value: 'justificatif_domicile', label: 'Justificatif de domicile', emoji: '🏠', required: false },
   { value: 'releve_bancaire', label: 'Relevé bancaire (3 derniers mois)', emoji: '💳', required: false },
   { value: 'attestation_revenus', label: 'Attestation de revenus', emoji: '💰', required: false },
-  { value: 'plan_business', label: 'Business plan détaillé', emoji: '📊', required: false },
+  { value: 'business_plan', label: 'Business plan détaillé', emoji: '📊', required: false },
 ]
 
 const SECTOR_OPTIONS = [

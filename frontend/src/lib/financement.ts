@@ -24,6 +24,44 @@ export async function financeApi<T = any>(path: string, init: { method?: string;
   return json
 }
 
+/** Ouvre un PDF protégé dans un onglet. L'onglet s'ouvre au clic, sinon le navigateur le bloque. */
+export async function openPdf(path: string, body?: unknown) {
+  const tab = window.open('', '_blank')
+  try {
+    const { supabase } = await import('@/lib/auth')
+    const { data } = await supabase.auth.getSession()
+    const res = await fetch(`${API}/api/financement${path}`, {
+      method: body === undefined ? 'GET' : 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session?.access_token || ''}` },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+    if (!res.ok) {
+      const json = await res.json().catch(() => null)
+      throw new Error(json?.details?.[0]?.message || json?.error || "Le PDF n'a pas pu être créé. Réessayez.")
+    }
+    const url = URL.createObjectURL(await res.blob())
+    if (tab) tab.location.href = url
+    setTimeout(() => URL.revokeObjectURL(url), 60000)
+  } catch (e) {
+    tab?.close()
+    throw e
+  }
+}
+
+/** Envoie une pièce dans l'espace privé du porteur et la rattache au projet. */
+export async function uploadPiece(projectId: string, docType: string, file: File) {
+  if (file.size > 10 * 1024 * 1024) throw new Error('Fichier trop lourd : 10 Mo au maximum.')
+  const signed = await financeApi('/due-diligence/sign-upload', { method: 'POST', body: { doc_type: docType, file_name: file.name } })
+  const { supabase } = await import('@/lib/auth')
+  const up = await supabase.storage.from('due-diligence')
+    .uploadToSignedUrl(signed.path, signed.token, file, { contentType: file.type || 'application/octet-stream' })
+  if (up.error) throw new Error("Le fichier n'est pas arrivé. Réessayez.")
+  await financeApi('/due-diligence', {
+    method: 'POST',
+    body: { doc_type: docType, file_url: signed.path, file_name: file.name, file_size: file.size, mime_type: file.type, project_id: projectId },
+  })
+}
+
 export const formatFcfa = (n: number | string | null | undefined) =>
   n === null || n === undefined || n === '' ? '—' : `${new Intl.NumberFormat('fr-FR').format(Number(n))} FCFA`
 

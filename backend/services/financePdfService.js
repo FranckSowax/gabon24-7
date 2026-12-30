@@ -365,4 +365,110 @@ function drawFooter(doc, { submission, userInfo }) {
     .text(`Dossier ID : ${submission?.id || '—'}  •  ${userInfo?.email || 'gaboninsight.com'}  •  ${fmtDate(submission?.created_at)}`, M, y);
 }
 
-module.exports = { generateFinanceDossier };
+// =====================================================================
+// DOSSIER AU FORMAT D'UN FINANCEUR
+// =====================================================================
+
+/**
+ * Même dossier, dans l'ordre et avec les paramètres et pièces demandés par UN financeur.
+ * @param {object} dossier résultat de fillFormat (services/financing-format)
+ * @param {boolean} shareIdentity le porteur accepte de montrer ses éléments personnels
+ */
+async function generatePartnerDossier({ partnerName, dossier, reference, shareIdentity = false, example = false }) {
+  const doc = new PDFDocument({
+    size: 'A4', bufferPages: true, margins: { top: 50, bottom: 70, left: 50, right: 50 },
+    info: { Title: 'Dossier de financement', Author: 'Gabon Insight', Subject: `Dossier préparé pour ${partnerName}` },
+  });
+  const chunks = [];
+  const done = new Promise((resolve, reject) => {
+    doc.on('data', (c) => chunks.push(c));
+    doc.on('end', () => resolve(Buffer.concat(chunks)));
+    doc.on('error', reject);
+  });
+  const M = 50;
+  const W = doc.page.width - 2 * M;
+  // Helvetica ne connaît pas les espaces fines ni les emojis : ils s'imprimeraient en signes illisibles.
+  const print = (t) => String(t ?? '').replace(/[\u202f\u00a0\u2009]/g, ' ').replace(/[\u{1F000}-\u{1FFFF}\u2600-\u27BF\uFE0F]/gu, '').trim();
+  const room = (h) => { if (doc.y + h > doc.page.height - doc.page.margins.bottom) doc.addPage(); };
+  const title = (t) => {
+    room(80);
+    doc.moveDown(0.8);
+    const y = doc.y;
+    doc.rect(M, y, 4, 17).fill(COLORS.primary);
+    doc.fillColor(COLORS.dark).font('Helvetica-Bold').fontSize(14).text(print(t), M + 12, y + 1, { width: W - 12 });
+    doc.x = M;
+    doc.moveDown(0.6);
+  };
+
+  const all = dossier.sections.flatMap((s) => s.fields);
+  const name = all.find((f) => f.key === 'titre')?.value || 'Projet';
+  doc.rect(0, 0, doc.page.width, 8).fill(COLORS.primary);
+  doc.fillColor(COLORS.primary).font('Helvetica-Bold').fontSize(11).text(example ? 'EXEMPLE FICTIF - DOSSIER DE FINANCEMENT' : 'DOSSIER DE FINANCEMENT', M, 40);
+  doc.fillColor(COLORS.dark).fontSize(22).text(print(name), { width: W });
+  doc.moveDown(0.3);
+  doc.fillColor(COLORS.muted).font('Helvetica').fontSize(10)
+    .text(print(`Préparé pour ${partnerName}  |  Référence ${reference}  |  ${fmtDate(new Date())}`), { width: W });
+
+  dossier.sections.forEach((s) => {
+    // Un paramètre facultatif sans réponse ne s'imprime pas ; un obligatoire manquant se voit.
+    const rows = s.fields.filter((f) => f.value || f.required);
+    if (!rows.length) return;
+    title(s.title);
+    rows.forEach((f) => {
+      const hidden = f.personal && !shareIdentity;
+      const value = print(!f.value ? 'Non renseigné' : hidden ? 'Sur demande auprès de Gabon Insight' : f.value);
+      const muted = !f.value || hidden;
+      if (value.length > 70 || value.includes('\n')) {
+        room(50);
+        doc.fillColor(COLORS.muted).font('Helvetica').fontSize(9).text(print(f.label), M, doc.y, { width: W });
+        doc.moveDown(0.15);
+        doc.fillColor(muted ? COLORS.muted : COLORS.text).font('Helvetica').fontSize(10.5).text(value, { width: W, lineGap: 2 });
+      } else {
+        doc.fontSize(10.5).font('Helvetica-Bold');
+        const h = Math.max(doc.heightOfString(value, { width: W - 190 }), doc.font('Helvetica').heightOfString(print(f.label), { width: 175 }));
+        room(h + 6);
+        const y = doc.y;
+        doc.fillColor(COLORS.muted).font('Helvetica').text(print(f.label), M, y, { width: 175 });
+        doc.fillColor(muted ? COLORS.muted : COLORS.text).font(muted ? 'Helvetica' : 'Helvetica-Bold').text(value, M + 190, y, { width: W - 190 });
+        doc.x = M;
+        doc.y = y + h;
+      }
+      doc.moveDown(0.5);
+    });
+  });
+
+  if (dossier.documents.length) {
+    title('Pièces du dossier');
+    dossier.documents.forEach((d) => {
+      const state = !d.files.length ? (d.required ? 'Manquante' : 'Non fournie') : d.personal && !shareIdentity ? 'Sur demande' : 'Jointe';
+      const label = print(`${d.label}${d.required ? ' (obligatoire)' : ''}`);
+      doc.font('Helvetica').fontSize(10.5);
+      const h = doc.heightOfString(label, { width: W - 120 });
+      room(h + 8);
+      const y = doc.y;
+      doc.fillColor(COLORS.text).text(label, M, y, { width: W - 120 });
+      doc.fillColor(state === 'Jointe' ? COLORS.primary : COLORS.muted).font('Helvetica-Bold').text(state, M + W - 110, y, { width: 110, align: 'right' });
+      doc.x = M;
+      doc.y = y + h + 5;
+    });
+  }
+  room(40);
+  doc.moveDown(1);
+  doc.fillColor(COLORS.muted).font('Helvetica').fontSize(8.5)
+    .text('Informations déclarées par le porteur, à vérifier par le financeur. Le financeur fixe seul son accord, son taux, sa durée et ses garanties.', M, doc.y, { width: W });
+
+  const { start, count } = doc.bufferedPageRange();
+  for (let i = start; i < start + count; i += 1) {
+    doc.switchToPage(i);
+    doc.page.margins.bottom = 0; // sinon le pied de page crée une page
+    const y = doc.page.height - 45;
+    doc.rect(M, y - 8, W, 0.5).fill(COLORS.border);
+    doc.fillColor(COLORS.muted).font('Helvetica').fontSize(8)
+      .text('Gabon Insight by Studia Academy  |  gaboninsight.com  |  Document confidentiel', M, y, { width: W - 60, lineBreak: false });
+    doc.text(`${i - start + 1} / ${count}`, M + W - 60, y, { width: 60, align: 'right', lineBreak: false });
+  }
+  doc.end();
+  return done;
+}
+
+module.exports = { generateFinanceDossier, generatePartnerDossier };
