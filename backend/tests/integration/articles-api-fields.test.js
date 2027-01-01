@@ -119,3 +119,11 @@ describe('/api/articles/all', () => {
     expect(columns).toEqual(expect.arrayContaining(['sentiment_score', 'image_url', 'tldr_points']));
   });
 });
+
+describe('/api/articles/archives', () => {
+  it('ne donne aucun article à un visiteur sans compte', async () => {
+    const response = await fetch(`http://localhost:${API_PORT}/api/articles/archives`);
+    expect(response.status).toBe(401);
+    expect((await response.json()).articles).toBeUndefined();
+  });
+});

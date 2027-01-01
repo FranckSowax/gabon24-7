@@ -330,6 +330,7 @@ const guard = (middleware) => (req, res, next) =>
 //    ou collaborateur accepté. Les :projectId d'URL et les ressources adressées
 //    par leur propre id (document, note...) sont contrôlés dans chaque routeur.
 const { requireProjectScope } = require('./middleware/project-access');
+const { requireProfessional } = require('./middleware/professional');
 [
   '/api/project-documents',
   '/api/project-chat',
@@ -1118,7 +1119,9 @@ app.get("/api/articles/trending", async (req, res) => {
 });
 
 // Route pour les articles ARCHIVES (> 7 jours - tous les anciens articles avec pagination et filtres)
-app.get('/api/articles/archives', async (req, res) => {
+// Réservée à l'offre Professionnel (décision du 01/01/2027)
+app.get('/api/articles/archives', requireProfessional, async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
   try {
     const now = new Date();
     const archiveCutoff = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000); // 7 jours

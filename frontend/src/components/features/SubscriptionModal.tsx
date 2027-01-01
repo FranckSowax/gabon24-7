@@ -18,7 +18,6 @@ export default function SubscriptionModal({ isOpen, onClose, onSubscribe }: Subs
       period: '/mois',
       features: [
         '5 articles par jour',
-        'Accès aux Archives générales',
         'Accès section Business',
         'Newsletter hebdomadaire'
       ],
@@ -53,6 +52,7 @@ export default function SubscriptionModal({ isOpen, onClose, onSubscribe }: Subs
         '1 000 crédits / mois',
         'Déblocage complet Outils',
         'Accès Publicités & Sondages',
+        'Accès aux Archives générales',
         'Veille Essentiel comprise : 3 veilles et l\'e-mail du matin'
       ],
       color: 'orange',

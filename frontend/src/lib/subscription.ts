@@ -41,7 +41,7 @@ export const getSubscriptionPlans = async (): Promise<SubscriptionPlan[]> => {
       slug: 'free',
       price_monthly: 0,
       price_yearly: 0,
-      features: ['5 articles par jour', 'Accès aux Archives générales', 'Accès section Business', 'Newsletter hebdomadaire'],
+      features: ['5 articles par jour', 'Accès section Business', 'Newsletter hebdomadaire'],
       limitations: {
         gov_sources: 1,
         search_days: 7,
@@ -73,7 +73,7 @@ export const getSubscriptionPlans = async (): Promise<SubscriptionPlan[]> => {
       slug: 'pro',
       price_monthly: 12000,
       price_yearly: 120000,
-      features: ['Tout du plan Premium', '1 000 crédits / mois', 'Déblocage Outils', 'Alertes dans l’application'],
+      features: ['Tout du plan Premium', '1 000 crédits / mois', 'Déblocage Outils', 'Accès aux Archives générales', 'Alertes dans l’application'],
       limitations: {
         gov_sources: -1,
         search_days: -1,
