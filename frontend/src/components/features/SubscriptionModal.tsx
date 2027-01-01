@@ -53,7 +53,7 @@ export default function SubscriptionModal({ isOpen, onClose, onSubscribe }: Subs
         '1 000 crédits / mois',
         'Déblocage complet Outils',
         'Accès Publicités & Sondages',
-        'Réception WhatsApp des veilles'
+        'Veille Essentiel comprise : 3 veilles et l\'e-mail du matin'
       ],
       color: 'orange',
       popular: false
@@ -133,7 +133,7 @@ export default function SubscriptionModal({ isOpen, onClose, onSubscribe }: Subs
                       <svg className="w-5 h-5 text-green-500 mr-3 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                       </svg>
-                      <span className="text-gray-600 text-sm">{feature}</span>
+                      <span className="flex-1 min-w-0 text-gray-600 text-sm">{feature}</span>
                     </li>
                   ))}
                 </ul>
