@@ -114,7 +114,7 @@ export default function AiCosts() {
             </table>
           </div>
           <p className="text-xs text-gray-500 mt-3">
-            Montants renvoyés par OpenRouter, convertis à {usage.usd_xaf} FCFA pour un dollar. Le sondage du jour et les secours Gemini ou Mistral ne sont pas comptés.
+            Montants renvoyés par OpenRouter, ou calculés au tarif public pour Claude (payé par les crédits de l&apos;abonnement), convertis à {usage.usd_xaf} FCFA pour un dollar. Le sondage du jour et les secours Gemini ou Mistral ne sont pas comptés.
           </p>
         </>
       )}
