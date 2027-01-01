@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, Suspense } from 'react';
+import { useState, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -9,6 +9,7 @@ import { motion } from 'framer-motion';
 import { Eye, EyeOff, Phone, Mail, User, Lock, ArrowLeft, Loader2, Shield } from 'lucide-react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
+import { authLink, returnPath } from '@/lib/return-to';
 import Turnstile from '@/components/security/Turnstile';
 
 // Clé Turnstile (obligatoire - configurer dans .env.local / Netlify dashboard)
@@ -54,16 +55,14 @@ const countries = [
 function SignUpContent() {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [selectedPlan, setSelectedPlan] = useState<string>('free');
   const [isCustomCountryCode, setIsCustomCountryCode] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const [turnstileError, setTurnstileError] = useState<string | null>(null);
   
   const router = useRouter();
   const searchParams = useSearchParams();
-  // Adresse interne uniquement (jamais //site-externe ni /\site-externe)
-  const requestedPage = searchParams?.get('redirectTo') || '/';
-  const returnTo = /^\/(?![/\\])/.test(requestedPage) ? requestedPage : '/';
+  const returnTo = returnPath(searchParams);
+  const isBuying = returnTo.startsWith('/paiement?');
 
   const {
     register,
@@ -78,13 +77,6 @@ function SignUpContent() {
       countryCode: '+241' // Gabon par défaut
     }
   });
-
-  useEffect(() => {
-    const plan = searchParams?.get('plan');
-    if (plan) {
-      setSelectedPlan(plan);
-    }
-  }, [searchParams]);
 
   const onSubmit = async (data: SignUpFormData) => {
     // Vérifier que Turnstile est validé
@@ -137,8 +129,7 @@ function SignUpContent() {
               email: data.email,
               fullName: data.fullName,
               phone: `${data.countryCode}${data.whatsapp}`,
-              whatsappNumber: `${data.countryCode}${data.whatsapp}`,
-              subscriptionType: selectedPlan === 'free' ? 'free' : selectedPlan
+              whatsappNumber: `${data.countryCode}${data.whatsapp}`
             })
           });
 
@@ -152,37 +143,7 @@ function SignUpContent() {
           // Continue anyway - profile can be created on first login
         }
 
-        // 3. Créer l'abonnement selon le plan
-        if (selectedPlan !== 'free') {
-          const { data: planData } = await supabase
-            .from('subscription_plans')
-            .select('id')
-            .eq('slug', selectedPlan)
-            .single();
-
-          if (planData) {
-            const trialEnd = new Date();
-            trialEnd.setDate(trialEnd.getDate() + 7); // 7 jours d'essai
-
-            const { error: subError } = await supabase
-              .from('subscriptions')
-              .insert({
-                user_id: authData.user.id,
-                plan_id: planData.id,
-                status: 'trialing',
-                payment_method: 'pending',
-                current_period_start: new Date().toISOString(),
-                current_period_end: trialEnd.toISOString(),
-                trial_end: trialEnd.toISOString(),
-              });
-
-            if (subError) {
-              console.error('Subscription creation error:', subError);
-            }
-          }
-        }
-
-        // 4. Connexion directe — pas de vérification email
+        // 3. Connexion directe — pas de vérification email
         router.push(returnTo);
       }
     } catch (error: any) {
@@ -206,13 +167,11 @@ function SignUpContent() {
 
   const handleGoogleSignUp = async () => {
     // Page à rouvrir une fois le compte créé (lue par /auth/callback)
-    if (returnTo !== '/') {
-      try { localStorage.setItem('postLoginRedirect', returnTo) } catch {}
-    }
+    try { localStorage.setItem('postLoginRedirect', returnTo) } catch {}
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
-        redirectTo: `${window.location.origin}/auth/callback?plan=${selectedPlan}`
+        redirectTo: `${window.location.origin}/auth/callback`
       }
     });
     
@@ -248,12 +207,7 @@ function SignUpContent() {
           <div className="text-center mb-8">
             <h1 className="text-3xl font-bold mb-2">Créer votre compte</h1>
             <p className="text-gray-400">
-              {selectedPlan === 'free' 
-                ? 'Commencez gratuitement'
-                : selectedPlan === 'discovery'
-                ? 'Essai gratuit 7 jours - Forfait Découverte'
-                : 'Essai gratuit 7 jours - Forfait Pro'
-              }
+              {isBuying ? 'Dernière étape avant le paiement de votre achat' : 'Commencez gratuitement'}
             </p>
           </div>
 
@@ -515,11 +469,6 @@ function SignUpContent() {
               ) : (
                 <>
                   Créer mon compte
-                  {selectedPlan !== 'free' && (
-                    <span className="text-xs bg-white/20 px-2 py-1 rounded">
-                      7 jours gratuits
-                    </span>
-                  )}
                 </>
               )}
             </button>
@@ -528,7 +477,7 @@ function SignUpContent() {
           {/* Sign In Link */}
           <p className="mt-6 text-center text-gray-400">
             Déjà un compte ?{' '}
-            <Link href="/auth/signin" className="text-orange-500 hover:text-orange-400 font-medium">
+            <Link href={authLink('signin', returnTo)} className="text-orange-500 hover:text-orange-400 font-medium">
               Se connecter
             </Link>
           </p>

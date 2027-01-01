@@ -9,6 +9,7 @@ import {
 import { supabase } from '@/lib/supabase';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { authLink } from '@/lib/return-to';
 
 // Prix et crédits identiques à la table subscription_plans, qui fait foi pour la facturation
 const PLANS = [
@@ -125,28 +126,19 @@ export default function PricingPage() {
       return;
     }
 
-    // Plans payants
-    if (!session) {
-      router.push(`/auth/signup?plan=${planSlug}&billing=${billingPeriod}`);
-    } else {
-      // Calculer le prix selon la période
-      const price = billingPeriod === 'yearly'
-        ? plan.priceYearly
-        : plan.price;
-      const duration = billingPeriod === 'yearly' ? 12 : 1;
-
-      // Rediriger vers la page de paiement
-      const params = new URLSearchParams({
-        type: 'subscription',
-        amount: price.toString(),
-        planSlug: plan.slug,
-        planName: plan.name,
-        credits: plan.credits.toString(),
-        duration: duration.toString(),
-        description: `Abonnement ${plan.name} - ${plan.credits} crédits/mois${billingPeriod === 'yearly' ? ' (annuel)' : ''}`
-      });
-      router.push(`/paiement?${params.toString()}`);
-    }
+    // Plans payants : un visiteur crée son compte (ou se connecte) puis arrive au paiement
+    const yearly = billingPeriod === 'yearly';
+    const params = new URLSearchParams({
+      type: 'subscription',
+      amount: (yearly ? plan.priceYearly : plan.price).toString(),
+      planSlug: plan.slug,
+      planName: plan.name,
+      credits: plan.credits.toString(),
+      duration: yearly ? '12' : '1',
+      description: `Abonnement ${plan.name} - ${plan.credits} crédits/mois${yearly ? ' (annuel)' : ''}`
+    });
+    const paymentPage = `/paiement?${params.toString()}`;
+    router.push(session ? paymentPage : authLink('signup', paymentPage));
   };
 
   // Les packs viennent du serveur : ce sont ceux réellement vendus

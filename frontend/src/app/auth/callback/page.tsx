@@ -1,24 +1,16 @@
 'use client';
 
 import { useEffect, useState, Suspense } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { CheckCircle, AlertCircle, Loader2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
-import { subscriptionHelpers } from '@/lib/supabase-subscription';
-
-function isSafeRedirect(url: string): boolean {
-  if (!url || url === '/') return true;
-  if (!url.startsWith('/')) return false;
-  if (url.startsWith('//')) return false;
-  return true;
-}
+import { safePath } from '@/lib/return-to';
 
 function AuthCallbackContent() {
   const [status, setStatus] = useState<'loading' | 'success' | 'error'>('loading');
   const [message, setMessage] = useState('');
   const router = useRouter();
-  const searchParams = useSearchParams();
 
   useEffect(() => {
     handleAuthCallback();
@@ -69,17 +61,6 @@ function AuthCallbackContent() {
 
       if (!data.session) throw new Error('Aucune session trouvée. Le lien a peut-être expiré ou déjà été utilisé.');
 
-      const user = data.session.user;
-      const plan = searchParams?.get('plan');
-      // 3) Créer l'abonnement si demandé
-      if (plan && plan !== 'free') {
-        const plans = await subscriptionHelpers.getSubscriptionPlans();
-        const selectedPlan = plans.find((p: any) => p.slug === plan);
-        if (selectedPlan) {
-          await subscriptionHelpers.createSubscription(user.id, selectedPlan.id);
-        }
-      }
-
       setStatus('success');
       setMessage('Compte activé avec succès !');
       // 4) Redirection rapide vers la page d'origine si fournie
@@ -92,8 +73,7 @@ function AuthCallbackContent() {
           }
           try { localStorage.removeItem('postLoginRedirect') } catch {}
           // Validate redirect to prevent open redirect attacks
-          const safeTarget = isSafeRedirect(target) ? target : '/'
-          window.location.replace(safeTarget)
+          window.location.replace(safePath(target))
         } else {
           router.replace('/')
         }

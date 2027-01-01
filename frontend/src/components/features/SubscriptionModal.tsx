@@ -67,8 +67,8 @@ export default function SubscriptionModal({ isOpen, onClose, onSubscribe }: Subs
 
   const handleWhatsAppContact = () => {
     const plan = plans.find(p => p.id === selectedPlan)
-    const message = `Bonjour! Je souhaite m'abonner au plan ${plan?.name} (${plan?.price}${plan?.period}) de GabonNews.`
-    window.open(`https://wa.me/24177123456?text=${encodeURIComponent(message)}`, '_blank')
+    const message = `Bonjour! Je souhaite m'abonner au plan ${plan?.name} (${plan?.price}${plan?.period}) de Gabon Insight.`
+    window.open(`https://wa.me/24174000247?text=${encodeURIComponent(message)}`, '_blank')
   }
 
   if (!isOpen) return null

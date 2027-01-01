@@ -86,7 +86,7 @@ function ConfirmEmailContent() {
               <CheckCircle className="w-5 h-5 text-green-500 flex-shrink-0 mt-0.5" />
               <div className="text-left">
                 <p className="text-sm text-gray-300 mb-2">
-                  Cliquez sur le lien dans l'email pour activer votre compte et commencer votre essai gratuit.
+                  Cliquez sur le lien dans l'email pour activer votre compte.
                 </p>
                 <p className="text-xs text-gray-400">
                   Le lien expire dans 24 heures.
