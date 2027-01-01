@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react'
 import SourcePlaceholder from '@/components/features/SourcePlaceholder'
+import { relativeAge } from '@/lib/article-freshness'
 import { Image as PhotoIcon } from 'lucide-react'
 import { OpportunityButton } from './OpportunityButton'
 import { TLDRButton } from './TLDRButton'
@@ -219,6 +220,11 @@ export function ArticleCard({
 
   // Formater la date de publication
   const formatPublishedDate = (article: Article): string => {
+    // Âge calculé à l'affichage : le texte préparé par le serveur se fige dès
+    // que la liste est gardée en mémoire ou que la page reste ouverte.
+    const age = relativeAge(article.published_at)
+    if (age) return age
+
     // PRIORITÉ AU DISPLAYTIME CORRIGÉ DEPUIS L'API
     if (article.displayTime) {
       return article.displayTime
