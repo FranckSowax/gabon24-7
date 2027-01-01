@@ -68,33 +68,6 @@ export const subscriptionHelpers = {
     return data || [];
   },
 
-  async createSubscription(userId: string, planId: string, paymentMethod: string = 'pending') {
-    const trialEnd = new Date();
-    trialEnd.setDate(trialEnd.getDate() + 7); // 7 jours d'essai
-
-    const { data, error } = await supabase
-      .from('subscriptions')
-      .insert({
-        user_id: userId,
-        plan_id: planId,
-        status: 'trialing',
-        payment_method: paymentMethod,
-        current_period_start: new Date().toISOString(),
-        current_period_end: trialEnd.toISOString(),
-        trial_end: trialEnd.toISOString(),
-      })
-      .select()
-      .single();
-
-    if (error) {
-      console.error('Error creating subscription:', error);
-      return null;
-    }
-
-    return data;
-  },
-
-  // updateSubscriptionStatus et recordPayment ont été retirées : aucune page ne
-  // les appelait, et changer le statut d'un abonnement ou inscrire un paiement
+  // createSubscription (essai de 7 jours qui n'ouvrait aucun droit), updateSubscriptionStatus et recordPayment ont été retirées : changer le statut d'un abonnement ou inscrire un paiement
   // depuis le navigateur n'est pas permis (réservé au serveur après paiement).
 };

@@ -25,9 +25,11 @@ interface TopUpModalProps {
   open: boolean
   onClose: () => void
   onPurchased?: (newBalance: number) => void
+  /** Pack déjà choisi sur la page : la fenêtre s'ouvre dessus */
+  packageId?: string | null
 }
 
-export default function TopUpModal({ open, onClose, onPurchased }: TopUpModalProps) {
+export default function TopUpModal({ open, onClose, packageId = null }: TopUpModalProps) {
   const { user } = useAuth()
   const router = useRouter()
   const [loading, setLoading] = useState(false)
@@ -37,6 +39,7 @@ export default function TopUpModal({ open, onClose, onPurchased }: TopUpModalPro
 
   useEffect(() => {
     if (!open) return
+    setSelected(packageId)
     let active = true
     const run = async () => {
       setLoading(true)
@@ -55,7 +58,7 @@ export default function TopUpModal({ open, onClose, onPurchased }: TopUpModalPro
     }
     run()
     return () => { active = false }
-  }, [open])
+  }, [open, packageId])
 
   const selectedPkg = useMemo(() => packages.find(p => p.id === selected) || null, [packages, selected])
 

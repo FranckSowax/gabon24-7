@@ -1,33 +1,44 @@
 'use client'
 
 import { useState } from 'react'
+import Link from 'next/link'
 import { Coins, Package, History, TrendingUp } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
 import CreditBalance from '@/components/credits/CreditBalance'
 import CreditPackages from '@/components/credits/CreditPackages'
 import CreditHistory from '@/components/credits/CreditHistory'
+import { authLink } from '@/lib/return-to'
 import TopUpModal from '@/components/credits/TopUpModal'
 
 export default function CreditsPage() {
-  const { user } = useAuth()
+  const { user, loading } = useAuth()
+  const [chosenPackage, setChosenPackage] = useState<string | null>(null)
   const [showTopUpModal, setShowTopUpModal] = useState(false)
   const [selectedTab, setSelectedTab] = useState<'packages' | 'history'>('packages')
+
+  if (loading) return <div className="min-h-screen bg-orange-50" aria-busy="true" />
 
   if (!user) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-orange-50 to-yellow-50 flex items-center justify-center p-4">
         <div className="bg-white rounded-2xl shadow-xl p-8 max-w-md w-full text-center">
           <Coins className="w-16 h-16 text-orange-500 mx-auto mb-4" />
-          <h2 className="text-2xl font-bold text-gray-900 mb-2">Connexion requise</h2>
+          <h2 className="text-2xl font-bold text-gray-900 mb-2">Un compte pour vos crédits</h2>
           <p className="text-gray-600 mb-6">
-            Connectez-vous pour accéder à vos crédits et recharger votre compte.
+            Créez un compte gratuit ou connectez-vous : vous reviendrez ici choisir vos crédits.
           </p>
-          <button
-            onClick={() => window.location.href = '/'}
-            className="w-full py-3 bg-gradient-to-r from-orange-500 to-yellow-500 hover:from-orange-600 hover:to-yellow-600 text-white font-semibold rounded-lg transition-all"
+          <Link
+            href={authLink('signup', '/credits')}
+            className="block w-full py-3 bg-orange-600 hover:bg-orange-700 text-white font-semibold rounded-lg transition-colors"
           >
-            Se connecter
-          </button>
+            Créer un compte gratuit
+          </Link>
+          <Link
+            href={authLink('signin', '/credits')}
+            className="inline-block mt-4 font-semibold text-orange-800 underline underline-offset-4"
+          >
+            J&apos;ai déjà un compte
+          </Link>
         </div>
       </div>
     )
@@ -56,7 +67,7 @@ export default function CreditsPage() {
           {/* Colonne gauche : Solde */}
           <div className="lg:col-span-1">
             <CreditBalance 
-              onTopUp={() => setShowTopUpModal(true)}
+              onTopUp={() => { setChosenPackage(null); setShowTopUpModal(true) }}
               showDetails={true}
             />
 
@@ -121,6 +132,7 @@ export default function CreditsPage() {
                     <CreditPackages 
                       onSelectPackage={(pkg) => {
                         // Ouvrir le modal avec le package sélectionné
+                        setChosenPackage(pkg.id)
                         setShowTopUpModal(true)
                       }}
                     />
@@ -137,6 +149,7 @@ export default function CreditsPage() {
       {/* Modal de recharge */}
       <TopUpModal
         open={showTopUpModal}
+        packageId={chosenPackage}
         onClose={() => setShowTopUpModal(false)}
         onPurchased={(newBalance) => {
           console.log('Nouveau solde:', newBalance)

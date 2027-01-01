@@ -9,6 +9,7 @@ import { motion } from 'framer-motion';
 import { Eye, EyeOff, Mail, Lock, ArrowLeft, Loader2, Shield } from 'lucide-react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
+import { authLink, returnPath } from '@/lib/return-to';
 import Turnstile from '@/components/security/Turnstile';
 
 // Clé Turnstile (à configurer dans .env.local)
@@ -26,15 +27,6 @@ async function withTimeout<T>(promise: Promise<T>, ms: number, label = 'Opérati
   } finally {
     if (timeoutId) clearTimeout(timeoutId)
   }
-}
-
-function isSafeRedirect(url: string): boolean {
-  if (!url || url === '/') return true;
-  // Only allow relative paths starting with /
-  if (!url.startsWith('/')) return false;
-  // Block protocol-relative URLs (//evil.com)
-  if (url.startsWith('//')) return false;
-  return true;
 }
 
 const signInSchema = z.object({
@@ -109,9 +101,7 @@ function SignInContent() {
       }
 
       if (authData.user) {
-        const rawRedirect = searchParams?.get('redirectTo') || '/';
-        const redirectTo = isSafeRedirect(rawRedirect) ? rawRedirect : '/';
-        router.push(redirectTo);
+        router.push(returnPath(searchParams));
       }
     } catch (error: any) {
       console.error('Sign in error:', error);
@@ -138,8 +128,7 @@ function SignInContent() {
   };
 
   const handleGoogleSignIn = async () => {
-    const rawRedirect = searchParams?.get('redirectTo') || '/';
-    const redirectTo = isSafeRedirect(rawRedirect) ? rawRedirect : '/';
+    const redirectTo = returnPath(searchParams);
     try {
       if (typeof window !== 'undefined') {
         try { localStorage.setItem('postLoginRedirect', redirectTo) } catch {}
@@ -363,7 +352,7 @@ function SignInContent() {
           {/* Sign Up Link */}
           <p className="mt-6 text-center text-gray-600">
             Pas encore de compte ?{' '}
-            <Link href={`/auth/signup${searchParams?.get('redirectTo') ? `?redirectTo=${encodeURIComponent(searchParams.get('redirectTo') as string)}` : ''}`} className="text-orange-500 hover:text-orange-600 font-medium">
+            <Link href={authLink('signup', returnPath(searchParams))} className="text-orange-500 hover:text-orange-600 font-medium">
               Créer un compte
             </Link>
           </p>
