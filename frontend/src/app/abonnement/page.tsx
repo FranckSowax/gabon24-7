@@ -26,7 +26,6 @@ const PLANS = [
     gradient: 'from-slate-400 to-slate-500',
     features: [
       '5 articles par jour',
-      'Accès aux Archives générales',
       'Accès section Business',
       'Newsletter hebdomadaire',
       'Lecture confortable (Mode sombre)'
@@ -81,6 +80,7 @@ const PLANS = [
       '1 000 crédits / mois (Best Value)',
       'Déblocage complet Outils (Veille, Actu+)',
       'Accès Publicités & Sondages',
+      'Accès aux Archives générales',
       'Veille Essentiel comprise : 3 veilles et l\'e-mail du matin',
       'Analyse d\'Opportunités de marché'
     ],

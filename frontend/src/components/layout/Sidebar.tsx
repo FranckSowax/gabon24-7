@@ -471,7 +471,12 @@ export default function Sidebar({ isMobileOpen = false, onMobileClose, searchWid
               <a
                 href="/archives-generales"
                 title="Archives"
-                onClick={(e) => handleToolClick(e, '/archives-generales')}
+                onClick={(e) => {
+                  // La page explique elle-même l'offre Professionnel aux autres lecteurs
+                  e.preventDefault()
+                  router.push('/archives-generales')
+                  if (onMobileClose) onMobileClose()
+                }}
                 className={`flex items-center space-x-3 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 rounded-lg transition-colors group ${railLink}`}
               >
                 <span>🗄️</span>

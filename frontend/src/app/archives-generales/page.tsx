@@ -7,7 +7,7 @@ import { Loading } from '@/components/ui/Loading'
 import Header from '@/components/layout/Header'
 import Sidebar from '@/components/layout/Sidebar'
 import { useAuth } from '@/contexts/AuthContext'
-import { useModal } from '@/contexts/ModalContext'
+import ArchivesLocked from '@/components/features/ArchivesLocked'
 import { addToFavorites, removeFromFavorites } from '@/lib/favorites'
 import { Search, Calendar, Newspaper, Tag, RotateCcw, Filter, ChevronDown, Sparkles } from 'lucide-react'
 
@@ -44,9 +44,10 @@ interface ArchiveFilters {
 }
 
 export default function ArchivesGeneralesPage() {
-  const { user, subscriptionPlan } = useAuth()
-  const { openSubscriptionModal } = useModal()
-  const isPro = subscriptionPlan?.slug === 'pro'
+  const { user, loading: authLoading } = useAuth()
+  const userId = user?.id
+  // Le serveur décide : 401 ou 403 quand le lecteur n'a pas l'offre Professionnel
+  const [access, setAccess] = useState<'checking' | 'open' | 'locked'>('checking')
   const [articles, setArticles] = useState<Article[]>([])
   const [filteredArticles, setFilteredArticles] = useState<Article[]>([])
   const [loading, setLoading] = useState(true)
@@ -57,13 +58,6 @@ export default function ArchivesGeneralesPage() {
   const [favoriteArticles, setFavoriteArticles] = useState<string[]>([])
   const [showFilters, setShowFilters] = useState(true)
   const articlesPerPage = 200
-
-  // Vérifier l'accès Pro
-  useEffect(() => {
-    if (!isPro && typeof window !== 'undefined') {
-      openSubscriptionModal()
-    }
-  }, [isPro])
 
   const [filters, setFilters] = useState<ArchiveFilters>({
     searchKeyword: '',
@@ -136,6 +130,7 @@ export default function ArchivesGeneralesPage() {
 
       const response = await axios.get(`${API_URL}/api/articles/archives?${params.toString()}&_t=${Date.now()}`)
 
+      setAccess('open')
       if (response.data.success) {
         const list = response.data.articles as Article[]
         setArticles(list)
@@ -157,7 +152,13 @@ export default function ArchivesGeneralesPage() {
         setSources(uniqueSources)
         setCategories(uniqueCategories)
       }
-    } catch (error) {
+    } catch (error: any) {
+      if ([401, 403].includes(error?.response?.status)) {
+        setAccess('locked')
+        setArticles([])
+        return
+      }
+      setAccess('open')
       console.error('Erreur récupération articles:', error)
     } finally {
       setLoading(false)
@@ -170,8 +171,14 @@ export default function ArchivesGeneralesPage() {
   }, [articles])
 
   useEffect(() => {
+    if (authLoading) return
+    if (!userId) {
+      setAccess('locked')
+      setArticles([])
+      return
+    }
     fetchAllArticles(currentPage)
-  }, [currentPage, filters])
+  }, [currentPage, filters, userId, authLoading])
 
   const handleFilterChange = (newFilters: Partial<ArchiveFilters>) => {
     setFilters(prev => ({ ...prev, ...newFilters }))
@@ -294,6 +301,10 @@ export default function ArchivesGeneralesPage() {
                 </div>
               </div>
               
+              {access === 'checking' && <Loading />}
+              {access === 'locked' && <ArchivesLocked signedIn={!!user} />}
+              {access === 'open' && (
+              <>
               {/* Filtres Modernisés */}
               <div className="bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden mb-8">
                 {/* Header des filtres */}
@@ -647,6 +658,8 @@ export default function ArchivesGeneralesPage() {
                 )}
               </>
             )}
+              </>
+              )}
           </div>
         </main>
         </div>

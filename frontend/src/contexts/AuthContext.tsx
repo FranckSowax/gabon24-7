@@ -96,7 +96,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     slug: 'free',
     price_monthly: 0,
     price_yearly: 0,
-    features: ['5 articles par jour', 'Accès aux Archives générales', 'Accès section Business', 'Newsletter hebdomadaire'],
+    features: ['5 articles par jour', 'Accès section Business', 'Newsletter hebdomadaire'],
     limitations: {
       gov_sources: 1,
       search_days: 7,
