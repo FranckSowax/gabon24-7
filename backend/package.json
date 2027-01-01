@@ -21,6 +21,7 @@
     "rss:status": "node check-rss-status.js"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@google/generative-ai": "^0.24.1",
     "@sentry/node": "^7.120.0",
     "@supabase/supabase-js": "^2.57.4",

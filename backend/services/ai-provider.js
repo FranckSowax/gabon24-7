@@ -1,7 +1,11 @@
 /**
  * Fournisseur des appels d'IA texte (analyses, résumés, assistants).
  *
- * Tous les appels passent par OpenRouter, avec le modèle GLM 5.3 Flash de Z.ai.
+ * Si ANTHROPIC_API_KEY est posée, Claude répond d'abord (services/claude-provider.js),
+ * payé par les crédits API de l'abonnement Claude. Dès qu'il ne peut pas répondre
+ * (crédits épuisés, panne, refus), la même demande repart sur OpenRouter.
+ *
+ * Sinon, tous les appels passent par OpenRouter, avec GLM 5.3 Flash de Z.ai.
  * Les fichiers appelants gardent leur code : ils reçoivent un client au format
  * OpenAI, et ce module ajuste chaque demande pour le fournisseur réel.
  *
@@ -25,6 +29,7 @@
 
 const OpenAI = require('openai');
 const { recordAiUsage, currentService } = require('./ai-usage-log');
+const { createClaudeClient, isClaudePaused, pauseClaudeIfNeeded } = require('./claude-provider');
 
 const OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1';
 const DEFAULT_OPENROUTER_MODEL = 'z-ai/glm-5.3-flash';
@@ -116,8 +121,17 @@ function createAiClient(options = {}, env = process.env) {
     baseURL: provider.baseURL,
     defaultHeaders: { ...provider.headers, ...(options.defaultHeaders || {}) },
   });
+  const claude = createClaudeClient(options, env);
   const create = client.chat.completions.create.bind(client.chat.completions);
   client.chat.completions.create = async (params, requestOptions) => {
+    if (claude && !isClaudePaused()) {
+      try {
+        return await track({ model: claude.model, stream: params?.stream }, () => claude.complete(params || {}));
+      } catch (error) {
+        const paused = pauseClaudeIfNeeded(error);
+        console.warn(`⚠️ Claude indisponible${paused ? ', mis en pause une heure' : ''}, repli sur ${provider.name} :`, error.message);
+      }
+    }
     const model = provider.name === 'openrouter' ? getServiceModel(currentService(), env) : null;
     if (model && model !== provider.model) {
       try {
@@ -128,20 +142,25 @@ function createAiClient(options = {}, env = process.env) {
     }
     return send(adaptChatParams(params, provider), requestOptions);
   };
-  async function send(adapted, requestOptions) {
-    const startedAt = Date.now();
-    const record = (details) => { recordAiUsage({ model: adapted.model, durationMs: Date.now() - startedAt, ...details }); };
-    try {
-      const result = await create(adapted, requestOptions);
-      if (adapted.stream) return recordStream(result, record);
-      record({ usage: result?.usage });
-      return result;
-    } catch (error) {
-      record({ error });
-      throw error;
-    }
+  function send(adapted, requestOptions) {
+    return track(adapted, () => create(adapted, requestOptions));
   }
   return client;
+}
+
+/** Lance un appel et enregistre ses tokens, son coût et sa durée, même en cas d'échec. */
+async function track({ model, stream }, call) {
+  const startedAt = Date.now();
+  const record = (details) => { recordAiUsage({ model, durationMs: Date.now() - startedAt, ...details }); };
+  try {
+    const result = await call();
+    if (stream) return recordStream(result, record);
+    record({ usage: result?.usage });
+    return result;
+  } catch (error) {
+    record({ error, usage: error.usage });
+    throw error;
+  }
 }
 
 /** En flux, le coût n'arrive qu'avec le dernier morceau. */
@@ -157,7 +176,7 @@ async function* recordStream(stream, record) {
     error = e;
     throw e;
   } finally {
-    record({ usage, error });
+    record({ usage: usage || error?.usage, error });
   }
 }
 

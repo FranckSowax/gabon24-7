@@ -2,7 +2,8 @@
  * Relevé du coût réel des appels d'IA, dans la table `ai_usage_logs`.
  *
  * OpenRouter renvoie dans chaque réponse les tokens et le montant facturé
- * (`usage.cost`, en dollars). On les enregistre avec le service à l'origine de
+ * (`usage.cost`, en dollars). Pour Claude en direct, services/claude-provider.js le
+ * calcule au tarif public. On les enregistre avec le service à l'origine de
  * l'appel :
  *  - requête payante : la clé tarifaire posée par middleware/bill.js ;
  *  - autre requête HTTP : la méthode et le chemin, sans identifiants ;
