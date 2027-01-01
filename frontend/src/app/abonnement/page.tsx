@@ -1,13 +1,13 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { Suspense, useCallback, useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Check, X, Zap, Crown, ArrowRight, Star,
   BookOpen, Coins, ShoppingCart
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { authLink } from '@/lib/return-to';
 
@@ -100,11 +100,31 @@ interface CreditPack {
   is_popular: boolean;
 }
 
+// Lit l'offre déjà choisie dans une fenêtre d'abonnement (/abonnement?plan=pro&cycle=yearly).
+// Composant à part : useSearchParams exige un Suspense, et la page doit rester pré-rendue.
+function PlanFromLink({ onPlan }: { onPlan: (slug: string, yearly: boolean) => void }) {
+  const params = useSearchParams();
+  const slug = params?.get('plan');
+  const yearly = params?.get('cycle') === 'yearly';
+
+  useEffect(() => {
+    if (slug && PLANS.some((p) => p.slug === slug)) onPlan(slug, yearly);
+  }, [slug, yearly, onPlan]);
+
+  return null;
+}
+
 export default function PricingPage() {
   const [billingPeriod, setBillingPeriod] = useState<'monthly' | 'yearly'>('monthly');
   const [selectedPlan, setSelectedPlan] = useState<string | null>(null);
   const [packs, setPacks] = useState<CreditPack[]>([]);
   const router = useRouter();
+
+  const showChosenPlan = useCallback((slug: string, yearly: boolean) => {
+    setSelectedPlan(slug);
+    setBillingPeriod(yearly ? 'yearly' : 'monthly');
+    document.getElementById(`offre-${slug}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, []);
 
   const handleSelectPlan = async (planSlug: string) => {
     setSelectedPlan(planSlug);
@@ -157,6 +177,9 @@ export default function PricingPage() {
 
   return (
     <div className="min-h-screen bg-gray-50 text-gray-900">
+      <Suspense fallback={null}>
+        <PlanFromLink onPlan={showChosenPlan} />
+      </Suspense>
       {/* Hero Section */}
       <div className="relative overflow-hidden bg-white pb-16 pt-20 lg:pb-24">
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -204,25 +227,28 @@ export default function PricingPage() {
         <div className="grid md:grid-cols-3 gap-8">
           {PLANS.map((plan, index) => {
             const Icon = plan.icon;
+            const chosen = selectedPlan === plan.slug;
+            const highlighted = selectedPlan ? chosen : plan.highlight;
             const price = billingPeriod === 'monthly' ? plan.price : Math.round(plan.priceYearly / 12);
             
             return (
               <motion.div
                 key={plan.id}
+                id={`offre-${plan.slug}`}
                 initial={{ opacity: 0, y: 40 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: index * 0.1 }}
                 className={`
                   relative rounded-3xl bg-white flex flex-col
-                  ${plan.highlight ? 'ring-4 ring-orange-500/20 shadow-2xl scale-105 z-10' : 'border border-gray-200 shadow-xl'}
+                  ${highlighted ? `ring-4 ${chosen ? 'ring-orange-500' : 'ring-orange-500/20'} shadow-2xl scale-105 z-10` : 'border border-gray-200 shadow-xl'}
                   transition-all duration-300 hover:transform hover:-translate-y-2
                 `}
               >
-                {plan.popular && (
+                {(chosen || (plan.popular && !selectedPlan)) && (
                   <div className="absolute -top-5 left-0 right-0 flex justify-center">
                     <span className="bg-gradient-to-r from-orange-500 to-red-600 text-white px-4 py-1.5 rounded-full text-sm font-bold shadow-lg flex items-center gap-1.5">
-                      <Star className="w-4 h-4 fill-white" />
-                      RECOMMANDÉ
+                      {chosen ? <Check className="w-4 h-4" /> : <Star className="w-4 h-4 fill-white" />}
+                      {chosen ? 'VOTRE CHOIX' : 'RECOMMANDÉ'}
                     </span>
                   </div>
                 )}
@@ -260,7 +286,7 @@ export default function PricingPage() {
                         <div className="mt-1 w-5 h-5 rounded-full bg-green-100 flex items-center justify-center flex-shrink-0">
                           <Check className="w-3 h-3 text-green-600" />
                         </div>
-                        <span className="text-gray-700 text-sm font-medium">{feature}</span>
+                        <span className="flex-1 min-w-0 text-gray-700 text-sm font-medium">{feature}</span>
                       </li>
                     ))}
                     {plan.limitations.map((limitation, idx) => (
@@ -268,7 +294,7 @@ export default function PricingPage() {
                         <div className="mt-1 w-5 h-5 rounded-full bg-gray-100 flex items-center justify-center flex-shrink-0">
                           <X className="w-3 h-3 text-gray-500" />
                         </div>
-                        <span className="text-gray-500 text-sm">{limitation}</span>
+                        <span className="flex-1 min-w-0 text-gray-500 text-sm">{limitation}</span>
                       </li>
                     ))}
                   </ul>
@@ -279,13 +305,13 @@ export default function PricingPage() {
                     onClick={() => handleSelectPlan(plan.slug)}
                     className={`
                       w-full py-4 rounded-xl font-bold text-sm transition-all duration-300 flex items-center justify-center gap-2
-                      ${plan.highlight 
+                      ${highlighted 
                         ? 'bg-gradient-to-r from-orange-500 to-red-600 text-white shadow-lg hover:shadow-orange-500/30 hover:scale-[1.02]' 
                         : 'bg-gray-900 text-white hover:bg-gray-800'
                       }
                     `}
                   >
-                    {plan.cta}
+                    {chosen && plan.price > 0 ? `Continuer avec ${plan.name}` : plan.cta}
                     <ArrowRight className="w-4 h-4" />
                   </button>
                 </div>
