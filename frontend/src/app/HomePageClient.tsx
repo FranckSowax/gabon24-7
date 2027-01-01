@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import { Search, Bell, User, Menu, X, Heart, Share2, Bookmark, LogIn, LogOut } from 'lucide-react'
 import { ArticleCard } from '@/components/features/ArticleCard'
 import { articleShareData } from '@/lib/article-format'
+import { parseArticlesCache, STALE_FALLBACK_DELAY_MS } from '@/lib/article-freshness'
 import SearchWidget from '@/components/widgets/SearchWidget'
 import TrendingWidget from '@/components/widgets/TrendingWidget'
 import StatsWidget from '@/components/widgets/StatsWidget'
@@ -103,6 +104,7 @@ export default function HomePage() {
   const { user, loading: authLoading, signOut } = useAuth()
   const [articles, setArticles] = useState<Article[]>([])
   const [loading, setLoading] = useState(true)
+  const [waitingForFresh, setWaitingForFresh] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [lastUpdate, setLastUpdate] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
@@ -236,6 +238,24 @@ export default function HomePage() {
       }
     }
   }, [autoRefreshEnabled, activeTab])
+
+  // Retour sur l'onglet ou dans l'application : recharger sans attendre le
+  // prochain passage, le navigateur met les minuteries en veille entre-temps.
+  useEffect(() => {
+    if (activeTab !== 'pour-vous') return
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') handleTabChange('pour-vous')
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [activeTab])
+
+  // Nouvel affichage chaque minute, pour que l'âge des articles reste juste
+  // même quand le serveur ne répond plus.
+  useEffect(() => {
+    const timer = setInterval(() => setForceUpdate((n) => n + 1), 60000)
+    return () => clearInterval(timer)
+  }, [])
 
   // Déclenchement du VideoModal au lancement (1 fois par session)
   useEffect(() => {
@@ -549,32 +569,22 @@ export default function HomePage() {
         }
       }
       
-      // 🚀 Utiliser Railway API directement (fonctions Netlify dupliquées supprimées)
-      let response
+      // `fetch` et non l'instance axios : celle-ci attend la session du lecteur
+      // avant chaque appel (plusieurs secondes au retour d'une longue absence),
+      // alors que cette liste est publique.
+      const controller = new AbortController()
+      const abortTimer = setTimeout(() => controller.abort(), 30000)
+      let response: { data: any }
       try {
-        // Health check rapide
-        const health = await axios.get(`${API_URL}/api/articles/home?health=1&_t=${Date.now()}`, { timeout: 4000 })
-        if (!(health?.status === 200 && (health.data?.ok || health.data?.success))) {
-          throw new Error('Health not OK')
-        }
-      } catch (e) {
-        // Health NOK: retourner le cache récent si présent, sinon vide
-        if (typeof window !== 'undefined') {
-          try {
-            const cachedAny = localStorage.getItem('homepage_articles_cache')
-            if (cachedAny) {
-              const { articles, timestamp } = JSON.parse(cachedAny)
-              if (Date.now() - timestamp < 60 * 1000) return articles || []
-            }
-          } catch {}
-        }
-        return []
+        const res = await fetch(`${API_URL}/api/homepage/articles?_t=${Date.now()}`, {
+          cache: 'no-store',
+          signal: controller.signal,
+        })
+        if (!res.ok) throw new Error(`HTTP ${res.status}`)
+        response = { data: await res.json() }
+      } finally {
+        clearTimeout(abortTimer)
       }
-
-      // Charger les articles depuis Railway
-      response = await axios.get(`${API_URL}/api/homepage/articles?_t=${Date.now()}`, {
-        timeout: 30000,
-      })
       console.log('✅ Articles chargés via Railway')
       
       if (response.data.success) {
@@ -805,34 +815,39 @@ export default function HomePage() {
     const loadInitialArticles = async () => {
       setError(null)
 
-      let showedCache = false
-      // 1) Tenter d'afficher immédiatement le cache local, même s'il est ancien (SWR)
-      if (typeof window !== 'undefined') {
-        try {
-          const cachedAny = localStorage.getItem('homepage_articles_cache')
-          if (cachedAny) {
-            const { articles: cachedArticles } = JSON.parse(cachedAny)
-            if (Array.isArray(cachedArticles) && cachedArticles.length > 0) {
-              setArticles(cachedArticles)
-              setDisplayedArticles(cachedArticles)
-              setLoading(false)
-              showedCache = true
-            }
-          }
-        } catch {}
+      const showCached = (cachedArticles: Article[]) => {
+        setArticles(cachedArticles)
+        setDisplayedArticles(cachedArticles)
+        setLoading(false)
       }
 
-      // 2) Rafraîchir en arrière-plan
+      // 1) Copie locale récente : affichée tout de suite. Plus ancienne, elle ne
+      //    sert que de secours, si le serveur tarde ou ne répond pas.
+      let cached: { articles: Article[]; isFresh: boolean } | null = null
+      try {
+        cached = parseArticlesCache<Article>(localStorage.getItem('homepage_articles_cache'))
+      } catch {}
+      let fallbackTimer: ReturnType<typeof setTimeout> | undefined
+      if (cached?.isFresh) {
+        showCached(cached.articles)
+      } else if (cached) {
+        const stale = cached.articles
+        setWaitingForFresh(true)
+        fallbackTimer = setTimeout(() => showCached(stale), STALE_FALLBACK_DELAY_MS)
+      }
+
+      // 2) Articles du serveur
       fetchHomepageArticles()
+        .catch(() => [])
         .then((fresh) => {
+          clearTimeout(fallbackTimer)
           if (Array.isArray(fresh) && fresh.length > 0) {
             setArticles(fresh)
             if (activeTab === 'pour-vous') setDisplayedArticles(fresh)
+          } else if (cached) {
+            showCached(cached.articles)
           }
-        })
-        .catch(() => {})
-        .finally(() => {
-          if (!showedCache) setLoading(false)
+          setLoading(false)
         })
 
       // 3) Préchargement silencieux des autres onglets
@@ -1250,7 +1265,8 @@ export default function HomePage() {
 
   const isFavorite = (articleId: string) => favoriteArticles.includes(articleId)
 
-  if (loading && displayedArticles.length === 0) {
+  // Lecteur de retour : la page s'affiche, seule la liste attend le serveur.
+  if (loading && !waitingForFresh && displayedArticles.length === 0) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center"> {/* Updated 2025-09-16 20:43 */}
         <div className="text-center">
