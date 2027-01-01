@@ -28,7 +28,7 @@
  */
 
 const OpenAI = require('openai');
-const { recordAiUsage, currentService } = require('./ai-usage-log');
+const { recordAiUsage, currentPath, currentService } = require('./ai-usage-log');
 const { createClaudeClient, isClaudePaused, pauseClaudeIfNeeded } = require('./claude-provider');
 
 const OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1';
@@ -126,7 +126,8 @@ function createAiClient(options = {}, env = process.env) {
   client.chat.completions.create = async (params, requestOptions) => {
     if (claude && !isClaudePaused()) {
       try {
-        return await track({ model: claude.model, stream: params?.stream }, () => claude.complete(params || {}));
+        const model = claude.modelFor(currentPath());
+        return await track({ model, stream: params?.stream }, () => claude.complete(params || {}, model));
       } catch (error) {
         const paused = pauseClaudeIfNeeded(error);
         console.warn(`⚠️ Claude indisponible${paused ? ', mis en pause une heure' : ''}, repli sur ${provider.name} :`, error.message);

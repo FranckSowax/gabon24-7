@@ -6,6 +6,7 @@ const mockRows = [];
 jest.mock('../../supabase-config', () => ({ supabase: { from: () => ({ insert: async (row) => { mockRows.push(row); return {}; } }) } }));
 
 const { createAiClient } = require('../../services/ai-provider');
+const { trackAiRequest, withAiService, setAiService } = require('../../services/ai-usage-log');
 const { resetClaudePause, PAUSE_MS } = require('../../services/claude-provider');
 
 const ENV = { OPENROUTER_API_KEY: 'cle-openrouter', ANTHROPIC_API_KEY: 'cle-claude' };
@@ -54,7 +55,7 @@ it('traduit la demande et la réponse', async () => {
   expect(to(calls)).toEqual(['claude']);
   expect(calls[0].headers.get('authorization')).toBe('Bearer cle-claude');
   expect(calls[0].body).toEqual({
-    model: 'claude-sonnet-5-6', max_tokens: 4010, output_config: { effort: 'low' }, system: 'Consigne',
+    model: 'claude-haiku-5-5', max_tokens: 4010, output_config: { effort: 'low' }, system: 'Consigne',
     messages: [{ role: 'user', content: 'a' }, { role: 'assistant', content: 'b' }, { role: 'user', content: 'c' }],
   });
   expect(text(r)).toBe('bonjour');
@@ -64,7 +65,47 @@ it('traduit la demande et la réponse', async () => {
 it('enregistre le coût au tarif public', async () => {
   await setup(() => claudeOk('ok')).ask();
   await tick();
-  expect(mockRows).toEqual([expect.objectContaining({ function_name: 'claude-sonnet-5-6', tokens_input: 1000, tokens_output: 100, cost_usd: 0.003, success: true })]);
+  expect(mockRows).toEqual([expect.objectContaining({ function_name: 'claude-haiku-5-5', tokens_input: 1000, tokens_output: 100, cost_usd: 0.00015, success: true })]);
+});
+
+describe('choix du modèle', () => {
+  const askFrom = async (url, service, env) => {
+    const { calls, ask } = setup(() => claudeOk('ok'), { ...ENV, ...env });
+    await new Promise((resolve, reject) => trackAiRequest({ method: 'POST', originalUrl: url }, {}, () => {
+      if (service) setAiService(service);
+      ask().then(resolve, reject);
+    }));
+    return calls[0].body.model;
+  };
+
+  it.each([
+    '/api/opportunities/analyze', '/api/opportunities/generate-proposals?x=1', '/api/projects/generate-framework',
+    '/api/project-documents/generate-business-plan-section', '/api/project-chat/send-message', '/api/action-plans/generate',
+    '/api/financement/mentor-chat', '/api/skill-test/generate', '/api/training/generate', '/api/generate-letter',
+    '/api/word-documents/cv', '/api/ai/generate-document', '/api/ai/regenerate-document',
+  ])('Sonnet pour %s', async (url) => {
+    expect(await askFrom(url, 'service_facture')).toBe('claude-sonnet-5-6');
+  });
+
+  it.each(['/api/articles/similar', '/api/tldr/generate', '/api/polls/generate-ai', '/api/ai/generate-titles', '/api/actu-plus', '/api/projectsx'])('Haiku pour %s', async (url) => {
+    expect(await askFrom(url)).toBe('claude-haiku-5-5');
+  });
+
+  it('Haiku pour une tâche automatique', async () => {
+    const { calls, ask } = setup(() => claudeOk('ok'));
+    await withAiService('resume_article', () => ask());
+    expect(calls[0].body.model).toBe('claude-haiku-5-5');
+  });
+
+  it('les deux modèles se règlent sur le serveur, et le coût suit Sonnet', async () => {
+    const env = { AI_CLAUDE_MODEL: 'a', AI_CLAUDE_MODEL_BUSINESS: 'b' };
+    expect(await askFrom('/api/tldr', null, env)).toBe('a');
+    expect(await askFrom('/api/opportunities/analyze', null, env)).toBe('b');
+    mockRows.length = 0;
+    await askFrom('/api/opportunities/analyze');
+    await tick();
+    expect(mockRows.at(-1)).toMatchObject({ function_name: 'claude-sonnet-5-6', cost_usd: 0.003 });
+  });
 });
 
 it('rend un JSON lisible directement', async () => {
@@ -118,7 +159,7 @@ describe('en flux', () => {
     expect(await readAll(await ask({ stream: true }))).toBe('bonjour');
     await tick();
     expect(to(calls)).toEqual(['claude']);
-    expect(mockRows[0]).toMatchObject({ cost_usd: 0.003, success: true });
+    expect(mockRows[0]).toMatchObject({ cost_usd: 0.00015, success: true });
   });
 
   it('passe à OpenRouter si les crédits manquent ou si Claude refuse avant d\'écrire', async () => {

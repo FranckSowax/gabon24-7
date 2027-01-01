@@ -8,6 +8,10 @@
  * Ce module parle le format OpenAI, celui des fichiers appelants. Toute erreur
  * est levée : services/ai-provider.js refait alors la demande sur OpenRouter.
  *
+ * Deux modèles (choix de Franck, 01/01/2027) : Haiku pour les petites tâches
+ * (résumés, catégories, sondages, bot), Sonnet pour le Business Analyser et les
+ * documents qui en sortent. Une tâche absente de la liste va à Haiku.
+ *
  * WHY (pause) : sans crédits, chaque appel serait refusé avant le repli. On
  * laisse donc Claude de côté une heure, puis on réessaie. Le retour se fait seul
  * quand les crédits du mois suivant arrivent.
@@ -15,7 +19,14 @@
 
 const Anthropic = require('@anthropic-ai/sdk');
 
-const DEFAULT_CLAUDE_MODEL = 'claude-sonnet-5-6';
+const DEFAULT_SMALL_MODEL = 'claude-haiku-5-5';
+const DEFAULT_BUSINESS_MODEL = 'claude-sonnet-5-6';
+// Le chemin de la requête décide, et non le service facturé : plusieurs de ces
+// routes ne sont pas facturées, ou le sont sous un nom partagé.
+const BUSINESS_PATHS = new RegExp(`^/api/(${[
+  'opportunities', 'projects', 'project-documents', 'project-chat', 'action-plans', 'financement',
+  'skill-test', 'training', 'generate-letter', 'word-documents', 'ai/(re)?generate-document',
+].join('|')})(/|$)`, 'i');
 const DEFAULT_EFFORT = 'low';
 const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
 // La réflexion de Claude compte dans `max_tokens` : même marge que pour GLM.
@@ -26,8 +37,9 @@ const PAUSE_MS = 60 * 60 * 1000;
 
 // Dollars par million de tokens (entrée, sortie), tarif public vérifié le 01/01/2027 :
 // https://platform.claude.com/docs/en/about-claude/pricing
+// Haiku : tarif des demandes de moins de 100 000 tokens, les nôtres en font moins de 10 000.
 // Un modèle absent de cette liste est enregistré sans coût.
-const PRICES = { 'claude-sonnet-5-6': [2, 10], 'claude-opus-5-6': [4, 20] };
+const PRICES = { 'claude-haiku-5-5': [0.1, 0.5], 'claude-sonnet-5-6': [2, 10], 'claude-opus-5-6': [4, 20] };
 
 const JSON_ONLY = 'Réponds uniquement avec un objet JSON valide, sans markdown ni commentaire.';
 
@@ -39,9 +51,15 @@ function getClaudeConfig(env = process.env) {
   const effort = String(env.AI_CLAUDE_EFFORT || '').toLowerCase();
   return {
     apiKey: env.ANTHROPIC_API_KEY,
-    model: env.AI_CLAUDE_MODEL || DEFAULT_CLAUDE_MODEL,
+    model: env.AI_CLAUDE_MODEL || DEFAULT_SMALL_MODEL,
+    businessModel: env.AI_CLAUDE_MODEL_BUSINESS || DEFAULT_BUSINESS_MODEL,
     effort: EFFORTS.includes(effort) ? effort : DEFAULT_EFFORT,
   };
+}
+
+/** Modèle de la demande en cours, d'après le chemin de la requête. */
+function pickModel(config, path) {
+  return BUSINESS_PATHS.test(path) ? config.businessModel : config.model;
 }
 
 function isClaudePaused(now = Date.now()) {
@@ -73,7 +91,7 @@ function pauseClaudeIfNeeded(error) {
 }
 
 /** Traduit une demande au format OpenAI. `temperature` est refusée par Claude : elle est ignorée. */
-function toClaudeParams(params, config) {
+function toClaudeParams(params, model, effort) {
   const messages = (params.messages || []).filter((m) => typeof m.content !== 'string' || m.content.trim());
   const system = messages.filter((m) => m.role === 'system').map((m) => m.content);
   if (params.response_format?.type === 'json_object') system.push(JSON_ONLY);
@@ -82,9 +100,9 @@ function toClaudeParams(params, config) {
   while (turns[0]?.role === 'assistant') turns.shift();
 
   const request = {
-    model: config.model,
+    model,
     max_tokens: params.max_tokens > 0 ? params.max_tokens + THINKING_HEADROOM_TOKENS : DEFAULT_MAX_TOKENS,
-    output_config: { effort: config.effort },
+    output_config: { effort },
     messages: turns,
   };
   if (system.length) request.system = system.join('\n\n');
@@ -122,7 +140,8 @@ function onlyJson(text) {
 
 /**
  * Client Claude, ou null si sa clé manque.
- * `complete(params)` renvoie une réponse au format OpenAI, ou un flux de morceaux
+ * `modelFor(path)` donne le modèle à passer à `complete`.
+ * `complete(params, model)` renvoie une réponse au format OpenAI, ou un flux de morceaux
  * au même format si `params.stream` est vrai.
  */
 function createClaudeClient(options = {}, env = process.env) {
@@ -136,24 +155,24 @@ function createClaudeClient(options = {}, env = process.env) {
     ...(options.fetch && { fetch: options.fetch }),
   });
 
-  async function complete(params) {
-    const request = toClaudeParams(params, config);
-    if (params.stream) return startStream(await anthropic.messages.create({ ...request, stream: true }), config.model);
+  async function complete(params, model) {
+    const request = toClaudeParams(params, model, config.effort);
+    if (params.stream) return startStream(await anthropic.messages.create({ ...request, stream: true }), model);
 
     const message = await anthropic.messages.create(request);
-    const usage = toUsage(message.usage, config.model);
+    const usage = toUsage(message.usage, model);
     const text = message.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
     if (message.stop_reason === 'refusal' || !text.trim()) throw unusable(message.stop_reason, usage);
     const content = params.response_format?.type === 'json_object' ? onlyJson(text) : text;
     return {
       id: message.id,
-      model: config.model,
+      model,
       choices: [{ index: 0, message: { role: 'assistant', content }, finish_reason: finishReason(message.stop_reason) }],
       usage,
     };
   }
 
-  return { model: config.model, complete };
+  return { modelFor: (path) => pickModel(config, path), complete };
 }
 
 /** Attend le premier texte avant de rendre le flux : jusque-là, le repli reste possible. */
@@ -187,7 +206,6 @@ async function* toChunks(events, model) {
 }
 
 module.exports = {
-  DEFAULT_CLAUDE_MODEL,
   PAUSE_MS,
   getClaudeConfig,
   createClaudeClient,
