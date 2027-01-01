@@ -5043,7 +5043,7 @@ try {
     console.warn(`⚠️  IA texte : OPENROUTER_API_KEY absente, repli sur OpenAI (${aiProvider.model}).`);
   }
   const claude = require('./services/claude-provider').getClaudeConfig();
-  if (claude && aiProvider) console.log(`✅ IA texte : Claude (${claude.model}) d'abord, ${aiProvider.name} en relais.`);
+  if (claude && aiProvider) console.log(`✅ IA texte : Claude (${claude.model}, et ${claude.businessModel} pour le Business Analyser) d'abord, ${aiProvider.name} en relais.`);
   else if (claude) console.warn('⚠️  ANTHROPIC_API_KEY est posée sans OPENROUTER_API_KEY : Claude reste inactif.');
 }
 

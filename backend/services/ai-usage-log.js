@@ -35,11 +35,17 @@ function setAiService(service) {
   if (store) store.service = service;
 }
 
+/** Chemin de la requête en cours, ou une chaîne vide hors requête. */
+function currentPath() {
+  const req = context.getStore()?.req;
+  return String(req?.originalUrl || req?.url || '').split('?')[0];
+}
+
 function currentService() {
   const store = context.getStore();
   if (store?.service) return store.service;
   if (!store?.req) return 'automatique';
-  const path = String(store.req.originalUrl || store.req.url || '').split('?')[0]
+  const path = currentPath()
     .replace(/[0-9a-f]{8}-[0-9a-f-]{27}/gi, ':id').replace(/\/\d+(?=\/|$)/g, '/:id');
   return `${store.req.method} ${path}`.slice(0, 100);
 }
@@ -100,4 +106,4 @@ async function summarizeAiUsage(supabase, days = 30) {
   return { days, truncated, calls: read, cost_usd: list.reduce((sum, s) => sum + s.cost_usd, 0), services: list };
 }
 
-module.exports = { currentService, trackAiRequest, withAiService, setAiService, recordAiUsage, summarizeAiUsage };
+module.exports = { currentPath, currentService, trackAiRequest, withAiService, setAiService, recordAiUsage, summarizeAiUsage };
